@@ -74,6 +74,14 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #act kbd { font: inherit; background: rgba(255, 255, 255, 0.55); border-radius: 6px; padding: 0 7px; margin-right: 8px; }
 @keyframes bob { 50% { transform: translate(-50%, -4px); } }
 
+#car { position: absolute; right: calc(22px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); min-width: 92px; min-height: 64px; padding: 8px 14px 10px; border-radius: 18px; background: rgba(8, 10, 18, 0.6); border: 2px solid rgba(159, 216, 255, 0.7); color: #bfe4ff; display: grid; justify-items: center; gap: 2px; font-weight: 900; font-size: 14px; }
+#car[hidden] { display: none; }
+#car svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+#car span { width: 60px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+#car i { display: block; height: 100%; width: 100%; background: #7dffa8; }
+#car.low i { background: #ff8a7a; }
+#car.low { opacity: 0.7; }
+#car.driving { background: #bfe4ff; color: #0b1626; box-shadow: 0 0 22px rgba(159, 216, 255, 0.6); }
 #touch { display: none; }
 @media (pointer: coarse) {
   #touch { display: block; }
@@ -88,6 +96,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   #btn-bow { right: calc(120px + var(--safe-r)); bottom: calc(20px + var(--safe-b)); }
   #btn-dash { right: calc(34px + var(--safe-r)); bottom: calc(126px + var(--safe-b)); }
   #chatlog { bottom: calc(190px + var(--safe-b)); }
+  #car { right: calc(118px + var(--safe-r)); bottom: calc(104px + var(--safe-b)); }
 }
 
 #floaters { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

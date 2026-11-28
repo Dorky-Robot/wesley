@@ -35,7 +35,7 @@ export const CARS: CarDef[] = [
   { id: "minivan", name: "Blue Minivan", price: 1, speed: 1.3, ram: 1, range: 45, tough: 0, pull: 4.5, shape: "van", body: 0x2f6fe0, trim: 0xdfe8ff, blurb: "Roomy. Scoops up coins from far away." },
   { id: "tesla", name: "Red Tesla", price: 6, speed: 1.75, ram: 1, range: 45, tough: 0, pull: 1.5, shape: "sedan", body: 0xd8232e, trim: 0x1b1d26, blurb: "The fast one." },
   { id: "cybertruck", name: "Cybertruck", price: 100, speed: 1.45, ram: 2, range: 40, tough: 1, pull: 1.5, shape: "truck", body: 0xaeb6c2, trim: 0x14161c, blurb: "Steel. Small hits bounce off, and it rams twice as hard." },
-  { id: "gold", name: "Golden Racer", price: 1000, speed: 2, ram: 2, range: 70, tough: 0, pull: 4.5, shape: "racer", body: 0xf2b62b, trim: 0x3a2a08, blurb: "One thousand coins. The fastest thing in the Deep." },
+  { id: "gold", name: "Golden Racer", price: 1000, speed: 2, ram: 2, range: 70, tough: 0, pull: 4.5, shape: "racer", body: 0xf2b62b, trim: 0x3a2a08, blurb: "The fastest thing in the Deep. Worth saving for." },
 ];
 
 export const carOf = (id: string | undefined | null): CarDef | null => CARS.find((c) => c.id === id) ?? null;
@@ -53,3 +53,6 @@ export const CAR = {
   /** seconds before the same monster can be rammed again */
   again: 0.7,
 } as const;
+
+/** Where the garage stands, measured from the camp fire: the cars in a row along the west wall, noses to the fire. */
+export const GARAGE = { x: -9.5, z: [-11, -8.5, -6, -3.5], door: { x: -5.4, z: -7.25 }, reach: 5.2 } as const;

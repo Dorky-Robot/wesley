@@ -3,11 +3,12 @@ import { type SiteDef, type WorldDef, SITE_RADIUS, generateWorld, heightAt, move
 import { type EchoSpec, type MirrorsSpec, type MixingSpec, type OrderSpec, type OrderState, type RaceSpec, type StonesState, ECHO, banner, targetPos } from "../../shared/challenges";
 import { type BossView, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, levelOf, volleyAt, xpFor } from "../../shared/protocol";
 import type { PageInfo } from "../../shared/challenges";
-import { type Story, beatFor, chapterFor, storySoFar } from "../../shared/story";
+import { type Story, beatFor, chapterFor, crewFor, lineFor, storySoFar } from "../../shared/story";
+import { type CarDef, CARS, GARAGE, carOf } from "../../shared/cars";
 import storyJson from "../../content/story.json";
 import { type Gfx, SCREEN_RIGHT, SCREEN_UP, disposeTree } from "../engine/gfx";
 import { type Level, buildLevel } from "../engine/deep";
-import { type EchoModel, type Hero, type Murk, type WardenModel, makeArrow, makeEcho, makeHero, makeMurk, makeWarden } from "../engine/models";
+import { type CarModel, type EchoModel, type Hero, type Murk, type WardenModel, makeArrow, makeCar, makeEcho, makeHero, makeMurk, makeWarden } from "../engine/models";
 import type { Audio } from "../audio";
 import type { Link } from "../net";
 import { keepProfile } from "../net";
@@ -25,7 +26,7 @@ import { SUBJECT_HEX, SUBJECT_NAME, SitePlace } from "./sites";
 // The game as the player sees it: it draws what the room says is true, moves
 // the player's own body, and turns taps and keys into messages for the room.
 
-interface Other { view: PlayerView; hero: Hero; x: number; z: number; yaw: number; swing: number; bubble: string; bubbleFor: number; face: THREE.Mesh | null }
+interface Other { view: PlayerView; hero: Hero; x: number; z: number; yaw: number; swing: number; bubble: string; bubbleFor: number; face: THREE.Mesh | null; ride: { id: string; model: CarModel } | null }
 interface Foe { view: EnemyView; model: Murk; x: number; z: number; yaw: number }
 interface Shot { id: number | null; mesh: THREE.Group; x: number; z: number; dx: number; dz: number; left: number }
 
@@ -59,7 +60,7 @@ export class Game {
   private boss: { view: BossView; model: WardenModel; x: number; z: number } | null = null;
   private aim: THREE.Mesh;
   private hero: Hero;
-  private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, max: MAX_HP, level: 1, brush: [] as string[], swing: 0, draw: 0, fire: false, shotCd: 0, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0 };
+  private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, max: MAX_HP, level: 1, brush: [] as string[], swing: 0, draw: 0, fire: false, shotCd: 0, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0, car: "", charge: 1, rev: 0 };
   private t = 0;
   private last = 0;
   private moveIn = 0;
@@ -67,6 +68,9 @@ export class Game {
   private pendingPage: (() => void) | null = null;
   private act: (() => void) | null = null;
   private started = false;
+  /** his cars, built once each and parked out of sight until he drives one */
+  private rides = new Map<string, CarModel>();
+  private showroom: Array<{ car: CarDef; mine: CarModel; ghost: CarModel }> = [];
 
   constructor(private gfx: Gfx, private hud: Hud, private input: Input, private audio: Audio) {
     gfx.scene.add(this.land, this.things, this.fx.group);
@@ -84,6 +88,7 @@ export class Game {
     hud.onLook = (name, hue) => this.link?.send({ t: "look", name, hue });
     hud.onTyping = (typing) => (input.typing = typing);
     hud.onAtlas = () => this.openAtlas();
+    hud.onCar = () => this.toggleCar();
     this.mini = new MiniHost(audio);
     input.onKey = (k) => this.mini.key(k, true) || hud.key(k);
   }
@@ -115,8 +120,44 @@ export class Game {
     this.keeper = makeEcho(0.12);
     this.keeper.root.position.set(world.spawn.x + 3.2, world.spawn.y, world.spawn.z - 1.5);
     this.land.add(this.keeper.root);
+    this.buildGarage(world);
     this.hud.setWorld(world);
     this.resolid();
+  }
+
+  /** The garage by the camp fire: the cars he asked for, in a row, each waiting to be his. */
+  private buildGarage(world: WorldDef): void {
+    const g = new THREE.Group();
+    const gx = world.spawn.x + GARAGE.x;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.1, 11.4), new THREE.MeshStandardMaterial({ color: 0x1a1d2a, roughness: 0.5, metalness: 0.4 }));
+    floor.position.set(gx, world.spawn.y + 0.05, world.spawn.z + (GARAGE.z[0] + GARAGE.z[3]) / 2);
+    floor.receiveShadow = true;
+    g.add(floor);
+    // a strip of light along the open side, the way a showroom floor is edged
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 11.4), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x9fd8ff, emissiveIntensity: 2.2 }));
+    strip.position.set(gx + 2.8, world.spawn.y + 0.07, floor.position.z);
+    g.add(strip);
+    this.showroom = CARS.map((car, i) => {
+      const mine = makeCar(car);
+      const ghost = makeCar(car, true);
+      for (const m of [mine, ghost]) {
+        m.root.position.set(gx, world.spawn.y + 0.1, world.spawn.z + GARAGE.z[i]!);
+        m.root.rotation.y = Math.PI / 2;
+        g.add(m.root);
+      }
+      return { car, mine, ghost };
+    });
+    this.land.add(g);
+    this.dressGarage();
+  }
+
+  private dressGarage(): void {
+    const owned = this.profile?.cars ?? [];
+    for (const s of this.showroom) {
+      // the one he is out driving is not also parked
+      s.mine.root.visible = owned.includes(s.car.id) && this.me.car !== s.car.id;
+      s.ghost.root.visible = !owned.includes(s.car.id);
+    }
   }
 
   /** Everything that stands in the way, besides trees and rocks. */
@@ -126,6 +167,7 @@ export class Game {
       { x: w.spawn.x, z: w.spawn.z, r: 1.0 }, { x: w.spawn.x + 3.2, z: w.spawn.z - 1.5, r: 0.7 },
       { x: w.gate.x - 2.1, z: w.gate.z, r: 0.65 }, { x: w.gate.x + 2.1, z: w.gate.z, r: 0.65 },
     ];
+    for (const gz of GARAGE.z) for (const dx of [-0.9, 0.9]) solid.push({ x: w.spawn.x + GARAGE.x + dx, z: w.spawn.z + gz, r: 1.0 });
     for (const s of this.sites) {
       const { x, z } = s.def;
       const spec = s.view?.spec;
@@ -162,7 +204,7 @@ export class Game {
         this.shots = [];
         this.me.id = m.you;
         const mine = m.players.find((p) => p.id === m.you)!;
-        Object.assign(this.me, { x: mine.x, z: mine.z, yaw: mine.yaw, hp: mine.hp, brush: mine.brush, swing: 0, draw: 0, dash: 0 });
+        Object.assign(this.me, { x: mine.x, z: mine.z, yaw: mine.yaw, hp: mine.hp, brush: mine.brush, swing: 0, draw: 0, dash: 0, car: mine.car, charge: mine.charge });
         this.me.y = heightAt(this.world!, mine.x, mine.z);
         this.gfx.snapTo(mine.x, this.me.y, mine.z);
         for (const s of m.sites) this.siteChanged(s);
@@ -272,7 +314,8 @@ export class Game {
         // The story moves on with every new page on this level, whichever room it came from.
         const counts = this.world && m.first && m.key.startsWith(`r${this.world.realm}s`);
         const nth = counts ? this.pagesHere() + (this.profile?.pages[m.key] ? 0 : 1) : 0;
-        const beat = nth && this.world ? beatFor(story, this.world.realm, nth) : null;
+        const written = nth && this.world ? beatFor(story, this.world.realm, nth) : null;
+        const beat = written ? this.tell(written) : null;
         const show = () => {
           this.audio.play("page");
           const left = this.world ? this.world.pagesToLeave - Math.max(nth, this.pagesHere()) : 0;
@@ -287,6 +330,8 @@ export class Game {
       case "pickup": {
         this.audio.play("coin");
         this.floatAt(m.kind === "coin" ? "+coin" : "+heart", m.x, m.z, m.kind === "coin" ? "#ffe08a" : "#ff8a8a");
+        // the first coin he ever picks up: tell him what coins are for
+        if (m.kind === "coin" && !(this.profile?.cars ?? []).length) this.once("garage", story.garage.hint);
         return;
       }
       case "profile":
@@ -317,6 +362,36 @@ export class Game {
         void this.media?.onSignal(m.from, o?.view.name ?? "Friend", m.data as never);
         return;
       }
+      case "ride": {
+        this.me.car = m.car;
+        this.me.rev = 0.4;
+        this.dressGarage();
+        if (m.why === "in") {
+          this.audio.play("car");
+          this.fx.ring(this.me.x, this.me.y, this.me.z, 0x9fd8ff, 4);
+        } else if (m.why === "empty") this.spark(story.garage.empty, false);
+        else if (m.why === "lock") this.spark(story.garage.lock, false);
+        else if (m.why === "out") this.audio.play("flip");
+        return;
+      }
+      case "bought": {
+        const car = carOf(m.car)!;
+        this.gfx.flash = 0.6;
+        this.audio.play("page");
+        this.hud.title(car.name);
+        this.fx.burst(this.me.x, this.me.y + 1.5, this.me.z, car.body, 50, 9);
+        this.closeTalk();
+        this.spark(story.garage.bought, true);
+        return;
+      }
+      case "honk": {
+        const o = this.others.get(m.by);
+        if (o && Math.hypot(o.x - this.me.x, o.z - this.me.z) < 40) this.audio.play("honk");
+        return;
+      }
+      case "rammed":
+        this.fx.ring(m.x, this.me.y, m.z, 0xffffff, 3);
+        return;
       case "full":
         this.hud.say("That level is full right now. Try again in a little while.", false);
         return;
@@ -330,6 +405,7 @@ export class Game {
     this.hero.setHue(p.hue);
     if (seed) keepProfile(p, seed);
     for (const s of this.sites) s.collected = !!p.pages[s.def.key];
+    this.dressGarage();
     this.level?.setGateOpen(!!this.world && p.unlocked > this.world.realm);
   }
 
@@ -368,6 +444,7 @@ export class Game {
     const o = this.others.get(id);
     if (!o) return;
     disposeTree(o.hero.root);
+    if (o.ride) disposeTree(o.ride.model.root);
     this.others.delete(id);
   }
 
@@ -380,6 +457,11 @@ export class Game {
         this.me.max = v.max;
         this.me.level = v.level;
         this.me.brush = v.brush;
+        this.me.charge = v.charge;
+        if (this.me.car !== v.car) {
+          this.me.car = v.car;
+          this.dressGarage();
+        }
         continue;
       }
       seen.add(v.id);
@@ -388,7 +470,7 @@ export class Game {
         const hero = makeHero(v.hue);
         hero.setHue(v.hue);
         this.things.add(hero.root);
-        o = { view: v, hero, x: v.x, z: v.z, yaw: v.yaw, swing: 0, bubble: "", bubbleFor: 0, face: null };
+        o = { view: v, hero, x: v.x, z: v.z, yaw: v.yaw, swing: 0, bubble: "", bubbleFor: 0, face: null, ride: null };
         this.others.set(v.id, o);
         changed = true;
       } else if (o.view.name !== v.name || o.view.hue !== v.hue) {
@@ -476,7 +558,12 @@ export class Game {
     const w = this.world;
     if (!w) return;
     const y = heightAt(w, x, z);
-    const warden = chapterFor(story, w.realm).warden;
+    const told = chapterFor(story, w.realm).warden;
+    // every line as this player hears it: with their own name in it
+    const warden = {
+      ...told, taunt: this.tell(told.taunt), fall: this.tell(told.fall), after: this.tell(told.after),
+      ponder: { ask: this.tell(told.ponder.ask), choices: told.ponder.choices.map((c) => ({ say: c.say, reply: this.tell(c.reply) })) },
+    };
     const mine = (this.profile?.unlocked ?? 0) <= w.realm;
     switch (ev) {
       case "wake":
@@ -566,7 +653,7 @@ export class Game {
     const seen = `wesley.arrived.${p.id}.${w.realm}`;
     if (this.pagesHere() > 0 || localStorage.getItem(seen)) return;
     const chapter = chapterFor(story, w.realm);
-    const lines = [...chapter.arrive];
+    const lines = chapter.arrive.map((l) => this.tell(l));
     if (w.realm === 0) {
       lines.push(this.input.touch
         ? "Tap the sword to swing. Hold the bow to aim and let go to shoot. The arrow button beside it dashes. Open five locks and the last hall is yours."
@@ -587,6 +674,53 @@ export class Game {
       }]);
     };
     show();
+  }
+
+  /** A line of the story as this player hears it. */
+  private tell(text: string): string {
+    return lineFor(story, text, this.profile?.name ?? "");
+  }
+
+  /** The spark says something, out loud. */
+  private spark(text: string, good: boolean): void {
+    const line = this.tell(text);
+    this.hud.say(line, good, story.spark);
+    this.audio.speak(line);
+  }
+
+  /** Something she says only the first time. */
+  private once(what: string, text: string): void {
+    const key = `wesley.said.${this.profile?.id}.${what}`;
+    if (this.hud.talking || this.mini.active || localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1");
+    this.spark(text, true);
+  }
+
+  /** Who is waiting at this level's race: one of his crew, a different one each time the lock changes. */
+  private rivalFor(spec: RaceSpec): { name: string; car: CarDef } {
+    const crew = crewFor(story, this.profile?.name ?? "");
+    const n = spec.gates.reduce((a, g) => a + g.prompt.length, (this.world?.realm ?? 0) * 3);
+    return { name: crew[n % crew.length]!, car: CARS[n % 3]! };
+  }
+
+  private toggleCar(): void {
+    const p = this.profile;
+    if (!p || this.hud.busy || this.mini.active) return;
+    if (this.me.car) return void this.link?.send({ t: "ride", car: "" });
+    const car = carOf(p.car) ?? carOf(p.cars?.[0]);
+    if (car) this.link?.send({ t: "ride", car: car.id });
+  }
+
+  private garageTalk(): void {
+    const p = this.profile!;
+    const coins = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "coin" : "coins"}`;
+    this.audio.speak(story.garage.keeper);
+    this.hud.dialog(story.keeper, `The garage · you have ${coins(p.coins)}`, 0.12, story.garage.keeper, [
+      ...CARS.map((car) => (p.cars ?? []).includes(car.id)
+        ? { label: `Drive the ${car.name}`, pick: () => { this.closeTalk(); this.link?.send({ t: "ride", car: car.id }); } }
+        : { label: `${car.name} · ${coins(car.price)} · ${car.blurb}`, pick: () => { this.audio.play("talk"); this.link?.send({ t: "buy", car: car.id }); } }),
+      { label: "Not now", quiet: true, pick: () => this.closeTalk() },
+    ]);
   }
 
   private keeperTalk(): void {
@@ -639,7 +773,11 @@ export class Game {
     if (!spec || this.mini.active) return;
     const send = (result: unknown) => this.link?.send({ t: "mini", site: site.def.index, result });
     this.audio.play("flip");
-    if (spec.kind === "race") this.mini.open("The Lantern Run", (ctx) => raceGame(ctx, spec as RaceSpec), send);
+    if (spec.kind === "race") {
+      const p = this.profile;
+      const mine = p && (p.cars ?? []).includes(p.car) ? carOf(p.car) : null;
+      this.mini.open("The Lantern Run", (ctx) => raceGame(ctx, spec as RaceSpec, { car: mine, rival: this.rivalFor(spec as RaceSpec) }), send);
+    }
     else if (spec.kind === "mixing") this.mini.open("The Paint Bench", (ctx) => paintGame(ctx, spec as MixingSpec), send);
     else if (spec.kind === "echo") this.mini.open((spec as EchoSpec).echo.who, (ctx) => memoryGame(ctx, spec as EchoSpec), send);
   }
@@ -660,7 +798,7 @@ export class Game {
       const r = /^r(\d+)s/.exec(k);
       if (r) perRealm.set(Number(r[1]), (perRealm.get(Number(r[1])) ?? 0) + 1);
     }
-    this.hud.openAtlas(this.world, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })), storySoFar(story, perRealm));
+    this.hud.openAtlas(this.world, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })), storySoFar(story, perRealm).map((b) => ({ ...b, text: this.tell(b.text) })));
   }
 
   // ---- the player's own body ----
@@ -743,10 +881,24 @@ export class Game {
     const mz = sx * SCREEN_RIGHT.z + sy * SCREEN_UP.z;
     const pushing = Math.hypot(mx, mz);
     let wantYaw = pushing > 0.12 ? Math.atan2(mx, mz) : me.yaw;
+    // In a car there is no sword and no bow: the sword button is the horn, and the car itself is the weapon.
+    const car = carOf(me.car);
+    if (car) {
+      inp.take("bowUp");
+      inp.take("dash");
+      me.draw = 0;
+      me.fire = false;
+      if (inp.take("swing") && !paused) {
+        this.audio.play("honk");
+        this.link?.send({ t: "honk" });
+      }
+      // it pulls away quickly, the way an electric car does
+      me.rev += ((pushing > 0.12 ? 1 : 0.4) - me.rev) * Math.min(1, dt * 5);
+    }
 
     // the bow: hold to aim, let go to shoot
     const bowUp = inp.take("bowUp");
-    if (!paused && inp.bowHeld && me.swing <= 0) me.draw += dt;
+    if (!paused && !car && inp.bowHeld && me.swing <= 0) me.draw += dt;
     if (bowUp && me.draw > 0) me.fire = true;
     if (me.fire && !inp.bowHeld) me.draw += dt;
     if (!inp.bowHeld && !me.fire) me.draw = 0;
@@ -803,12 +955,12 @@ export class Game {
       vx = me.dashX * 16;
       vz = me.dashZ * 16;
     } else if (pushing > 0.12) {
-      const speed = 6.8 * (drawing ? 0.3 : 1) * (me.swing > 0 ? 0.5 : 1) * (wet ? 0.62 : 1);
+      const speed = 6.8 * (car ? car.speed * me.rev : 1) * (drawing ? 0.3 : 1) * (me.swing > 0 ? 0.5 : 1) * (wet ? 0.62 : 1);
       vx = mx * speed;
       vz = mz * speed;
     }
-    me.yaw = lerpAngle(me.yaw, wantYaw, dt * 16);
-    let p = moveOnWorld(w, me.x, me.z, vx * dt, vz * dt, 0.45);
+    me.yaw = lerpAngle(me.yaw, wantYaw, dt * (car ? 9 : 16));
+    let p = moveOnWorld(w, me.x, me.z, vx * dt, vz * dt, car ? 0.8 : 0.45);
     for (const s of this.solid) {
       const ox = p.x - s.x;
       const oz = p.z - s.z;
@@ -844,6 +996,20 @@ export class Game {
       this.link?.send({ t: "move", x: Math.round(me.x * 100) / 100, z: Math.round(me.z * 100) / 100, yaw: Math.round(me.yaw * 100) / 100, anim: me.anim });
     }
 
+    // his car, when he is in it: he is inside, so only the car is drawn
+    for (const [id, m] of this.rides) m.root.visible = id === me.car;
+    this.hero.root.visible = !car;
+    if (car) {
+      let ride = this.rides.get(car.id);
+      if (!ride) {
+        ride = makeCar(car);
+        this.rides.set(car.id, ride);
+        this.gfx.scene.add(ride.root);
+      }
+      ride.root.position.set(me.x, me.y, me.z);
+      ride.root.rotation.y = me.yaw;
+      ride.pose(this.t, me.moving);
+    }
     this.hero.root.position.set(me.x, me.y, me.z);
     this.hero.root.rotation.y = me.yaw;
     this.hero.setBrush(me.brush);
@@ -883,11 +1049,14 @@ export class Game {
       label = "Mix paint for the statue";
       this.act = () => this.openMini(here);
     } else if (here && hv && !hv.solved && quiet && hv.spec.kind === "race" && nearTo(0, 3, 4.6)) {
-      label = "Race!";
+      label = `Race ${this.rivalFor(hv.spec as RaceSpec).name}!`;
       this.act = () => this.openMini(here);
     } else if (Math.hypot(w.spawn.x + 3.2 - me.x, w.spawn.z - 1.5 - me.z) < 3.4) {
       label = `Talk to ${story.keeper}`;
       this.act = () => this.keeperTalk();
+    } else if (Math.hypot(w.spawn.x + GARAGE.door.x - me.x, w.spawn.z + GARAGE.door.z - me.z) < GARAGE.reach) {
+      label = "Open the garage";
+      this.act = () => this.garageTalk();
     } else if (Math.hypot(w.gate.x - me.x, w.gate.z - me.z) < 3.6) {
       const open = (this.profile?.unlocked ?? 0) > 0;
       const here = this.pagesHere();
@@ -897,6 +1066,10 @@ export class Game {
         : () => this.hud.say(here >= w.pagesToLeave ? "The Warden will not let you through. Find the orb that answers its shield." : `The stairs are guarded. Bring ${w.pagesToLeave} pages and the Warden will come out to stop you. You have ${here}.`, false);
     }
     this.hud.setAction(this.hud.busy || this.mini.active ? null : label);
+    // someone from his crew is waiting at the race: say so the first time he walks in on it
+    if (here && hv && !hv.solved && hv.spec.kind === "race") this.once(`rival.${w.realm}`, story.garage.rival);
+    const mine = carOf(this.profile?.car) ?? carOf(this.profile?.cars?.[0]);
+    this.hud.setCar(mine && (this.profile?.cars ?? []).length ? { name: mine.name, charge: me.charge, driving: !!me.car } : null);
 
     // the banner: what this room is asking. While anything in it lives, its lock sleeps, and that is said
     // plainly, with every one of them marked, so he is never left wondering why nothing happens.
@@ -949,6 +1122,19 @@ export class Game {
       const anim = o.swing > 0 ? Anim.swing : o.view.anim === Anim.swing ? Anim.idle : o.view.anim;
       o.hero.pose(anim, t + o.x, dist > 0.04 ? 1 : 0, anim === Anim.swing ? 1 - o.swing / 0.3 : 0.8);
       const oy = o.hero.root.position.y;
+      // a friend in a car is drawn as the car
+      if ((o.ride?.id ?? "") !== o.view.car) {
+        if (o.ride) disposeTree(o.ride.model.root);
+        const def = carOf(o.view.car);
+        o.ride = def ? { id: def.id, model: makeCar(def) } : null;
+        if (o.ride) this.things.add(o.ride.model.root);
+      }
+      o.hero.root.visible = !o.ride;
+      if (o.ride) {
+        o.ride.model.root.position.set(o.x, oy, o.z);
+        o.ride.model.root.rotation.y = o.yaw;
+        o.ride.model.pose(t, dist > 0.04 ? 1 : 0);
+      }
       this.gfx.label(o.view.name, o.x, oy + 2.5, o.z, { size: 0.55, color: "#ffe2b0" });
       if (o.bubble && (o.bubbleFor -= dt) > 0) this.gfx.label(o.bubble, o.x, oy + 3.4, o.z, { size: 0.6, color: "#fff", bg: "rgba(8,12,24,0.88)" });
       // a friend's camera rides above their head
@@ -1057,6 +1243,17 @@ export class Game {
     const gateOpen = this.profile.unlocked > w.realm;
     if (gateOpen) this.gfx.glow({ x: w.gate.x, y: w.gate.y + 2.5, z: w.gate.z, color: 0x7fe8ff, power: 6, reach: 16 });
     for (const o of this.others.values()) this.gfx.glow({ x: o.x, y: this.me.y + 2.4, z: o.z, color: 0xffb060, power: 6, reach: 18 });
+    const gx = w.spawn.x + GARAGE.x;
+    if (Math.abs(gx - this.me.x) < 34 && Math.abs(w.spawn.z - 7 - this.me.z) < 34) {
+      this.gfx.glow({ x: gx + 1.5, y: w.spawn.y + 3.2, z: w.spawn.z + GARAGE.door.z, color: 0xbfe4ff, power: 6, reach: 15 });
+      this.gfx.label("GARAGE", gx - 1.5, w.spawn.y + 5.4, w.spawn.z + GARAGE.z[0] - 2.5, { size: 0.95, color: "#bfe4ff", bg: "rgba(8,12,24,0.9)" });
+      const owned = this.profile.cars ?? [];
+      this.showroom.forEach((s, i) => {
+        const has = owned.includes(s.car.id);
+        const price = `${s.car.price.toLocaleString("en-US")} ${s.car.price === 1 ? "coin" : "coins"}`;
+        this.gfx.label(has ? `${s.car.name} · yours` : `${s.car.name} · ${price}`, gx, w.spawn.y + 2.5, w.spawn.z + GARAGE.z[i]!, { size: 0.5, color: has ? "#9dffb0" : this.profile!.coins >= s.car.price ? "#ffe08a" : "#b7a688" });
+      });
+    }
     this.gfx.clearing({ x: this.me.x, z: this.me.z, r: 13, k: 0.94 });
     for (const o of this.others.values()) this.gfx.clearing({ x: o.x, z: o.z, r: 11, k: 0.9 });
     this.gfx.clearing({ x: w.spawn.x, z: w.spawn.z, r: 26, k: 1 });
@@ -1119,6 +1316,7 @@ export class Game {
       profile: this.profile,
       talking: this.hud.talking,
       mini: this.mini.active,
+      garage: this.world ? { x: this.world.spawn.x + GARAGE.door.x, z: this.world.spawn.z + GARAGE.door.z } : null,
     };
   }
 }

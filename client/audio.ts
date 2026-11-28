@@ -7,7 +7,7 @@ import voiced from "./voice.json";
 
 const VOICED = new Set(voiced as string[]);
 
-type Sfx = "swing" | "hit" | "bow" | "coin" | "right" | "wrong" | "page" | "hurt" | "zap" | "poof" | "step" | "talk" | "flip";
+type Sfx = "swing" | "hit" | "bow" | "coin" | "right" | "wrong" | "page" | "hurt" | "zap" | "poof" | "step" | "talk" | "flip" | "honk" | "car";
 
 export class Audio {
   private ctx: AudioContext | null = null;
@@ -115,6 +115,10 @@ export class Audio {
       case "poof": return this.noise(0, 0.35, 0.4, 1200, 200);
       case "talk": this.tone(520 + Math.random() * 180, 0, 0.07, "sine", 0.14); return;
       case "flip": this.tone(1200, 0, 0.1, "sine", 0.2, 1900); return;
+      // two notes at once, the way a car horn is
+      case "honk": this.tone(392, 0, 0.3, "square", 0.16); return this.tone(494, 0, 0.3, "square", 0.16);
+      // an electric car starting: a hum that climbs
+      case "car": this.tone(110, 0, 0.5, "sawtooth", 0.14, 330); return this.tone(660, 0.12, 0.4, "sine", 0.12, 1320);
       case "step": return;
     }
   }

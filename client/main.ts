@@ -8,6 +8,8 @@ import { type Link, clearOfflineProgress, forgetProfile, hasOfflineProgress, kee
 import type { Pack } from "../shared/content";
 import type { Profile } from "../shared/protocol";
 import core from "../content/core-1.json";
+import storyJson from "../content/story.json";
+import { type Story, knownName } from "../shared/story";
 
 // Start-up: find out who is playing, connect them to a room (or make one in
 // the browser if there is no connection), and hand over to the game.
@@ -93,6 +95,9 @@ async function boot(): Promise<void> {
     keepProfile(who.profile, who.seed);
   }
   const player = who;
+  // it is his game: the cover says so, for him and for each of the people it knows by name
+  const known = knownName(storyJson as Story, player.profile.name);
+  if (known) document.querySelector("#cover h1")!.textContent = `${known}'s Lost Atlas`;
 
   hud.cover(online ? `Welcome back, ${player.profile.name}.` : `Welcome back, ${player.profile.name}. There is no connection, so you will explore on your own for now.`, () => {
     audio.unlock();

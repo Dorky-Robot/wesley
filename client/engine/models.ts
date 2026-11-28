@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { PAINT_HEX, mixName } from "../../shared/challenges";
 import { Anim } from "../../shared/protocol";
+import type { CarDef } from "../../shared/cars";
 
 // The people and creatures, built from simple shapes and moved by code.
 
@@ -325,6 +326,123 @@ export function makeWarden(): WardenModel {
       bodyM.emissive.setHex(st === 4 ? 0x7a6aa8 : st === 2 ? 0x7a1030 : 0x2a1060);
       root.rotation.z = st === 4 ? Math.sin(t * 6) * 0.06 : 0;
       for (const e of eyes) e.scale.setScalar(st === 4 ? 0.7 : 1);
+    },
+  };
+}
+
+// ---- his cars ----
+
+export interface CarModel {
+  root: THREE.Group;
+  /** t: seconds; moving 0..1 */
+  pose(t: number, moving: number): void;
+}
+
+// Each car is its side view, pushed out to the width of a car. In this order: around the body from the
+// back bumper, and the glass that sits on it. z runs from the tail (-) to the nose (+).
+const CAR_SHAPES: Record<CarDef["shape"], { body: Array<[number, number]>; glass: Array<[number, number]>; width: number; wheel: number; axles: [number, number] }> = {
+  // a tall, friendly box
+  van: {
+    body: [[-1.75, 0.3], [1.75, 0.3], [1.75, 0.95], [1.25, 1.1], [0.75, 1.75], [-1.75, 1.75]],
+    glass: [[1.2, 1.12], [0.78, 1.66], [-1.5, 1.66], [-1.5, 1.2]],
+    width: 1.8, wheel: 0.36, axles: [-1.1, 1.1],
+  },
+  // long and low, with a rounded roof
+  sedan: {
+    body: [[-1.8, 0.28], [1.85, 0.28], [1.85, 0.72], [0.85, 0.86], [0.3, 1.3], [-0.85, 1.3], [-1.45, 0.9], [-1.8, 0.86]],
+    glass: [[0.78, 0.9], [0.28, 1.24], [-0.8, 1.24], [-1.3, 0.92]],
+    width: 1.7, wheel: 0.34, axles: [-1.15, 1.2],
+  },
+  // one sharp peak and flat steel: nothing else looks like it
+  truck: {
+    body: [[-2.0, 0.44], [2.0, 0.44], [2.0, 0.84], [0.35, 1.4], [-2.0, 1.04]],
+    glass: [[1.25, 1.12], [0.35, 1.37], [-0.6, 1.24], [-0.6, 1.08]],
+    width: 1.9, wheel: 0.46, axles: [-1.2, 1.2],
+  },
+  // a wedge with a wing
+  racer: {
+    body: [[-1.8, 0.24], [2.0, 0.24], [2.0, 0.44], [0.5, 0.74], [0.05, 1.04], [-0.75, 1.04], [-1.2, 0.74], [-1.8, 0.7]],
+    glass: [[0.46, 0.78], [0.04, 0.99], [-0.7, 0.99], [-1.05, 0.78]],
+    width: 1.75, wheel: 0.34, axles: [-1.15, 1.3],
+  },
+};
+
+function slab(points: Array<[number, number]>, width: number, m: THREE.Material): THREE.Mesh {
+  const shape = new THREE.Shape();
+  points.forEach(([z, y], i) => (i === 0 ? shape.moveTo(z, y) : shape.lineTo(z, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+  // the side view was drawn in x and y: stand it along z, and center it across
+  geo.rotateY(-Math.PI / 2);
+  geo.translate(width / 2, 0, 0);
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** One of his cars. It faces +z, like everyone else. `ghost` is how one he has not bought yet stands in the garage. */
+export function makeCar(def: CarDef, ghost = false): CarModel {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const s = CAR_SHAPES[def.shape];
+  const steel = def.shape === "truck";
+  const paint = mat(def.body, { roughness: steel ? 0.6 : 0.5, metalness: steel ? 0.35 : def.shape === "racer" ? 0.6 : 0.25, emissive: def.body, emissiveIntensity: ghost ? 0.02 : 0.16 });
+  const glass = mat(0x10141f, { roughness: 0.2, metalness: 0.6, emissive: 0x6fb6ff, emissiveIntensity: ghost ? 0 : 0.06 });
+  const dark = mat(0x15161c, { roughness: 0.9 });
+  body.add(slab(s.body, s.width, paint));
+  body.add(slab(s.glass, s.width + 0.04, glass));
+  const nose = s.body.reduce((m, p) => Math.max(m, p[0]), 0);
+  const tail = s.body.reduce((m, p) => Math.min(m, p[0]), 0);
+  const lamp = (color: number, x: number, y: number, z: number, w: number, power: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.08), mat(color, { emissive: color, emissiveIntensity: ghost ? 0.1 : power }));
+    m.position.set(x, y, z);
+    body.add(m);
+  };
+  if (steel) {
+    // one bar of light across the whole nose, and one across the tail
+    lamp(0xffffff, 0, 0.9, nose + 0.01, s.width - 0.1, 3);
+    lamp(0xff2a2a, 0, 1.08, tail - 0.01, s.width - 0.1, 2.4);
+  } else {
+    for (const sx of [-1, 1]) {
+      lamp(0xfff3c4, sx * (s.width / 2 - 0.32), def.shape === "van" ? 0.8 : 0.6, nose + 0.01, 0.42, 3);
+      lamp(0xff2a2a, sx * (s.width / 2 - 0.3), def.shape === "van" ? 1.1 : 0.72, tail - 0.01, 0.4, 2.2);
+    }
+  }
+  if (def.shape === "racer") {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(s.width + 0.1, 0.07, 0.5), mat(def.trim));
+    wing.position.set(0, 1.22, tail + 0.3);
+    body.add(wing);
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.1), mat(def.trim));
+      post.position.set(sx * 0.6, 0.96, tail + 0.3);
+      body.add(post);
+    }
+  }
+  const wheels: THREE.Mesh[] = [];
+  for (const az of s.axles) {
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(s.wheel, s.wheel, 0.3, 12), dark);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(sx * (s.width / 2 - 0.08), s.wheel, az);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(s.wheel * 0.5, s.wheel * 0.5, 0.32, 8), mat(steel ? 0x9aa2ad : def.trim, { metalness: 0.6, roughness: 0.4 }));
+      w.add(hub);
+      root.add(w);
+      wheels.push(w);
+    }
+  }
+  if (ghost) {
+    for (const m of [paint, glass]) {
+      m.transparent = true;
+      m.opacity = 0.42;
+    }
+  }
+  return {
+    root,
+    pose(t, moving) {
+      // a car that is rolling shivers a little; one that waits sits still
+      body.position.y = moving * Math.abs(Math.sin(t * 22)) * 0.035;
+      body.rotation.x = -moving * 0.025;
+      for (const w of wheels) w.rotation.x = t * 14 * moving;
     },
   };
 }

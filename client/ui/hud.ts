@@ -38,10 +38,12 @@ export class Hud {
   onLook: (name: string, hue: number) => void = () => {};
   onTyping: (typing: boolean) => void = () => {};
   onAtlas: () => void = () => {};
+  onCar: () => void = () => {};
 
   constructor() {
     $("atlas-close").onclick = () => this.closeAtlas();
     $("tool-atlas").onclick = () => this.onAtlas();
+    $("car").onclick = () => this.onCar();
     $("minimap").onclick = () => this.onAtlas();
     $("tool-chat").onclick = () => this.openChat();
     const form = $<HTMLFormElement>("chatform");
@@ -199,6 +201,22 @@ export class Hud {
     }
   }
 
+  /** His car: the button that gets him in and out, and how much battery is left. */
+  setCar(car: { name: string; charge: number; driving: boolean } | null): void {
+    const el = $("car");
+    el.hidden = !car;
+    if (!car) return;
+    const label = car.driving ? "Get out" : car.charge < 0.15 ? "Charging" : "Drive";
+    if (el.dataset.label !== label) {
+      el.dataset.label = label;
+      $("car-label").textContent = label;
+      el.title = `${car.name} (C)`;
+    }
+    el.classList.toggle("driving", car.driving);
+    el.classList.toggle("low", car.charge < 0.15);
+    $("car-charge").style.width = `${Math.round(car.charge * 100)}%`;
+  }
+
   chatLine(name: string, text: string): void {
     const log = $("chatlog");
     const div = document.createElement("div");
@@ -294,6 +312,10 @@ export class Hud {
     }
     if (k === "m") {
       this.onAtlas();
+      return true;
+    }
+    if (k === "c") {
+      this.onCar();
       return true;
     }
     if (k === "Enter" || k === "t") {

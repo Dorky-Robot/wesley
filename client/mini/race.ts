@@ -1,8 +1,10 @@
 import { type RaceSpec, RACE } from "../../shared/challenges";
+import type { CarDef } from "../../shared/cars";
 import { type MiniCtx, type MiniGame, FONT, GOLD, INK, PANEL, SOFT, button, inside, wrap } from "./host";
 
-// The Lantern Run. An old mine cart, a rail that drops away into the Deep,
-// and a Murk in the cart beside him who would very much like to win. Every
+// The Lantern Run. A track that drops away into the Deep, and beside him one
+// of his own crew, by name, who would very much like to win. He drives the
+// car he chose in the garage; until he has one, an old mine cart. Every
 // stretch a row of three gates comes up, each with an answer painted on it;
 // the right gate is a burst of speed, a wrong one stalls the cart. Rocks to
 // swerve around, coins to scoop up. First through the far gate wins.
@@ -18,7 +20,13 @@ const STALL = 15;
 
 interface Thing { z: number; lane: number; kind: "rock" | "coin"; hit?: boolean }
 
-export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
+/** What he drives and whom he races. */
+export interface Ride { car: CarDef | null; rival: { name: string; car: CarDef } }
+
+const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+
+export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
+  const them = ride.rival.name;
   const { g } = ctx;
   const length = spec.gates.length * STRETCH + 130;
   let s = 0; // how far down the rail
@@ -79,7 +87,7 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
     },
     debug() {
       const row = rows[next];
-      return { lane, over, s: Math.round(s), rival: Math.round(rival), next: row ? { index: next, correct: row.gate.correct, ahead: Math.round(row.z - s) } : null, answers: answers.slice(), coins };
+      return { lane, over, s: Math.round(s), rival: Math.round(rival), next: row ? { index: next, correct: row.gate.correct, ahead: Math.round(row.z - s) } : null, answers: answers.slice(), coins, car: ride.car?.id ?? null, against: them };
     },
     frame(dt, t) {
       const { w, h } = ctx;
@@ -312,9 +320,71 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
         g.arc(px + r * 0.5, py - r * 0.98, r * 0.14, 0, Math.PI * 2);
         g.fill();
       };
-      // the Murk's cart rides the far rail edge, ahead or behind
+      // a car from behind: its own outline, so a Cybertruck is a Cybertruck even this small
+      const auto = (px: number, py: number, k: number, def: CarDef) => {
+        const r = 88 * k;
+        const body = hex(def.body);
+        const tall = def.shape === "van" ? 1.25 : def.shape === "truck" ? 1.1 : def.shape === "racer" ? 0.62 : 0.8;
+        g.fillStyle = "rgba(0,0,0,0.4)";
+        g.beginPath();
+        g.ellipse(px, py, r * 1.05, r * 0.2, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#15161c";
+        g.fillRect(px - r * 0.92, py - r * 0.34, r * 0.3, r * 0.34);
+        g.fillRect(px + r * 0.62, py - r * 0.34, r * 0.3, r * 0.34);
+        g.fillStyle = body;
+        g.beginPath();
+        if (def.shape === "truck") {
+          // flat steel and one sharp shoulder line
+          g.moveTo(px - r * 0.95, py - r * 0.18);
+          g.lineTo(px + r * 0.95, py - r * 0.18);
+          g.lineTo(px + r * 0.95, py - r * 0.7);
+          g.lineTo(px + r * 0.6, py - r * tall);
+          g.lineTo(px - r * 0.6, py - r * tall);
+          g.lineTo(px - r * 0.95, py - r * 0.7);
+        } else {
+          const top = def.shape === "van" ? 0.86 : 0.6;
+          g.moveTo(px - r * 0.9, py - r * 0.16);
+          g.lineTo(px + r * 0.9, py - r * 0.16);
+          g.lineTo(px + r * 0.9, py - r * 0.55);
+          g.lineTo(px + r * top, py - r * tall);
+          g.lineTo(px - r * top, py - r * tall);
+          g.lineTo(px - r * 0.9, py - r * 0.55);
+        }
+        g.fill();
+        // the back window
+        g.fillStyle = "#10141f";
+        const wy = def.shape === "truck" ? 0.72 : 0.58;
+        g.fillRect(px - r * 0.5, py - r * (tall - 0.08), r, r * (tall - wy - 0.08));
+        // tail lights: one bar across for the truck, a pair for the rest
+        g.fillStyle = "#ff3b3b";
+        if (def.shape === "truck") g.fillRect(px - r * 0.9, py - r * 0.68, r * 1.8, r * 0.07);
+        else {
+          g.fillRect(px - r * 0.84, py - r * 0.5, r * 0.36, r * 0.11);
+          g.fillRect(px + r * 0.48, py - r * 0.5, r * 0.36, r * 0.11);
+        }
+        if (def.shape === "racer") {
+          g.fillStyle = hex(def.trim);
+          g.fillRect(px - r * 0.95, py - r * (tall + 0.2), r * 1.9, r * 0.09);
+          g.fillRect(px - r * 0.6, py - r * (tall + 0.14), r * 0.08, r * 0.16);
+          g.fillRect(px + r * 0.52, py - r * (tall + 0.14), r * 0.08, r * 0.16);
+        }
+      };
+      // whoever he is racing rides the far edge of the track, ahead or behind, under their own name
       const rz = rival - s;
-      if (rz > -3 && rz < 260) draw.push({ z: rz, paint() { const p = project(-1.72, Math.max(0, rz)); cart(p.x, p.y, p.k, "#4a3f6e", "#fff6c9", "#55476e"); } });
+      if (rz > -3 && rz < 260) {
+        draw.push({
+          z: rz,
+          paint() {
+            const p = project(-1.72, Math.max(0, rz));
+            auto(p.x, p.y, p.k, ride.rival.car);
+            g.font = `800 ${Math.max(11, Math.min(22, 150 * p.k))}px ${FONT}`;
+            g.textAlign = "center";
+            g.fillStyle = "#fff";
+            g.fillText(them, p.x, p.y - 88 * p.k * 1.5 - 6);
+          },
+        });
+      }
       draw.sort((a, b) => b.z - a.z);
       for (const d of draw) if (d.z >= 0.6) d.paint();
       // his own cart, always just ahead of the eye
@@ -323,7 +393,8 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
         g.fillStyle = "rgba(255,200,90,0.5)";
         for (let i = 0; i < 6; i++) g.fillRect(me.x - 60 + Math.random() * 120, me.y - Math.random() * 30, 3, 26 + Math.random() * 40);
       }
-      cart(me.x, me.y - 6, me.k * 1.05, "#8a5a2b", "#ffc46b", "#f0c39c");
+      if (ride.car) auto(me.x, me.y - 6, me.k * 1.05, ride.car);
+      else cart(me.x, me.y - 6, me.k * 1.05, "#8a5a2b", "#ffc46b", "#f0c39c");
       for (const d of draw) if (d.z < 0.6 && d.z > -3) d.paint();
       g.restore();
 
@@ -364,7 +435,7 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
       g.textAlign = "left";
       g.fillText(`coins ${coins}`, bx, by - 20);
       g.textAlign = "right";
-      g.fillText(s >= rival ? "you are ahead" : "the Murk is ahead", bx + bw, by - 20);
+      g.fillText(s >= rival ? "you are ahead" : `${them} is ahead`, bx + bw, by - 20);
       g.textAlign = "center";
 
       if (noteFor > 0 && !over) {
@@ -382,7 +453,7 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
         g.fillRect(0, 0, w, h);
         g.fillStyle = INK;
         g.font = `800 ${Math.min(28, w * 0.05)}px ${FONT}`;
-        wrap(g, "Beat the Murk to the far gate. Drive through the gate with the right answer for a burst of speed.", w / 2, h * 0.3, w * 0.8, 36);
+        wrap(g, `Beat ${them} to the far gate. Drive through the gate with the right answer for a burst of speed.`, w / 2, h * 0.3, w * 0.8, 36);
         g.fillStyle = SOFT;
         g.font = `700 ${Math.min(18, w * 0.034)}px ${FONT}`;
         g.fillText(matchMedia("(pointer: coarse)").matches ? "Tap a lane to steer there." : "Arrow keys steer. Or click a lane.", w / 2, h * 0.3 + 92);
@@ -395,7 +466,7 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
         g.fillRect(0, 0, w, h);
         g.fillStyle = over === "won" ? "#9dffb0" : INK;
         g.font = `800 ${Math.min(56, w * 0.09)}px ${FONT}`;
-        g.fillText(over === "won" ? "You won the Lantern Run!" : short ? "First! But the gate stays shut." : "The Murk got there first.", w / 2, h * 0.36);
+        g.fillText(over === "won" ? "You won the Lantern Run!" : short ? "First! But the gate stays shut." : `${them} got there first.`, w / 2, h * 0.36);
         const right = answers.filter((a, i) => a === spec.gates[i]!.correct).length;
         g.fillStyle = SOFT;
         g.font = `700 ${Math.min(22, w * 0.04)}px ${FONT}`;
