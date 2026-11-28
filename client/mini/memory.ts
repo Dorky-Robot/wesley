@@ -119,11 +119,11 @@ export function memoryGame(ctx: MiniCtx, spec: EchoSpec): MiniGame {
           } else if (run.at === n - 1) {
             run = null;
             finished = true;
-            note = e.memory.why;
+            // the `why` is a hint for a wrong try (often a question): a clean run gets the film told back instead
+            note = `Yes! That is how it went: ${e.memory.steps.join(", then ").toLowerCase()}. I remember now.`;
             noteGood = true;
             ctx.audio.play("right");
-            ctx.audio.speak(e.memory.why);
-            setTimeout(() => ctx.done({ order: slot.slice(), tries }), 5200);
+            setTimeout(() => ctx.done({ order: slot.slice(), tries }), 4400);
           } else {
             run.at++;
             ctx.audio.play("talk");
@@ -160,7 +160,8 @@ export function memoryGame(ctx: MiniCtx, spec: EchoSpec): MiniGame {
       // ---- the strip: four frames between two rows of sprocket holes ----
       const gap = Math.min(14, w * 0.018);
       const fw = Math.min(210, (w * 0.94 - gap * (n + 1)) / n);
-      const fh = fw * 0.92;
+      // two rows of pictures have to fit between what the Echo asks and what they say below
+      const fh = Math.min(fw * 0.92, (h * 0.875 - h * 0.3 - 54) / 2);
       const sw = fw * n + gap * (n + 1);
       const sx = w / 2 - sw / 2;
       const sy = h * 0.3;
