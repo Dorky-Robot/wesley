@@ -1,50 +1,58 @@
 import { describe, expect, it } from "vitest";
 import { Rng } from "../shared/rng";
-import { generateWorld, heightAt, walkable, SITE_RADIUS } from "../shared/world";
+import { generateWorld, heightAt, walkable, roomAt, SITE_RADIUS } from "../shared/world";
 import { MATH_SKILLS, mathPick, record, level, type Mastery } from "../shared/curriculum";
 import { validatePack, type Pack } from "../shared/content";
-import { generate, traceBeam, mixName, dip, recipe, stoneAt, stoneCenter, mazeSolvable, scaleSum, takeStep, STONES, type MirrorsSpec, type MirrorsState } from "../shared/challenges";
+import { generate, traceBeam, mixName, dip, recipe, stoneAt, stoneCenter, mazeSolvable, scaleSum, takeStep, flowFault, STONES, MIRRORS, type MirrorsSpec, type MirrorsState } from "../shared/challenges";
 import core from "../content/core-1.json";
 
 const pack = core as Pack;
 
-describe("the world", () => {
-  it("is the same island for everyone who has the seed", () => {
+describe("a level of the Deep", () => {
+  it("is the same for everyone who has the seed", () => {
     const a = generateWorld(1234, 0);
     const b = generateWorld(1234, 0);
-    expect(Array.from(a.heights.slice(0, 500))).toEqual(Array.from(b.heights.slice(0, 500)));
+    expect(Array.from(a.heights)).toEqual(Array.from(b.heights));
     expect(a.sites).toEqual(b.sites);
     expect(a.props.length).toBe(b.props.length);
     expect(generateWorld(1234, 1).sites).not.toEqual(a.sites);
   });
 
-  it("has eight reachable sites, a village and camps in every realm of several seeds", () => {
+  it("is one road of five locked rooms to a Warden's hall, with three rooms off to the side", () => {
     for (const seed of [1, 77, 20261128, 99999]) {
-      for (let realm = 0; realm < 4; realm++) {
+      for (let realm = 0; realm < 5; realm++) {
         const w = generateWorld(seed, realm);
-        expect(w.sites.length, `seed ${seed} realm ${realm}`).toBe(8);
-        expect(w.camps.length).toBeGreaterThanOrEqual(3);
+        expect(w.sites.length, `seed ${seed} depth ${realm}`).toBe(8);
+        expect(w.sites.filter((s) => s.main).map((s) => s.order).sort()).toEqual([0, 1, 2, 3, 4]);
+        expect(w.doors.length).toBe(5);
+        expect(w.rooms.filter((r) => r.kind === "camp").length).toBe(1);
+        expect(w.rooms.filter((r) => r.kind === "warden").length).toBe(1);
+        expect(w.camps.length).toBeGreaterThanOrEqual(20);
         expect(walkable(w, w.spawn.x, w.spawn.z)).toBe(true);
+        expect(roomAt(w, w.arena.x, w.arena.z)?.kind).toBe("warden");
         for (const s of w.sites) {
-          // flat, dry ground across the whole site
-          for (let a = 0; a < 8; a++) {
-            const x = s.x + Math.cos(a) * (SITE_RADIUS - 1);
-            const z = s.z + Math.sin(a) * (SITE_RADIUS - 1);
-            expect(Math.abs(heightAt(w, x, z) - s.y)).toBeLessThan(0.35);
-            expect(heightAt(w, x, z)).toBeGreaterThan(0.5);
-          }
+          // open floor across the whole mechanism
+          for (let a = 0; a < 8; a++) expect(walkable(w, s.x + Math.cos(a) * (SITE_RADIUS - 1), s.z + Math.sin(a) * (SITE_RADIUS - 1))).toBe(true);
+          expect(heightAt(w, s.x, s.z)).toBeCloseTo(s.y, 5);
         }
+        // every door stands in a corridor, not in a room or a wall
+        for (const d of w.doors) {
+          expect(walkable(w, d.x, d.z)).toBe(true);
+          expect(roomAt(w, d.x, d.z)).toBeNull();
+        }
+        // monsters stand on floor
+        for (const c of w.camps) expect(walkable(w, c.x, c.z), `camp at ${c.x},${c.z}`).toBe(true);
         expect(new Set(w.sites.map((s) => s.subject))).toEqual(new Set(["math", "science", "history", "art"]));
       }
     }
   });
 
-  it("can be walked from the village to every site", () => {
+  it("can be walked from the camp to every room and to the stairs, and has walls", () => {
     const w = generateWorld(20261128, 0);
     const step = 2;
-    const key = (x: number, z: number) => `${Math.round(x / step)},${Math.round(z / step)}`;
+    const key = (x: number, z: number) => `${x},${z}`;
     const seen = new Set<string>([key(w.spawn.x, w.spawn.z)]);
-    const queue = [[Math.round(w.spawn.x / step) * step, Math.round(w.spawn.z / step) * step]];
+    const queue = [[w.spawn.x, w.spawn.z]];
     while (queue.length) {
       const [x, z] = queue.pop()!;
       for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
@@ -56,6 +64,9 @@ describe("the world", () => {
       }
     }
     for (const s of w.sites) expect(seen.has(key(s.x, s.z)), `site ${s.key}`).toBe(true);
+    expect(seen.has(key(w.gate.x, Math.round(w.gate.z / 2) * 2))).toBe(true);
+    // most of the level is not floor: it is a dungeon, not a field
+    expect(seen.size * 4).toBeLessThan(w.size * w.size * 0.3);
   });
 });
 
@@ -134,20 +145,56 @@ describe("the content pack", () => {
 describe("challenges", () => {
   const ctx = (seed: number) => ({ rng: new Rng(seed), mastery: {}, pack, metEchoes: [] as string[] });
 
-  it("mirror puzzles start unsolved and can always be solved", () => {
-    for (let seed = 1; seed < 300; seed++) {
-      const { spec, state } = generate({ kind: "mirrors", subject: "science" }, ctx(seed)) as { spec: MirrorsSpec; state: MirrorsState };
+  it("mirror puzzles start dark, can always be lit, and always bounce at equal angles", () => {
+    const steps = 180 / MIRRORS.step;
+    for (let seed = 1; seed < 200; seed++) {
+      const mastery: Mastery = seed % 2 ? {} : { "sci.light": { right: 9, wrong: 0, streak: 9 } };
+      const { spec, state } = generate({ kind: "mirrors", subject: "science" }, { ...ctx(seed), mastery }) as { spec: MirrorsSpec; state: MirrorsState };
+      expect(spec.mirrors.length).toBe(seed % 2 ? 1 : 2);
       expect(traceBeam(spec, state).hit).toBe(false);
-      let solvable = false;
-      for (let mask = 0; mask < 1 << spec.mirrors.length; mask++) {
-        const orient = spec.mirrors.map((_, i) => (mask >> i) & 1);
-        if (traceBeam(spec, { orient }).hit) {
-          solvable = true;
-          break;
-        }
+      let lit = 0;
+      for (let n = 0; n < steps ** spec.mirrors.length; n++) {
+        const turn = spec.mirrors.map((_, i) => Math.floor(n / steps ** i) % steps);
+        const beam = traceBeam(spec, { turn });
+        if (!beam.hit) continue;
+        lit++;
+        // the law of reflection, measured from the beam itself: the angle to the mirror is the same on both sides
+        beam.bounces.forEach((b, k) => {
+          const p0 = beam.points[k]!;
+          const p2 = beam.points[k + 2]!;
+          const a1 = Math.atan2(b.z - p0.z, b.x - p0.x);
+          const a2 = Math.atan2(p2.z - b.z, p2.x - b.x);
+          const m = spec.mirrors.findIndex((mm) => Math.hypot(mm.x - b.x, mm.z - b.z) <= MIRRORS.half + 0.01);
+          const surface = turn[m]! * MIRRORS.step * (Math.PI / 180);
+          const fold = (x: number) => Math.abs(((x % Math.PI) + Math.PI) % Math.PI);
+          const inAngle = Math.min(fold(a1 - surface), Math.PI - fold(a1 - surface));
+          const outAngle = Math.min(fold(a2 - surface), Math.PI - fold(a2 - surface));
+          expect(Math.abs(inAngle - outAngle)).toBeLessThan(1e-6);
+          expect(Math.abs(90 - (inAngle * 180) / Math.PI - b.angle)).toBeLessThanOrEqual(0.5);
+        });
       }
-      expect(solvable, `seed ${seed}`).toBe(true);
+      expect(lit, `seed ${seed}`).toBeGreaterThan(0);
     }
+  });
+
+  it("the rolling bridge has a plan that works, and tells apart too far, too short and too sudden", () => {
+    for (let seed = 1; seed < 200; seed++) {
+      const { spec } = generate({ kind: "flow", subject: "math" }, ctx(seed));
+      if (spec.kind !== "flow") throw new Error("kind");
+      let found = 0;
+      const total = (spec.max + 1) ** spec.seconds;
+      for (let n = 0; n < total; n++) {
+        const bars = Array.from({ length: spec.seconds }, (_, i) => Math.floor(n / (spec.max + 1) ** i) % (spec.max + 1));
+        if (flowFault(spec, bars) === null) found++;
+      }
+      expect(found, `seed ${seed}: gap ${spec.gap}`).toBeGreaterThan(0);
+    }
+    const spec = { kind: "flow" as const, gap: 6, seconds: 4, max: 5 };
+    expect(flowFault(spec, [1, 2, 2, 1])).toBeNull();
+    expect(flowFault(spec, [0, 0, 1, 5])).toBe("jump");
+    expect(flowFault(spec, [3, 3, 0, 0])).toBe("jump");
+    expect(flowFault(spec, [1, 2, 3, 2])).toBe("long");
+    expect(flowFault(spec, [1, 1, 1, 1])).toBe("short");
   });
 
   it("every number maze has a way across, and its stones tell the truth", () => {

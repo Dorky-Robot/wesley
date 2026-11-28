@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Hub } from "../shared/hub";
 import { Room } from "../shared/room";
 import { newProfile, type ClientMsg, type Profile, type ServerMsg, MAX_HP } from "../shared/protocol";
-import { STONES, stoneCenter, targetPos, cellPos, fountainPos, memoryPos, platePos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
+import { MIRRORS, STONES, stoneCenter, targetPos, flowFault, flowPos, fountainPos, memoryPos, platePos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
 import type { Pack } from "../shared/content";
 import type { SiteKind } from "../shared/world";
 import core from "../content/core-1.json";
@@ -47,8 +47,10 @@ function seat(room: Room, name: string) {
   return { profile, seen, sites, walkTo, pump, send: (m: ClientMsg) => { room.handle(name, m); room.tick(0.05); pump(); }, where: () => at };
 }
 
+/** A room with one kind of mechanism to try. Its monsters are sent away, so the test is about the mechanism. */
 function roomWith(kind: SiteKind, seed = 20261128) {
   const room = new Room(seed, 0, pack, { save() {} }, false, 42);
+  (room as unknown as { enemies: unknown[] }).enemies = [];
   const def = room.world.sites.find((s) => s.kind === kind)!;
   return { room, def };
 }
@@ -105,25 +107,41 @@ describe("a room", () => {
     const spec = p.sites.get(def.index)!.spec;
     if (spec.kind !== "scale") throw new Error("kind");
     const n = spec.plates.length;
+    // around the outside of the ring from stone to stone: a straight line across would step on others
+    let at = 0;
     const step = (i: number) => {
+      while (at !== i) {
+        at = (at + 1) % n;
+        const o = platePos(at, n);
+        p.walkTo(def.x + o.x * 1.7, def.z + o.z * 1.7);
+      }
       const q = platePos(i, n);
-      p.walkTo(def.x + q.x * 1.6, def.z + q.z * 1.6);
       p.walkTo(def.x + q.x, def.z + q.z);
-      p.walkTo(def.x + q.x * 1.6, def.z + q.z * 1.6);
+      p.walkTo(def.x + q.x * 1.7, def.z + q.z * 1.7);
     };
     // come at the ring from outside, so no stone is crossed by accident on the way in
     p.walkTo(def.x + 12, def.z);
-    // light everything: far too much
-    for (let i = 0; i < n; i++) step(i);
-    expect(p.seen.some((m) => m.t === "say" && /too many/.test(m.text))).toBe(true);
-    for (let i = 0; i < n; i++) step(i);
-    expect((p.sites.get(def.index)!.state as { on: number[] }).on).toEqual([]);
+    const o0 = platePos(0, n);
+    p.walkTo(def.x + o0.x * 1.7, def.z + o0.z * 1.7);
     let answer: number[] = [];
     for (let mask = 1; mask < 1 << n; mask++) {
       const on = spec.plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
       if (on.reduce((a, i) => a + spec.plates[i]!, 0) === spec.target) { answer = on; break; }
     }
-    for (const i of answer) step(i);
+    // the biggest stones first, until it is too much: he is told by how many, and can put them out again
+    const big = spec.plates.map((v, i) => [v, i] as const).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+    const lit: number[] = [];
+    for (const i of big) {
+      step(i);
+      lit.push(i);
+      if (lit.reduce((a, k) => a + spec.plates[k]!, 0) >= spec.target) break;
+    }
+    if (!p.sites.get(def.index)!.solved) {
+      expect(p.seen.some((m) => m.t === "say" && /too many/.test(m.text))).toBe(true);
+      for (const i of lit) step(i);
+      expect((p.sites.get(def.index)!.state as { on: number[] }).on).toEqual([]);
+      for (const i of answer) step(i);
+    }
     expect(p.sites.get(def.index)!.solved).toBe(true);
     expect(p.profile.pages[def.key]!.title).toBe("The Counting Stones");
   });
@@ -153,30 +171,69 @@ describe("a room", () => {
     expect(p.profile.pages[def.key]!.title).toBe("The Totem Range");
   });
 
-  it("lights the crystal when the mirrors are struck into place", () => {
+  it("lights the crystal when the mirrors are struck around to the right angles", () => {
     const { room, def } = roomWith("mirrors");
     const p = seat(room, "wes");
-    p.walkTo(def.x, def.z + 9);
+    p.walkTo(def.x, def.z + 11);
     const site = p.sites.get(def.index)!;
     if (site.spec.kind !== "mirrors") throw new Error("kind");
     const spec = site.spec;
+    const steps = 180 / MIRRORS.step;
     let goal: number[] = [];
-    for (let mask = 0; mask < 1 << spec.mirrors.length; mask++) {
-      const orient = spec.mirrors.map((_, i) => (mask >> i) & 1);
-      if (traceBeam(spec, { orient }).hit) { goal = orient; break; }
+    for (let n = 0; n < steps ** spec.mirrors.length && !goal.length; n++) {
+      const turn = spec.mirrors.map((_, i) => Math.floor(n / steps ** i) % steps);
+      if (traceBeam(spec, { turn }).hit) goal = turn;
     }
-    for (let i = 0; i < spec.mirrors.length; i++) {
-      const cur = (p.sites.get(def.index)!.state as { orient: number[] }).orient;
-      if (cur[i] === goal[i] || p.sites.get(def.index)!.solved) continue;
-      const c = cellPos(spec.n, spec.mirrors[i]!.i, spec.mirrors[i]!.j);
-      p.walkTo(def.x + c.x, def.z + c.z + 1.2);
+    for (let i = spec.mirrors.length - 1; i >= 0; i--) {
+      const m = spec.mirrors[i]!;
+      p.walkTo(def.x + m.x, def.z + m.z + 1.4);
       const here = p.where();
-      room.handle("wes", { t: "move", x: here.x, z: here.z, yaw: Math.PI, anim: 0 });
-      const until = Date.now() + 280;
-      while (Date.now() < until);
-      p.send({ t: "swing", x: here.x, z: here.z, yaw: Math.PI });
+      for (let guard = 0; guard < steps; guard++) {
+        const now = p.sites.get(def.index)!;
+        if (now.solved || (now.state as { turn: number[] }).turn[i] === goal[i]) break;
+        const until = Date.now() + 280;
+        while (Date.now() < until);
+        p.send({ t: "swing", x: here.x, z: here.z, yaw: Math.PI });
+      }
     }
     expect(p.sites.get(def.index)!.solved).toBe(true);
+    expect(p.profile.pages[def.key]!.formal).toMatch(/angle in = angle out/);
+  });
+
+  it("carries the rolling bridge across when the speeds add up, and explains a plan that jumps", () => {
+    const { room, def } = roomWith("flow");
+    const p = seat(room, "wes");
+    p.walkTo(def.x, def.z + 11);
+    const spec = p.sites.get(def.index)!.spec;
+    if (spec.kind !== "flow") throw new Error("kind");
+    const press = (i: number, times: number) => {
+      const q = flowPos(i, spec.seconds);
+      for (let n = 0; n < times; n++) {
+        p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+        p.walkTo(def.x + q.x, def.z + q.z);
+        p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+      }
+    };
+    let plan: number[] = [];
+    const total = (spec.max + 1) ** spec.seconds;
+    for (let n = 0; n < total && !plan.length; n++) {
+      const bars = Array.from({ length: spec.seconds }, (_, i) => Math.floor(n / (spec.max + 1) ** i) % (spec.max + 1));
+      if (flowFault(spec, bars) === null) plan = bars;
+    }
+    // first, far too fast in the last second: it is told why, and nothing opens
+    press(spec.seconds - 1, spec.max);
+    for (let i = 0; i < spec.seconds - 1 && !p.seen.some((m) => m.t === "say"); i++) press(i, spec.max);
+    expect(p.seen.some((m) => m.t === "say" && !m.good)).toBe(true);
+    expect(p.sites.get(def.index)!.solved).toBe(false);
+    // then bring every second around to the plan
+    for (let i = 0; i < spec.seconds; i++) {
+      const now = (p.sites.get(def.index)!.state as { bars: number[] }).bars[i]!;
+      if (p.sites.get(def.index)!.solved) break;
+      press(i, (plan[i]! - now + spec.max + 1) % (spec.max + 1));
+    }
+    expect(p.sites.get(def.index)!.solved).toBe(true);
+    expect(p.profile.pages[def.key]!.title).toBe("The Rolling Bridge");
+    expect(p.profile.pages[def.key]!.formal).toContain("∫");
   });
 
   it("gives the statue its colors back", () => {
@@ -224,37 +281,52 @@ describe("a room", () => {
     expect(p.profile.pages[def.key]!.title).toBe(spec.echo.gift.name);
   });
 
-  it("has Murks that hurt, can be beaten, and never come into a site", () => {
+  it("is full of things that come for him, fall to his sword, make him stronger, and stay out of the camp", () => {
     const room = new Room(20261128, 0, pack, { save() {} }, false, 7);
     const p = seat(room, "wes");
+    const first = [...p.seen].reverse().find((m) => m.t === "welcome");
+    if (first?.t !== "welcome") throw new Error("no welcome");
+    expect(first.enemies.length).toBeGreaterThan(50);
+    expect(new Set(first.enemies.map((e) => e.kind))).toEqual(new Set(["mote", "murk", "brute"]));
     const camp = room.world.camps[0]!;
-    p.walkTo(camp.x + 6, camp.z);
-    for (let i = 0; i < 120; i++) { room.tick(0.05); }
+    p.walkTo(camp.x + 5, camp.z);
+    for (let i = 0; i < 120; i++) room.tick(0.05);
     p.pump();
     expect(p.seen.some((m) => m.t === "hurt" || (m.t === "zap" && m.why === "fainted"))).toBe(true);
     let struck = 0;
-    for (let i = 0; i < 400 && struck < 2; i++) {
+    for (let i = 0; i < 400 && struck < 3; i++) {
       const here = p.where();
       const snap = [...p.seen].reverse().find((m) => m.t === "snap");
       const e = snap && snap.t === "snap" ? snap.enemies.filter((x) => x.st !== 5).sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z))[0] : undefined;
       if (!e) break;
-      const yaw = Math.atan2(e.x - here.x, e.z - here.z);
-      room.handle("wes", { t: "move", x: here.x, z: here.z, yaw, anim: 0 });
+      if (Math.hypot(e.x - here.x, e.z - here.z) > 2.2) p.walkTo(e.x + 1, e.z);
+      const at = p.where();
+      const yaw = Math.atan2(e.x - at.x, e.z - at.z);
       const until = Date.now() + 270;
       while (Date.now() < until);
-      p.send({ t: "swing", x: here.x, z: here.z, yaw });
+      p.send({ t: "swing", x: at.x, z: at.z, yaw });
       struck = p.seen.filter((m) => m.t === "struck" && m.dead).length;
     }
-    expect(struck).toBeGreaterThan(0);
-    expect(p.profile.defeated).toBeGreaterThan(0);
-    // sites stay calm
-    const site = room.world.sites[0]!;
-    p.walkTo(site.x, site.z);
-    for (let i = 0; i < 200; i++) room.tick(0.05);
+    expect(struck).toBeGreaterThanOrEqual(3);
+    expect(p.profile.defeated).toBeGreaterThanOrEqual(3);
+    expect(p.profile.xp).toBeGreaterThan(0);
+    // the camp stays safe
+    p.walkTo(room.world.spawn.x + 3, room.world.spawn.z + 3);
+    for (let i = 0; i < 300; i++) room.tick(0.05);
     p.pump();
     const last = [...p.seen].reverse().find((m) => m.t === "snap");
     if (last?.t !== "snap") throw new Error("no snap");
-    for (const e of last.enemies) expect(Math.hypot(e.x - site.x, e.z - site.z)).toBeGreaterThan(13);
+    for (const e of last.enemies) expect(Math.max(Math.abs(e.x - room.world.spawn.x), Math.abs(e.z - room.world.spawn.z))).toBeGreaterThan(16);
+  });
+
+  it("makes him stronger as he fights: a level is hearts, a harder blow, three arrows", async () => {
+    const { levelOf, maxHpAt, blowAt, volleyAt, xpFor } = await import("../shared/protocol");
+    expect(levelOf(0)).toBe(1);
+    expect(levelOf(xpFor(2))).toBe(2);
+    expect(levelOf(xpFor(5) - 1)).toBe(4);
+    expect([1, 2, 3, 5].map(maxHpAt)).toEqual([6, 6, 8, 10]);
+    expect([1, 4, 8].map(blowAt)).toEqual([1, 2, 3]);
+    expect([2, 3].map(volleyAt)).toEqual([1, 3]);
   });
 });
 
@@ -271,11 +343,21 @@ describe("the Warden", () => {
     };
     const run = (sec: number) => { for (let i = 0; i < sec * 20; i++) room.tick(0.05); };
     const wait = (ms: number) => { const until = Date.now() + ms; while (Date.now() < until); };
+    (room as unknown as { enemies: unknown[] }).enemies = [];
+    const me = (room as unknown as { players: Map<string, { x: number; z: number }> }).players.get("wes")!;
     run(0.5);
-    expect(boss(), "the Warden rises when he is near the gate with five pages").toBeTruthy();
+    expect(boss(), "nothing wakes while he is still at the camp").toBeNull();
+    me.x = room.world.arena.x;
+    me.z = room.world.arena.z + 12;
+    run(0.5);
+    expect(boss(), "the Warden rises when he reaches its hall with five pages").toBeTruthy();
     expect(profile.unlocked).toBe(0);
     expect(got.some((m) => m.t === "boss" && m.ev === "wake")).toBe(true);
-    const at = (x: number, z: number, yaw: number) => room.handle("wes", { t: "move", x, z, yaw, anim: 0 });
+    const at = (x: number, z: number, yaw: number) => {
+      me.x = x;
+      me.z = z;
+      room.handle("wes", { t: "move", x, z, yaw, anim: 0 });
+    };
     let guard = 0;
     while (boss() && boss()!.st !== 5 && guard++ < 40) {
       const b = boss()!;
@@ -311,6 +393,7 @@ describe("the Warden", () => {
     expect(got.some((m) => m.t === "boss" && m.ev === "down")).toBe(true);
     expect(profile.unlocked).toBe(1);
     expect(profile.coins).toBe(25);
+    expect(profile.xp).toBe(60);
     run(5);
     expect(boss()).toBeNull();
     // and it does not come back for someone who has already won

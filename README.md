@@ -1,9 +1,11 @@
 # The Lost Atlas
 
-An adventure game for Wesley, at wesley.felixflor.es. A gray fog called the Hush has made
-the world forget, and torn the pages out of the Atlas. He explores islands with a sword and
-a bow, and wins the pages back by putting right what was forgotten: math, science, history
-and art for grades 3 to 4, asked by the world itself instead of by a quiz.
+A dungeon crawl for Wesley, at wesley.felixflor.es. A gray fog called the Hush has made the
+world forget, and dragged the pages of the Atlas down into the Deep. He fights down through
+it with a sword and a bow, and every locked door on the way is a piece of how the world
+works, to be worked out with his hands before it is ever written down: angles of reflection,
+speeds that add up to a distance, numbers, color, history. Underneath runs one question, a
+lens grinder's: is anything good or bad all by itself?
 
 It runs in a browser, installs as an app, plays with no connection, and lets the people his
 family invites join him with video, voice and text.

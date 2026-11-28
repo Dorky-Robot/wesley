@@ -165,3 +165,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #bossbar div { height: 12px; border-radius: 3px; background: rgba(8, 10, 18, 0.8); border: 1.500px solid rgba(255, 120, 100, 0.6); overflow: hidden; }
 #bossbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff5a48, #ffb454); transition: width 0.25s; }
 @media (pointer: coarse) { #bossbar { bottom: auto; top: calc(64px + var(--safe-t)); } }
+
+#level span { display: block; width: 54px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+#level i { display: block; height: 100%; width: 0; background: var(--gold); transition: width 0.3s; }
+.card.page .formal { font: 700 15px var(--mono); color: #9fe8ff; background: rgba(79, 216, 255, 0.08); border: 1.500px dashed rgba(127, 216, 255, 0.4); border-radius: 10px; padding: 10px 12px; text-align: center; }
+.card.page .formal::before { content: "how it is written"; display: block; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 4px; }
+.entry code { display: block; margin-top: 5px; font: 700 12px var(--mono); color: #9fe8ff; }

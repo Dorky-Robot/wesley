@@ -1,18 +1,19 @@
 import * as THREE from "three";
 import { type SiteDef, type WorldDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld, realmName, siteAt } from "../../shared/world";
-import { type EchoSpec, type MirrorsSpec, type OrderSpec, type OrderState, type StonesState, ECHO, banner, cellPos, targetPos } from "../../shared/challenges";
-import { type BossView, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP } from "../../shared/protocol";
+import { type EchoSpec, type MirrorsSpec, type OrderSpec, type OrderState, type StonesState, ECHO, banner, targetPos } from "../../shared/challenges";
+import { type BossView, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, levelOf, volleyAt, xpFor } from "../../shared/protocol";
 import type { PageInfo } from "../../shared/challenges";
 import { type Story, beatFor, chapterFor, storySoFar } from "../../shared/story";
 import storyJson from "../../content/story.json";
 import { type Gfx, SCREEN_RIGHT, SCREEN_UP, disposeTree } from "../engine/gfx";
-import { type Props, type Village, buildFireflies, buildGrass, buildGround, buildProps, buildVillage, buildWater } from "../engine/land";
+import { type Level, buildLevel } from "../engine/deep";
 import { type EchoModel, type Hero, type Murk, type WardenModel, makeArrow, makeEcho, makeHero, makeMurk, makeWarden } from "../engine/models";
 import type { Audio } from "../audio";
 import type { Link } from "../net";
 import { keepProfile } from "../net";
 import type { Hud } from "../ui/hud";
 import type { Media } from "../rtc/media";
+import { LOCK_WAKES } from "../../shared/room";
 import { Fx } from "./fx";
 import type { Input } from "./input";
 import { SUBJECT_HEX, SUBJECT_NAME, SitePlace } from "./sites";
@@ -40,12 +41,8 @@ export class Game {
   private land = new THREE.Group();
   private things = new THREE.Group();
   private fx = new Fx();
-  private water: ReturnType<typeof buildWater> | null = null;
-  private flies: ReturnType<typeof buildFireflies> | null = null;
   private freeze = 0;
-  private grass: ReturnType<typeof buildGrass> | null = null;
-  private village: Village | null = null;
-  private props: Props | null = null;
+  private level: Level | null = null;
   private keeper: EchoModel | null = null;
   private sites: SitePlace[] = [];
   private solid: Array<{ x: number; z: number; r: number }> = [];
@@ -56,7 +53,7 @@ export class Game {
   private boss: { view: BossView; model: WardenModel; x: number; z: number } | null = null;
   private aim: THREE.Mesh;
   private hero: Hero;
-  private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, brush: [] as string[], swing: 0, draw: 0, fire: false, shotCd: 0, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0 };
+  private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, max: MAX_HP, level: 1, brush: [] as string[], swing: 0, draw: 0, fire: false, shotCd: 0, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0 };
   private t = 0;
   private last = 0;
   private moveIn = 0;
@@ -95,7 +92,7 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
-  // ---- building an island ----
+  // ---- building a level ----
 
   private build(seed: number, realm: number): void {
     for (const c of [...this.land.children]) disposeTree(c);
@@ -103,12 +100,8 @@ export class Game {
     const world = generateWorld(seed, realm);
     this.world = world;
     this.gfx.setPalette(world.palette);
-    this.water = buildWater(world);
-    this.flies = buildFireflies(world);
-    this.grass = buildGrass(world, this.gfx.high);
-    this.village = buildVillage(world);
-    this.props = buildProps(world);
-    this.land.add(buildGround(world), this.water.mesh, this.flies.mesh, this.props.group, this.grass.mesh, this.village.group);
+    this.level = buildLevel(world);
+    this.land.add(this.level.group);
     this.sites = world.sites.map((def) => new SitePlace(def));
     for (const s of this.sites) this.land.add(s.group);
     // the keeper of the village fire, who knows where to go next
@@ -122,7 +115,10 @@ export class Game {
   /** Everything that stands in the way, besides trees and rocks. */
   private resolid(): void {
     const w = this.world!;
-    const solid = [...(this.village?.solid ?? []), { x: w.spawn.x + 3.2, z: w.spawn.z - 1.5, r: 0.7 }];
+    const solid = [
+      { x: w.spawn.x, z: w.spawn.z, r: 1.0 }, { x: w.spawn.x + 3.2, z: w.spawn.z - 1.5, r: 0.7 },
+      { x: w.gate.x - 2.1, z: w.gate.z, r: 0.65 }, { x: w.gate.x + 2.1, z: w.gate.z, r: 0.65 },
+    ];
     for (const s of this.sites) {
       const { x, z } = s.def;
       for (let i = 0; i < 8; i++) {
@@ -142,12 +138,8 @@ export class Game {
         }
       }
       if (spec.kind === "mirrors") {
-        for (const m of spec.mirrors) {
-          const p = cellPos(spec.n, m.i, m.j);
-          solid.push({ x: x + p.x, z: z + p.z, r: 0.45 });
-        }
-        const c = cellPos(spec.n, spec.crystal.i, spec.crystal.j);
-        solid.push({ x: x + c.x, z: z + c.z, r: 0.6 });
+        for (const m of spec.mirrors) solid.push({ x: x + m.x, z: z + m.z, r: 0.5 });
+        solid.push({ x: x + spec.crystal.x, z: z + spec.crystal.z, r: 0.7 }, { x: x + spec.lamp.x, z: z + spec.lamp.z, r: 0.6 });
       }
     }
     this.solid = solid;
@@ -172,7 +164,7 @@ export class Game {
         this.gfx.snapTo(mine.x, this.me.y, mine.z);
         for (const s of m.sites) this.siteChanged(s);
         this.syncPlayers(m.players);
-        // Whoever was on the last island is not here: their calls end, and ours are announced afresh.
+        // Whoever was on the last level is not here: their calls end, and ours are announced afresh.
         this.peopleChanged();
         if (this.media) this.link?.send({ t: "media", cam: this.media.cam, mic: this.media.mic });
         this.syncFoes(m.enemies);
@@ -269,7 +261,7 @@ export class Game {
           this.fx.ring(site.def.x, site.def.y, site.def.z, SUBJECT_HEX[site.def.subject]);
           this.fx.burst(site.def.x, site.def.y + 2, site.def.z, 0xffe08a, 40, 8);
         }
-        // The story moves on with every new page on this island, whichever place it came from.
+        // The story moves on with every new page on this level, whichever room it came from.
         const counts = this.world && m.first && m.key.startsWith(`r${this.world.realm}s`);
         const nth = counts ? this.pagesHere() + (this.profile?.pages[m.key] ? 0 : 1) : 0;
         const beat = nth && this.world ? beatFor(story, this.world.realm, nth) : null;
@@ -291,6 +283,17 @@ export class Game {
       }
       case "profile":
         return this.setProfile(m.profile, this.world?.seed ?? 0);
+      case "level": {
+        this.gfx.flash = 0.7;
+        this.gfx.jolt(0.8);
+        this.fx.ring(this.me.x, this.me.y, this.me.z, 0xffe08a, 9);
+        this.fx.burst(this.me.x, this.me.y + 1.5, this.me.z, 0xffe08a, 46, 9);
+        this.audio.play("page");
+        this.hud.title(`Level ${m.level}`);
+        const gain = m.level === 3 ? "Your bow now looses three arrows at once!" : m.level === 4 || m.level === 8 ? "Your blows land harder!" : m.level % 2 === 1 ? "You gained a heart!" : "Your hearts are full again.";
+        this.hud.say(gain, true, story.spark);
+        return;
+      }
       case "chat": {
         this.hud.chatLine(m.name, m.text);
         this.audio.play("talk");
@@ -307,7 +310,7 @@ export class Game {
         return;
       }
       case "full":
-        this.hud.say("That island is full right now. Try again in a little while.", false);
+        this.hud.say("That level is full right now. Try again in a little while.", false);
         return;
       case "bye":
         return; // the connection closes next, and says why
@@ -319,7 +322,7 @@ export class Game {
     this.hero.setHue(p.hue);
     if (seed) keepProfile(p, seed);
     for (const s of this.sites) s.collected = !!p.pages[s.def.key];
-    this.village?.setGateOpen(!!this.world && p.unlocked > this.world.realm);
+    this.level?.setGateOpen(!!this.world && p.unlocked > this.world.realm);
   }
 
   private pagesHere(): number {
@@ -367,6 +370,8 @@ export class Game {
     for (const v of list) {
       if (v.id === this.me.id) {
         this.me.hp = v.hp;
+        this.me.max = v.max;
+        this.me.level = v.level;
         this.me.brush = v.brush;
         continue;
       }
@@ -515,11 +520,22 @@ export class Game {
         // the voice in the fog, then the spark: the plot turns here
         const lines: Array<[string, string, number]> = [[story.shadow, warden.fall, 0.72], [story.spark, warden.after, 0.08]];
         let i = 0;
+        // then the keeper's question. Every answer is a real one, and he takes each seriously.
+        const ponder = () => {
+          this.audio.speak(warden.ponder.ask);
+          this.hud.dialog(story.keeper, "A question with no wrong answer", 0.12, warden.ponder.ask, warden.ponder.choices.map((c) => ({
+            label: c.say,
+            pick: () => {
+              this.audio.speak(c.reply);
+              this.hud.dialog(story.keeper, "A question with no wrong answer", 0.12, c.reply, [{ label: "To the stairs!", next: true, pick: () => this.closeTalk() }]);
+            },
+          })));
+        };
         const show = () => {
           this.audio.speak(lines[i]![1]);
           this.hud.dialog(lines[i]![0], warden.title, lines[i]![2], lines[i]![1], [{
-            label: i < lines.length - 1 ? "Next" : "To the gate!", next: true,
-            pick: () => (++i < lines.length ? show() : this.closeTalk()),
+            label: "Next", next: true,
+            pick: () => (++i < lines.length ? show() : ponder()),
           }]);
         };
         setTimeout(show, 1400);
@@ -536,7 +552,7 @@ export class Game {
 
   // ---- talking ----
 
-  /** The first time he lands on an island, the fire tells that chapter's opening. */
+  /** The first time he reaches a level, the fire tells that chapter's opening. */
   private intro(): void {
     const p = this.profile!;
     const w = this.world!;
@@ -546,8 +562,8 @@ export class Game {
     const lines = [...chapter.arrive];
     if (w.realm === 0) {
       lines.push(this.input.touch
-        ? "Murks wander between places. Tap the sword to swing. Hold the bow to aim and let go to shoot. Find five pages and the gate behind me will open."
-        : "Murks wander between places. Space swings your sword. Hold K to aim your bow and let go to shoot. Shift dashes. Find five pages and the gate behind me will open.");
+        ? "Tap the sword to swing. Hold the bow to aim and let go to shoot. The arrow button beside it dashes. Open five locks and the last hall is yours."
+        : "Space swings your sword. Hold K to aim your bow and let go to shoot. Shift dashes. Open five locks and the last hall is yours.");
     }
     let i = 0;
     const show = () => {
@@ -569,14 +585,12 @@ export class Game {
   private keeperTalk(): void {
     const w = this.world!;
     const left = w.pagesToLeave - this.pagesHere();
-    const next = this.nearestBlank();
-    const where = next ? `where the ${SUBJECT_NAME[next.subject].toLowerCase()} light rises. Follow the red needle` : "";
-    const text = !next
-      ? "You have found every page on this island. I did not think I would live to see it whole again."
-      : left > 0
-        ? `${left} more ${left === 1 ? "page" : "pages"} and the gate will open. The nearest blank place is ${where}.`
-        : `The gate is open, Mapkeeper. Step through whenever you like. There is still a blank place ${where}.`;
-    this.hud.dialog("Quill", "Keeper of the village fire", 0.12, text, [{ label: "Thanks, Quill", next: true, pick: () => this.hud.closeDialog() }]);
+    const text = left > 0
+      ? `${left} more ${left === 1 ? "page" : "pages"} and the Warden will come out to stop you. Follow the red needle to the next lock. And remember: when something blocks your way, do not get angry at it. Get curious about it.`
+      : (this.profile?.unlocked ?? 0) > w.realm
+        ? "The stairs are open. Go down whenever you like. I will be at the next fire before you. Lens grinders travel light."
+        : "The Warden is waiting in the last hall. Its shield is a question. Find the answer that fits and the shield falls.";
+    this.hud.dialog(story.keeper, "A lens grinder, keeping the fire", 0.12, text, [{ label: `Thanks, ${story.keeper}`, next: true, pick: () => this.hud.closeDialog() }]);
   }
 
   private gateTalk(): void {
@@ -585,10 +599,10 @@ export class Game {
     const choices = [];
     for (let r = 0; r <= p.unlocked; r++) {
       if (r === w.realm) continue;
-      choices.push({ label: `Travel to ${realmName(w.seed, r)}`, pick: () => { this.hud.closeDialog(); this.gfx.flash = 1; this.link?.send({ t: "travel", realm: r }); } });
+      choices.push({ label: `${r > w.realm ? "Down" : "Up"} to ${realmName(w.seed, r)}`, pick: () => { this.hud.closeDialog(); this.gfx.flash = 1; this.link?.send({ t: "travel", realm: r }); } });
     }
     choices.push({ label: "Stay here", next: true, pick: () => this.hud.closeDialog() });
-    this.hud.dialog("The Gate", w.name, 0.5, choices.length > 1 ? "Where to, Mapkeeper?" : "", choices);
+    this.hud.dialog("The Stairs", w.name, 0.5, choices.length > 1 ? "Where to, Mapkeeper?" : "", choices);
   }
 
   /** Talking to an Echo: who they are, and what they need walked back into order. */
@@ -632,18 +646,25 @@ export class Game {
 
   // ---- the player's own body ----
 
+  /** Where to go next: the first lock on the road he has not opened; after those, the nearest room left. */
   private nearestBlank(): SiteDef | null {
     let best: SiteDef | null = null;
-    let bd = Infinity;
+    let score = Infinity;
     for (const s of this.sites) {
       if (s.collected) continue;
-      const d = Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z);
-      if (d < bd) {
-        bd = d;
+      const k = s.def.main ? s.def.order : 100 + Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z);
+      if (k < score) {
+        score = k;
         best = s.def;
       }
     }
     return best;
+  }
+
+  /** Is a door shut for him? It opens when its room's mechanism is solved, and stays open for anyone who has that page. */
+  private shut(site: number): boolean {
+    const s = this.sites[site];
+    return !!s && !s.collected && !s.view?.solved;
   }
 
   /** What an arrow let go now would most likely be meant for. */
@@ -684,10 +705,7 @@ export class Game {
         }
       } else if (v.spec.kind === "mirrors") {
         const spec = v.spec as MirrorsSpec;
-        for (const m of spec.mirrors) {
-          const p = cellPos(spec.n, m.i, m.j);
-          consider(place.def.x + p.x, place.def.z + p.z, 30);
-        }
+        for (const m of spec.mirrors) consider(place.def.x + m.x, place.def.z + m.z, 30);
       }
     }
     return best;
@@ -722,7 +740,8 @@ export class Game {
       if (target) me.yaw = wantYaw;
       this.link?.send({ t: "move", x: me.x, z: me.z, yaw: me.yaw, anim: Anim.draw });
       this.link?.send({ t: "shoot", x: me.x, z: me.z, yaw: me.yaw });
-      this.addShot(null, me.x, me.z, me.yaw);
+      const n = volleyAt(me.level);
+      for (let k = 0; k < n; k++) this.addShot(null, me.x, me.z, me.yaw + (k - (n - 1) / 2) * 0.2);
       this.audio.play("bow");
       me.fire = false;
       me.draw = 0;
@@ -781,6 +800,18 @@ export class Game {
         p = { x: s.x + (ox / d) * min, z: s.z + (oz / d) * min };
       }
     }
+    // a shut door is a wall across its corridor
+    for (const d of w.doors) {
+      if (!this.shut(d.site)) continue;
+      const across = d.along === "x" ? p.z - d.z : p.x - d.x;
+      const along = d.along === "x" ? p.x - d.x : p.z - d.z;
+      const was = d.along === "x" ? me.x - d.x : me.z - d.z;
+      if (Math.abs(across) < 5 && (Math.abs(along) < 0.9 || Math.sign(along) !== Math.sign(was || along))) {
+        const keep = (Math.sign(was) || 1) * 0.9;
+        if (d.along === "x") p = { x: d.x + keep, z: p.z };
+        else p = { x: p.x, z: d.z + keep };
+      }
+    }
     me.moving += ((Math.hypot(p.x - me.x, p.z - me.z) > 0.002 ? 1 : 0) - me.moving) * Math.min(1, dt * 12);
     me.x = p.x;
     me.z = p.z;
@@ -825,20 +856,24 @@ export class Game {
       label = "Talk";
       this.act = () => this.startTalk(place);
     } else if (Math.hypot(w.spawn.x + 3.2 - me.x, w.spawn.z - 1.5 - me.z) < 3.4) {
-      label = "Talk to Quill";
+      label = `Talk to ${story.keeper}`;
       this.act = () => this.keeperTalk();
     } else if (Math.hypot(w.gate.x - me.x, w.gate.z - me.z) < 3.6) {
       const open = (this.profile?.unlocked ?? 0) > 0;
       const here = this.pagesHere();
-      label = open ? "Use the gate" : "The gate is shut";
+      label = open ? "Take the stairs" : "The stairs are shut";
       this.act = open
         ? () => this.gateTalk()
-        : () => this.hud.say(here >= w.pagesToLeave ? "The Warden will not let you through. Find the orb that answers its shield." : `The gate is guarded. Bring ${w.pagesToLeave} pages and its Warden will come to stop you. You have ${here}.`, false);
+        : () => this.hud.say(here >= w.pagesToLeave ? "The Warden will not let you through. Find the orb that answers its shield." : `The stairs are guarded. Bring ${w.pagesToLeave} pages and the Warden will come out to stop you. You have ${here}.`, false);
     }
     this.hud.setAction(this.hud.busy ? null : label);
 
     // the banner: what this place is asking
-    if (place && v) {
+    const left = place ? [...this.foes.values()].filter((f) => f.view.st !== 5 && Math.hypot(f.x - place.def.x, f.z - place.def.z) < LOCK_WAKES).length : 0;
+    if (place && v && !v.solved && left > 0) {
+      // the lock sleeps while the room is fought over
+      this.hud.setBanner(`Clear the room to wake the lock.  ${left} left`);
+    } else if (place && v) {
       this.hud.setBanner(v.solved ? (place.collected ? "This place remembers. Come back later for something new." : null) : banner(v.spec, v.state));
     } else this.hud.setBanner(null);
   }
@@ -947,10 +982,8 @@ export class Game {
     this.shots = this.shots.filter((s) => s.left > 0);
     for (const s of this.sites) s.tick(t, dt, Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z), this.gfx);
     this.fx.tick(dt);
-    this.water?.tick(t);
-    this.flies?.tick(t);
-    this.grass?.tick(t);
-    this.village?.tick(t);
+    this.level?.tick(t);
+    this.level?.doors.forEach((d, i) => (d.visible = this.shut(w.doors[i]!.site)));
     this.keeper?.tick(t, true);
     this.audio.music(dt);
 
@@ -970,33 +1003,40 @@ export class Game {
       span = Math.max(24, Math.min(40, far * 1.25 + 12));
     }
     this.gfx.look(cx, this.me.y + 1, cz, span * (tall ? 1.3 : 1), real);
-    if (this.props) {
+    if (this.level) {
       const buf = this.gfx.renderer.getDrawingBufferSize(new THREE.Vector2());
       const at = new THREE.Vector3(this.me.x, this.me.y + 1, this.me.z);
-      this.props.hole.depth.value = -at.clone().applyMatrix4(this.gfx.camera.matrixWorldInverse).z;
+      this.level.hole.depth.value = -at.clone().applyMatrix4(this.gfx.camera.matrixWorldInverse).z;
       at.project(this.gfx.camera);
-      this.props.hole.at.set((at.x * 0.5 + 0.5) * buf.x, (at.y * 0.5 + 0.5) * buf.y);
-      this.props.hole.radius.value = buf.y * 0.13;
+      this.level.hole.at.set((at.x * 0.5 + 0.5) * buf.x, (at.y * 0.5 + 0.5) * buf.y);
+      this.level.hole.radius.value = buf.y * 0.13;
     }
 
-    // light: his lantern, the fire, the gate. And where the Hush has been pushed back.
+    // light: his lantern, the camp fire, the nearest braziers. And where the Hush has been pushed back.
     const flick = 1 + Math.sin(t * 13) * 0.05 + Math.sin(t * 7.3) * 0.04;
-    this.gfx.glow({ x: this.me.x, y: this.me.y + 2.4, z: this.me.z, color: 0xffb060, power: 7 * flick, reach: 20 });
-    this.gfx.glow({ x: w.spawn.x, y: w.spawn.y + 1.6, z: w.spawn.z, color: 0xff8a3c, power: 9 * flick, reach: 26 });
+    const fire = new THREE.Color().setRGB(...w.palette.flame, THREE.SRGBColorSpace).getHex();
+    this.gfx.glow({ x: this.me.x, y: this.me.y + 2.4, z: this.me.z, color: 0xffb060, power: 9 * flick, reach: 22 });
+    this.gfx.glow({ x: w.spawn.x, y: w.spawn.y + 1.6, z: w.spawn.z, color: fire, power: 9 * flick, reach: 26 });
+    for (const f of this.level?.flames ?? []) {
+      if (Math.abs(f.x - this.me.x) < 34 && Math.abs(f.z - this.me.z) < 34) this.gfx.glow({ x: f.x, y: this.me.y + 2.6, z: f.z, color: fire, power: 5 * flick, reach: 15 });
+    }
     const gateOpen = this.profile.unlocked > w.realm;
     if (gateOpen) this.gfx.glow({ x: w.gate.x, y: w.gate.y + 2.5, z: w.gate.z, color: 0x7fe8ff, power: 6, reach: 16 });
     for (const o of this.others.values()) this.gfx.glow({ x: o.x, y: this.me.y + 2.4, z: o.z, color: 0xffb060, power: 6, reach: 18 });
-    this.gfx.clearing({ x: this.me.x, z: this.me.z, r: 11, k: 0.92 });
-    for (const o of this.others.values()) this.gfx.clearing({ x: o.x, z: o.z, r: 10, k: 0.9 });
-    this.gfx.clearing({ x: w.spawn.x, z: w.spawn.z, r: 27, k: 1 });
+    this.gfx.clearing({ x: this.me.x, z: this.me.z, r: 13, k: 0.94 });
+    for (const o of this.others.values()) this.gfx.clearing({ x: o.x, z: o.z, r: 11, k: 0.9 });
+    this.gfx.clearing({ x: w.spawn.x, z: w.spawn.z, r: 26, k: 1 });
     for (const s of this.sites) {
       const d = Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z);
-      if (s.collected) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 38, k: 1 });
-      else if (d < SITE_RADIUS + 6) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 17, k: 0.95 });
+      // a room he has put right stays bright; the one he is working in is lit enough to think by
+      if (s.collected) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 28, k: 1 });
+      else if (d < 24) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 25, k: 0.95 });
     }
 
     // the top of the screen
-    this.hud.setStats(this.me.hp, this.profile.coins, this.pagesHere(), w.sites.length, this.me.brush);
+    const xp = this.profile.xp ?? 0;
+    const lv = levelOf(xp);
+    this.hud.setStats(this.me.hp, this.me.max, this.profile.coins, this.pagesHere(), w.sites.length, this.me.brush, lv, (xp - xpFor(lv)) / (xpFor(lv + 1) - xpFor(lv)));
     const next = this.nearestBlank();
     if (next && !inSite) {
       const dx = next.x - this.me.x;
@@ -1004,7 +1044,11 @@ export class Game {
       // which way that is on the screen, not on the map: the camera is turned
       const sx = dx * SCREEN_RIGHT.x + dz * SCREEN_RIGHT.z;
       const sy = dx * SCREEN_UP.x + dz * SCREEN_UP.z;
-      this.hud.setCompass(Math.atan2(sx, sy), `${SUBJECT_NAME[next.subject]} · ${Math.round(Math.hypot(dx, dz))} steps`);
+      this.hud.setCompass(Math.atan2(sx, sy), `${next.main ? "Next lock" : "Side room"} · ${SUBJECT_NAME[next.subject]}`);
+    } else if (!next && this.profile.unlocked <= w.realm && !inSite) {
+      const dx = w.arena.x - this.me.x;
+      const dz = w.arena.z - this.me.z;
+      this.hud.setCompass(Math.atan2(dx * SCREEN_RIGHT.x + dz * SCREEN_RIGHT.z, dx * SCREEN_UP.x + dz * SCREEN_UP.z), "The Warden");
     } else this.hud.setCompass(null, "");
     this.mapIn -= dt;
     if (this.mapIn <= 0) {
@@ -1019,7 +1063,7 @@ export class Game {
   debug() {
     return {
       me: { ...this.me },
-      world: this.world ? { realm: this.world.realm, name: this.world.name, spawn: this.world.spawn, gate: this.world.gate } : null,
+      world: this.world ? { realm: this.world.realm, name: this.world.name, spawn: this.world.spawn, gate: this.world.gate, arena: this.world.arena, doors: this.world.doors.map((d) => ({ ...d, shut: this.shut(d.site) })) } : null,
       sites: this.sites.map((s) => ({ ...s.def, view: s.view, collected: s.collected })),
       foes: [...this.foes.values()].map((f) => ({ ...f.view })),
       boss: this.boss ? { ...this.boss.view } : null,

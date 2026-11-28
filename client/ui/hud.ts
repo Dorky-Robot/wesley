@@ -1,8 +1,8 @@
 import type { PageInfo } from "../../shared/challenges";
 import { PAINT_HEX, mixName } from "../../shared/challenges";
 import { level } from "../../shared/curriculum";
-import { type Profile, MAX_HP } from "../../shared/protocol";
-import { type Subject, type WorldDef, SEA_LEVEL } from "../../shared/world";
+import type { Profile } from "../../shared/protocol";
+import type { Subject, WorldDef } from "../../shared/world";
 import { SUBJECT_HEX, SUBJECT_NAME } from "../game/sites";
 
 // Everything on the screen that is not the world: hearts, the banner, the
@@ -15,7 +15,7 @@ const SKILL_NAMES: Record<string, string> = {
   "math.multiply": "Multiplying", "math.divide": "Dividing", "math.multiples": "Multiples", "math.patterns": "Number patterns",
   "math.addsub": "Adding and subtracting", "math.rounding": "Rounding", "math.area": "Area and perimeter",
   "math.fractions": "Fractions", "math.placevalue": "Place value",
-  "sci.light": "Light", "sci.matter": "States of matter", "sci.life": "Living things", "sci.forces": "Forces and machines",
+  "sci.light": "Light and angles", "calc.accumulate": "Adding up change (calculus)", "math.compare": "Comparing numbers", "sci.matter": "States of matter", "sci.life": "Living things", "sci.forces": "Forces and machines",
   "sci.energy": "Energy", "sci.earth": "Earth", "sci.space": "Space",
   "art.mix.secondary": "Mixing colors", "art.mix.tint": "Tints and shades", "art.complement": "Opposite colors",
   "art.color": "Color", "art.elements": "Elements of art", "art.forms": "Kinds of art", "art.artists": "Artists",
@@ -91,11 +91,14 @@ export class Hud {
 
   // ---- the top row ----
 
-  setStats(hp: number, coins: number, pagesHere: number, pagesOnIsland: number, brush: string[]): void {
+  setStats(hp: number, max: number, coins: number, pagesHere: number, pagesOnIsland: number, brush: string[], level: number, toNext: number): void {
     const hearts = $("hearts");
     let html = "";
-    for (let i = 0; i < MAX_HP / 2; i++) html += `<i class="${hp >= i * 2 + 2 ? "" : hp === i * 2 + 1 ? "half" : "empty"}"></i>`;
+    for (let i = 0; i < max / 2; i++) html += `<i class="${hp >= i * 2 + 2 ? "" : hp === i * 2 + 1 ? "half" : "empty"}"></i>`;
     if (hearts.innerHTML !== html) hearts.innerHTML = html;
+    const lv = $("level").querySelector("b")!;
+    if (lv.textContent !== `LV ${level}`) lv.textContent = `LV ${level}`;
+    $("xp").style.width = `${Math.round(Math.min(1, Math.max(0, toNext)) * 100)}%`;
     const c = $("coins").querySelector("b")!;
     if (c.textContent !== String(coins)) c.textContent = String(coins);
     const p = $("pages").querySelector("b")!;
@@ -301,6 +304,9 @@ export class Hud {
   }
 
   pageCard(page: PageInfo, first: boolean, coins: number, more: string, beat: { who: string; text: string } | null = null): void {
+    const formal = $("pagecard-formal");
+    formal.hidden = !page.formal;
+    formal.textContent = page.formal ?? "";
     const story = $("pagecard-story");
     story.hidden = !beat;
     if (beat) {
@@ -326,20 +332,12 @@ export class Hud {
     const img = g.createImageData(world.res, world.res);
     const p = world.palette;
     for (let k = 0; k < world.heights.length; k++) {
-      const h = world.heights[k]!;
-      let r: number, gg: number, b: number;
-      if (h < SEA_LEVEL) {
-        const t = Math.min(1, -h / 2.5);
-        [r, gg, b] = [0.03 + p.waterDeep[0] * 0.25 * (1 - t), 0.06 + p.waterDeep[1] * 0.3 * (1 - t), 0.14 + p.waterDeep[2] * 0.3 * (1 - t)];
-      } else if (h < 1) [r, gg, b] = p.sand;
-      else {
-        const m = world.moisture[k]! > 0.55 ? p.forest : p.grass;
-        const shade = 0.85 + Math.min(0.25, h * 0.025);
-        [r, gg, b] = [m[0] * shade, m[1] * shade, m[2] * shade];
-      }
-      img.data[k * 4] = Math.pow(r, 1 / 2.2) * 255;
-      img.data[k * 4 + 1] = Math.pow(gg, 1 / 2.2) * 255;
-      img.data[k * 4 + 2] = Math.pow(b, 1 / 2.2) * 255;
+      // floor is stone, lit a little; everything else is the dark
+      const on = world.heights[k]! > 0;
+      const [r, gg, b] = on ? p.floor : p.dark;
+      img.data[k * 4] = Math.pow(r, 1 / 2.2) * (on ? 215 : 255);
+      img.data[k * 4 + 1] = Math.pow(gg, 1 / 2.2) * (on ? 215 : 255);
+      img.data[k * 4 + 2] = Math.pow(b, 1 / 2.2) * (on ? 215 : 255);
       img.data[k * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);
@@ -444,7 +442,7 @@ export class Hud {
     const pages = $("atlas-pages");
     pages.innerHTML = "";
     const keys = Object.keys(profile.pages).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-    if (!keys.length) pages.innerHTML = `<p class="empty">Nothing yet. Follow the red needle to a place the Hush has blanked.</p>`;
+    if (!keys.length) pages.innerHTML = `<p class="empty">Nothing yet. Follow the red needle to the first lock.</p>`;
     for (const k of keys) {
       const p = profile.pages[k]!;
       const div = document.createElement("div");
@@ -452,6 +450,7 @@ export class Hud {
       div.style.borderLeftColor = hex(SUBJECT_HEX[p.subject]);
       div.appendChild(Object.assign(document.createElement("b"), { textContent: p.title }));
       div.appendChild(Object.assign(document.createElement("span"), { textContent: p.fact }));
+      if (p.formal) div.appendChild(Object.assign(document.createElement("code"), { textContent: p.formal }));
       pages.appendChild(div);
     }
 

@@ -6,11 +6,21 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   kind. A mistake costs a walk, never progress, and always comes with the reason.
 - **Touch first.** He plays on a tablet. Nothing may need a keyboard or a mouse; every action
   has a button a thumb can hit (44 px or more). Keys and a gamepad are extras.
-- **One concept: a Challenge, and none of them is a quiz.** A new lesson is a new generator
-  or new content for one of the ways of asking in `shared/challenges.ts` (a number maze, sum
-  stones, totems shot in order, mirrors, an Echo's memories walked into order, paint). Never
-  a menu of answers in a dialog: Felix called that boring, and he was right. A new way of
-  asking must be something he reasons out and then does with his body in the world.
+- **It is a dungeon crawl, and the fighting is the game.** A level is one road of rooms full
+  of monsters (`shared/world.ts`). Felix: "its should feel more like diablo, where im killing
+  a bunch of monster and stuff, but along the way i have to answer or solve actual things".
+  Never send him off to a separate place to be taught: what he has to work out is the lock on
+  the door he already needs to get through.
+- **One concept: a Challenge, and none of them is a quiz.** A lock is a mechanism from
+  `shared/challenges.ts` (a number maze, sum stones, the rolling bridge, totems shot in order,
+  turning mirrors, an Echo's memories, paint). Never a menu of answers. A new one must make an
+  idea physical: he works it out with his body first, with no symbols, and only when it opens
+  does the page show how it is written (`formal` in `pageFor`: the law, the equation, the
+  integral sign). A lock sleeps while anything in its room is alive.
+- **Bento speaks for Spinoza, accurately.** Nothing is good or bad in itself, only for
+  someone; everything strives to keep being what it is; understand a thing rather than hate
+  it. His question after each Warden has no wrong answer, and every reply takes the answer
+  seriously. Do not turn those into right-and-wrong.
 - **It has to look and feel like a game.** The look is decided in `client/engine/gfx.ts`
   (isometric, pixel-art resolution, night, his lantern, the Hush mist). Words he must read
   go on the sharp label layer (`gfx.label`), never into the low-resolution scene.
@@ -19,7 +29,7 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   fact-checking pass, and a person reading the file. Never call a model from the server or
   the client.
 - **The story is decided ahead.** `content/story.json` is the plot; it advances by pages
-  found, not by which place he visits, and the fifth page wakes the island's Warden. New
+  found, not by which room he opens, and the fifth page wakes the level's Warden. New
   story is new lines in that file, never text generated while he plays. Every spoken line
   is voiced ahead of time by `scripts/voice.ts` (ElevenLabs); after changing a line, run it
   and commit the new files. Playing must cost nothing.

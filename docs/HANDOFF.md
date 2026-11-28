@@ -26,18 +26,42 @@ named, with its own world, characters and name.
 
     shared/     the rules, run by both the server and an offline browser
       rng.ts          seeded random numbers and noise
-      world.ts        generateWorld(seed, realm): heights, sites, camps, trees
+      world.ts        generateWorld(seed, depth): one level of the Deep, rooms and corridors
       curriculum.ts   skills, mastery, and the math question makers
       content.ts      what a content pack is, and validatePack, its gate
-      challenges.ts   the five ways of asking, as plain data and pure functions
-      room.ts         one realm with people in it: Murks, challenges, drops, arrows
-      hub.ts          one room per realm in use; moves a player through a gate
-      protocol.ts     the messages, and a player's profile
+      challenges.ts   the mechanisms that lock doors, as plain data and pure functions
+      story.ts        the storyline's shape, and which lines are spoken by whom
+      room.ts         one level with people in it: monsters, locks, the Warden, experience
+      hub.ts          one room per level in use; moves a player down the stairs
+      protocol.ts     the messages, a player's profile, what a level is worth
     server/     http (static files, /join, /api), the socket, files on disk
     client/     three.js: engine/ draws, game/ plays, ui/ is the HUD, rtc/ is calls
-    content/    packs: questions and Echoes for science, history and art
-    scripts/    build, proof, ship, write-quests
-    tests/      vitest: the rules, and every challenge played through a room
+    content/    packs (orders, Echoes, a Warden's questions) and story.json
+    scripts/    build, proof, ship, write-quests, voice
+    tests/      vitest: the rules, and every mechanism played through a room
+
+**A level is one road.** After the second release Felix said (2026-11-28): "i dont like how
+i have to go a stage to solve things. its should feel more like diablo, where im killing a
+bunch of monster and stuff, but along the way i have to answer or solve actual things that
+creatively work in physics, science, math, calculus, history, philosophy." So the islands
+with places to visit are gone. `generateWorld` cuts a level out of the dark: a camp with a
+fire, five rooms in a row whose far doors are held shut by the mechanism standing in them, a
+Warden's hall with the stairs down, and three more rooms off to the side. Every room and
+corridor past the camp holds a pack: motes (one blow, in swarms), Murks, now and then a
+brute. Killing earns experience; levels bring hearts, a harder blow, three arrows at once
+(`levelOf`, `maxHpAt`, `blowAt`, `volleyAt`). A mechanism sleeps while anything in its room
+is alive, so a fight never breaks a stone under him. Fainting wakes him at the nearest room
+he has already put right.
+
+**Ideas made physical, then named.** "you can solve angles of reflection stuff to unlock a
+level … or calculus problems without using equtions but actual stuff that make the concepts
+come alive. and when he gets through it we can show he formal equations and concepts." The
+mirrors turn in 15-degree steps and the beam is traced with real geometry, showing "40° in ·
+40° out" at every bounce (a test measures the law of reflection from the beam itself). The
+rolling bridge is the integral: he sets a cart's speed for each second, the speeds stack up
+as a graph, and the cart only reaches the far ledge when they add up, starting from rest and
+changing by at most one a second. When a lock opens, its page carries `formal`: "angle in =
+angle out (θᵢ = θᵣ)", "d = ∫ v dt". Nothing is named before he has done it.
 
 **One concept carries every lesson: a Challenge.** A site is a round stone floor with a spec
 (what was generated) and a state (how far the players have got). After the first release
@@ -51,13 +75,14 @@ So no challenge offers a menu of answers. Each is worked out, then done:
 | stones | finds a way across a 5 by 5 number maze | which stones fit a rule (multiples of 6; "makes 24": 3×8, 30−6…), and a path |
 | scale | lights stones whose numbers add up to exactly the target | adding, and trying another combination when he overshoots |
 | targets | shoots four totems in order | smallest to largest (numbers, products, fractions); a life cycle, a food chain, a timeline, a value scale |
-| mirrors | strikes mirrors to bounce light onto a crystal | where a beam goes when it reflects |
+| mirrors | turns mirrors (a blow is 15 degrees) until the beam reaches a crystal | that light leaves at the angle it arrived, shown live at each bounce |
+| flow | sets a cart's speed for each second so it rolls exactly the gap | that distance is speed added up over time: the area under the graph |
 | echo | walks a person's four scattered memories back into order | what has to happen before what (making papyrus, an aqueduct, a fossil) |
 | mixing | mixes paint on his blade for a gray statue | primary colors, tints, complements |
 
 A wrong step is cheap and always explains itself: a wrong stone breaks and says what it
-really makes; an Echo hints in their own voice; fainting only sends him back to the village
-with full hearts. Murks never enter a site or the village.
+really makes; an Echo hints in their own voice; fainting only sends him back to the last room
+he restored. Nothing comes into the camp.
 
 **The Warden.** Five pages no longer open the gate: they wake the island's Warden (`stepBoss`
 in `shared/room.ts`). Its shield asks a question (a generated math one, or a pick from the
@@ -107,17 +132,24 @@ overwritten) the next time the game opens with a connection.
 islands and one for every island after. Felix, 2026-11-28: "pregenerate entire quests
 instead..let him explore freely but shape the narrative to follow our predetermined
 storyline loosely", and then "a really cool story line". He may visit an island's places in
-any order; the story only counts pages. The plot: the last Mapkeeper, Wren, did not get lost
-in the Hush. She is hiding in it. She was so afraid of being wrong that she stopped asking
-questions, and the Hush grew out of that. Three voices tell it: Quill at the village fire
-(arriving), Ember, the spark in his lantern (every page), and the Gray Keeper, a voice in the
-fog at each Warden, who turns out to be Wren. The last fight ends when she asks "Why?".
+any order; the story only counts pages. The plot is Spinoza's question of what makes a thing
+good or bad (Felix: "the whole plot could be the philosophical exploration of spinoza points
+of view of right or wrong and how it depends"). The keeper of the fire is Bento, a lens
+grinder, which was Spinoza's name and trade, and what he says is the philosopher's, in words
+a nine-year-old can hold: music is good for the sad, bad for one who needs quiet, nothing to
+one who cannot hear; everything strives to keep being what it is; do not laugh at a thing or
+hate it, understand it; a fear you understand grows smaller; joy is what growing feels like.
+The last Mapkeeper, Wren, is hiding in the Hush because she came to believe being wrong was
+bad in itself. Her voice (the Gray Keeper) taunts him at each Warden; Ember, the spark in his
+lantern, tells every beat. After each Warden, Bento asks a question with no wrong answer
+(`warden.ponder`): was Tally bad? was being wrong bad? is Wren bad? Each answer gets a reply
+that takes it seriously and turns it over.
 
 Every spoken line (the story, and each Echo's lines) is voiced ahead of time with ElevenLabs
 by `scripts/voice.ts`, filed in `public/voice/` under a hash of its words; `client/voice.json`
 lists what exists, so a line never voiced is simply silent. The same script makes the two
 music tracks (`--music`). The key is `~/.config/wesley/elevenlabs.key` on mac2019, never in
-the repo. The first run voiced 114 lines, about 9,600 characters of a 123,000-a-month plan.
+the repo. The first run voiced 114 lines (9,628 characters); the Spinoza rewrite voiced 61 more (7,261) and dropped 37, of a 123,000-a-month plan.
 
 ## What it costs to run
 
@@ -142,6 +174,10 @@ back if the answer is wrong, then check from outside.
 
 ## Traps
 
+- **A proof must walk like a person.** The room refuses a leap over 12, so a helper that
+  jumps him to a circle's edge is sent straight back, forever; a pillar may stand exactly
+  where he was told to go; and a straight line across a mechanism steps on it. The proof
+  walks out of a room, around mechanisms, and gives up on a spot it cannot reach.
 - **mac2019's firewall drops WebRTC between two headless browsers on its LAN address.** The
   proof's launcher lets calls run over loopback (`--allow-loopback-in-peer-connection`);
   without it the camera check hangs in ICE "checking" and looks like a bug in the game.
