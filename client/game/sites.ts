@@ -363,6 +363,13 @@ function flow(spec: FlowSpec): Inner {
     });
     return { mat, blocks, x: p.x, z: p.z };
   });
+  // the stone that sends the cart: green, at the end of the row, after the last second
+  const go = flowPos(n, n);
+  const goMat = new THREE.MeshStandardMaterial({ color: 0x2f8f4a, roughness: 0.6, emissive: 0x2fd04a, emissiveIntensity: 1.1 });
+  const goStone = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 8), goMat);
+  goStone.position.set(go.x, 0.18, go.z);
+  goStone.receiveShadow = true;
+  group.add(goStone);
   // the rail, the far ledge it has to reach, and the cart that runs the plan
   const rail = new THREE.Mesh(new THREE.BoxGeometry(17, 0.12, 0.5), flat(0x5b5f6e));
   rail.position.set(0.3, 0.1, railZ);
@@ -394,10 +401,11 @@ function flow(spec: FlowSpec): Inner {
         gfx.label(`second ${i + 1}`, ox + s.x, oy + 0.5, oz + s.z + 2.1, { size: 0.5, color: "#b7a688" });
         gfx.label(`${bars[i]}`, ox + s.x, oy + 0.5, oz + s.z, { size: 1.05, color: bars[i]! > 0 ? "#2b1d08" : "#fff" });
       });
+      gfx.label("ROLL", ox + go.x, oy + 0.5, oz + go.z, { size: 0.8, color: "#eaffea" });
       const total = bars.reduce((a, b) => a + b, 0);
       const fault = flowFault(spec, bars);
       gfx.label(`${bars.join(" + ")} = ${total}`, ox, oy + 6.2, oz - 1, { size: 0.9, color: fault === "long" ? "#ff8a7a" : fault ? "#ffe2b0" : "#9dffb0", bg: "rgba(8,12,24,0.88)" });
-      gfx.label(`${spec.gap} steps`, ox + ledge.position.x, oy + 3.2, oz + railZ, { size: 0.7, color: "#9cc0ff" });
+      gfx.label(`${spec.gap} steps`, ox + ledge.position.x, oy + 4.4, oz + railZ, { size: 0.7, color: "#9cc0ff" });
       gfx.label(`${Math.round(cartAt)}`, ox + cart.position.x, oy + 2.0, oz + railZ, { size: 0.7, color: "#fff" });
     },
     tick(t) {
@@ -409,6 +417,8 @@ function flow(spec: FlowSpec): Inner {
       cart.position.set(x0 + d * unit, 0.6, railZ);
       const total = bars.reduce((a, b) => a + b, 0);
       cartM.emissive.setHex(total > spec.gap ? 0xff3a2a : total === spec.gap ? 0x2fd04a : 0x6b4a00);
+      // the stone that sends it beats brighter once the plan fits
+      goMat.emissiveIntensity = total === spec.gap ? 1.6 + Math.sin(t * 6) * 0.8 : 0.9;
     },
   };
 }

@@ -402,21 +402,32 @@ export class Room {
       } else if (s.spec.kind === "flow") {
         const spec = s.spec as FlowSpec;
         const st = s.state as FlowState;
-        const i = nearest(spec.seconds, (k) => flowPos(k, spec.seconds), FLOW.touch);
+        // one stone for each second, and after them the stone that sends the cart
+        const i = nearest(spec.seconds + 1, (k) => flowPos(k, spec.seconds), FLOW.touch);
         if (!on(i >= 0 ? `second${i}` : "")) continue;
-        // each step on a second's stone makes the cart one faster in that second; past the top it starts over
-        st.bars[i] = st.bars[i]! >= spec.max ? 0 : st.bars[i]! + 1;
-        this.changed(s);
+        if (i < spec.seconds) {
+          // each step on a second's stone makes the cart one faster in that second; past the top it starts over
+          st.bars[i] = st.bars[i]! >= spec.max ? 0 : st.bars[i]! + 1;
+          this.changed(s);
+          continue;
+        }
+        // He decides when the plan is ready. (It used to open by itself the moment the numbers fit,
+        // which a child finds by stepping on stones until something happens.)
         const fault = flowFault(spec, st.bars);
         const total = st.bars.reduce((a, b) => a + b, 0);
+        const steps = (n: number) => `${n} ${n === 1 ? "step" : "steps"}`;
         if (!fault) {
           this.count(p, s, "flow", "calc.accumulate", true);
           this.solve(s);
-        } else if (fault === "long") {
-          this.count(p, s, "flow", "calc.accumulate", false);
-          p.send({ t: "say", site: s.def.index, text: `That plan rolls ${total} steps, ${total - spec.gap} too far. Step on a stone until it comes back around to zero.`, good: false });
-        } else if (fault === "jump") {
-          p.send({ t: "say", site: s.def.index, text: `That adds up to ${spec.gap}, but nothing changes speed all at once. The cart starts from rest and can only speed up or slow down by 1 each second.`, good: false });
+        } else {
+          // walking across the stone with nothing set is not a wrong answer
+          if (total > 0) this.count(p, s, "flow", "calc.accumulate", false);
+          p.send({
+            t: "say", site: s.def.index, good: false,
+            text: fault === "long"
+              ? `The cart rolled ${steps(total)}: ${total - spec.gap} too far. Step on a stone until its number comes back around to 0, then try again.`
+              : `The cart rolled ${steps(total)} and stopped ${total === 0 ? "where it started" : `${spec.gap - total} short`}. Make it faster in one of the seconds, then roll again.`,
+          });
         }
       }
     }

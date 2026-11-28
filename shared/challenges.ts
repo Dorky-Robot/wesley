@@ -92,7 +92,7 @@ export function targetPos(i: number, count: number): { x: number; z: number } {
 export const MIRRORS = { step: 15, half: 1.5, crystal: 1.0, reach: 26 };
 
 export const FLOW = { spacing: 3.4, touch: 1.5, z: 4.5 };
-/** where the stone for each second stands */
+/** where the stone for each second stands; one past the last second is the stone that sends the cart */
 export function flowPos(i: number, count: number): { x: number; z: number } {
   return { x: (i - (count - 1) / 2) * FLOW.spacing, z: FLOW.z };
 }
@@ -264,15 +264,16 @@ function makeMirrors(rng: Rng, lvl: number): { spec: MirrorsSpec; state: Mirrors
 
 // ---- the rolling bridge: speed, second by second ----
 
-/** Why a plan of speeds does not work yet, or null if it carries the bridge exactly across. */
-export function flowFault(spec: FlowSpec, bars: number[]): "short" | "long" | "jump" | null {
+/**
+ * Why a plan of speeds does not work yet, or null if it carries the bridge exactly across. The only rule
+ * is the one on the screen: the speeds, second by second, add up to the gap. (There was a second rule,
+ * that speed may change by only one each second. It was said once in a line that faded, and a plan
+ * that plainly added up sat there shut: Felix, 2026-11-28, of 1 + 3 + 2 + 1 = 7 on a gap of 7:
+ * "isnt' this solved?")
+ */
+export function flowFault(spec: FlowSpec, bars: number[]): "short" | "long" | null {
   const total = bars.reduce((a, b) => a + b, 0);
-  if (total > spec.gap) return "long";
-  if (total < spec.gap) return "short";
-  // nothing changes speed all at once: from rest, and by at most one each second
-  if (bars[0]! > 1) return "jump";
-  for (let i = 1; i < bars.length; i++) if (Math.abs(bars[i]! - bars[i - 1]!) > 1) return "jump";
-  return null;
+  return total > spec.gap ? "long" : total < spec.gap ? "short" : null;
 }
 
 function makeFlow(rng: Rng, lvl: number): { spec: FlowSpec; state: FlowState } {
@@ -550,7 +551,7 @@ export function banner(spec: Spec, state: State): string {
       return "Strike a mirror to turn it. Light leaves a mirror at the same angle it arrived.";
     case "flow": {
       const total = (state as FlowState).bars.reduce((a, b) => a + b, 0);
-      return `Set the cart's speed for each second so it rolls exactly ${spec.gap} steps.  Now: ${total}`;
+      return `Set the cart's speed for each second so it rolls exactly ${spec.gap} steps, then step on ROLL.  Now: ${total}`;
     }
     case "echo":
       return `${spec.echo.who} has forgotten something. Go and help.`;

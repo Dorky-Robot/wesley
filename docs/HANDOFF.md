@@ -59,8 +59,9 @@ come alive. and when he gets through it we can show he formal equations and conc
 mirrors turn in 15-degree steps and the beam is traced with real geometry, showing "40° in ·
 40° out" at every bounce (a test measures the law of reflection from the beam itself). The
 rolling bridge is the integral: he sets a cart's speed for each second, the speeds stack up
-as a graph, and the cart only reaches the far ledge when they add up, starting from rest and
-changing by at most one a second. When a lock opens, its page carries `formal`: "angle in =
+as a graph, and when he steps on the ROLL stone the cart reaches the far ledge only if they
+add up. That sum is the whole rule: a second rule he could not see (speed changing by at most
+one a second) left a plan that plainly added up shut, and was taken out. When a lock opens, its page carries `formal`: "angle in =
 angle out (θᵢ = θᵣ)", "d = ∫ v dt". Nothing is named before he has done it.
 
 **One concept carries every lesson: a Challenge.** A site is a round stone floor with a spec

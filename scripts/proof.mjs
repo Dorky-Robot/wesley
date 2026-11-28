@@ -350,6 +350,12 @@ try {
     await pressSecond(i, (plan[i] - have + flow.max + 1) % (flow.max + 1));
     if (i === 1) await shot(page, "7-rolling-bridge");
   }
+  check("a plan that adds up opens nothing until he sends the cart", !(await site(page, "flow")).view.solved);
+  // the green stone at the end of the row sends it
+  const go = second(flow.seconds);
+  await settle(fl, go[0], go[1] + 3.6);
+  await walk(page, go[0], go[1] + 3.6, fl.index);
+  await walk(page, ...go, fl.index);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("a plan of speeds that adds up carries the bridge across, and then he is shown the integral", /∫/.test(await page.textContent("#pagecard-formal")), `${plan.join(" + ")} = ${flow.gap}`);
   check("the rolling bridge earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[fl.key]);

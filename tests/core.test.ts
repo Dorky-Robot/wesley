@@ -177,7 +177,7 @@ describe("challenges", () => {
     }
   });
 
-  it("the rolling bridge has a plan that works, and tells apart too far, too short and too sudden", () => {
+  it("the rolling bridge opens for any plan that adds up, and tells apart too far and too short", () => {
     for (let seed = 1; seed < 200; seed++) {
       const { spec } = generate({ kind: "flow", subject: "math" }, ctx(seed));
       if (spec.kind !== "flow") throw new Error("kind");
@@ -191,8 +191,9 @@ describe("challenges", () => {
     }
     const spec = { kind: "flow" as const, gap: 6, seconds: 4, max: 5 };
     expect(flowFault(spec, [1, 2, 2, 1])).toBeNull();
-    expect(flowFault(spec, [0, 0, 1, 5])).toBe("jump");
-    expect(flowFault(spec, [3, 3, 0, 0])).toBe("jump");
+    // whatever adds up is across: there is no rule he cannot see
+    expect(flowFault(spec, [0, 0, 1, 5])).toBeNull();
+    expect(flowFault(spec, [3, 3, 0, 0])).toBeNull();
     expect(flowFault(spec, [1, 2, 3, 2])).toBe("long");
     expect(flowFault(spec, [1, 1, 1, 1])).toBe("short");
   });

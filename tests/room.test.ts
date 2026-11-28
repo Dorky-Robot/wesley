@@ -155,7 +155,7 @@ describe("a room", () => {
     expect(p.profile.pages[def.key]!.formal).toMatch(/angle in = angle out/);
   });
 
-  it("carries the rolling bridge across when the speeds add up, and explains a plan that jumps", () => {
+  it("carries the rolling bridge across when he sends a plan that adds up, and says how far off any other plan is", () => {
     const { room, def } = roomWith("flow");
     const p = seat(room, "wes");
     p.walkTo(def.x, def.z + 11);
@@ -169,23 +169,37 @@ describe("a room", () => {
         p.walkTo(def.x + q.x, def.z + q.z + 3.5);
       }
     };
-    let plan: number[] = [];
-    const total = (spec.max + 1) ** spec.seconds;
-    for (let n = 0; n < total && !plan.length; n++) {
-      const bars = Array.from({ length: spec.seconds }, (_, i) => Math.floor(n / (spec.max + 1) ** i) % (spec.max + 1));
-      if (flowFault(spec, bars) === null) plan = bars;
-    }
-    // first, far too fast in the last second: it is told why, and nothing opens
-    press(spec.seconds - 1, spec.max);
-    for (let i = 0; i < spec.seconds - 1 && !p.seen.some((m) => m.t === "say"); i++) press(i, spec.max);
-    expect(p.seen.some((m) => m.t === "say" && !m.good)).toBe(true);
+    const roll = () => {
+      const q = flowPos(spec.seconds, spec.seconds);
+      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+      p.walkTo(def.x + q.x, def.z + q.z);
+      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+    };
+    const bars = () => (p.sites.get(def.index)!.state as { bars: number[] }).bars;
+    const said = (re: RegExp) => p.seen.some((m) => m.t === "say" && !m.good && re.test(m.text));
+    // nothing set: the cart goes nowhere, and says so
+    roll();
+    expect(said(/stopped where it started/)).toBe(true);
+    // a plan that adds up opens nothing until he sends the cart: the numbers alone are not a key
+    press(0, spec.max);
+    press(1, spec.gap - spec.max);
+    expect(bars().reduce((a, b) => a + b, 0)).toBe(spec.gap);
     expect(p.sites.get(def.index)!.solved).toBe(false);
-    // then bring every second around to the plan
-    for (let i = 0; i < spec.seconds; i++) {
-      const now = (p.sites.get(def.index)!.state as { bars: number[] }).bars[i]!;
-      if (p.sites.get(def.index)!.solved) break;
-      press(i, (plan[i]! - now + spec.max + 1) % (spec.max + 1));
-    }
+    // one too many, sent: too far, with how far
+    press(2, 1);
+    roll();
+    expect(said(/1 too far/)).toBe(true);
+    expect(p.sites.get(def.index)!.solved).toBe(false);
+    // one too few, sent: short, with how short
+    press(2, spec.max - 1 + 1); // around to 0
+    press(1, spec.max + 1 - 1); // one less
+    expect(bars().reduce((a, b) => a + b, 0)).toBe(spec.gap - 1);
+    roll();
+    expect(said(/1 short/)).toBe(true);
+    // and any plan that adds up, however sudden, carries it across
+    press(3, 1);
+    expect(bars().reduce((a, b) => a + b, 0)).toBe(spec.gap);
+    roll();
     expect(p.sites.get(def.index)!.solved).toBe(true);
     expect(p.profile.pages[def.key]!.title).toBe("The Rolling Bridge");
     expect(p.profile.pages[def.key]!.formal).toContain("∫");
