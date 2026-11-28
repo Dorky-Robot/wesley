@@ -766,13 +766,14 @@ export class Game {
     this.t += dt;
     const t = this.t;
     this.input.update();
+    // A room in this browser only speaks when ticked, so tick before anything waits on it.
+    this.link?.tick(dt);
     if (!this.world || !this.profile) {
       this.gfx.render();
       return;
     }
     const w = this.world;
     this.control(dt, this.hud.busy);
-    this.link?.tick(dt);
     this.context();
 
     const k = 1 - Math.exp(-dt * 12);

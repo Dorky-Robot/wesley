@@ -75,7 +75,14 @@ export function openLocal(profile: Profile, seed: number, pack: Pack, onMsg: (m:
   }, false);
   // Messages are handed over on the next turn, as they would be from a socket.
   const queue: ServerMsg[] = [];
-  const session: Session | null = hub.connect(profile, (m) => queue.push(structuredClone(m)));
+  const session: Session | null = hub.connect(profile, (m) => {
+    // Every change is kept at once: the tab may close a second after a page is earned.
+    if (m.t === "profile") {
+      keepProfile(m.profile, seed);
+      localStorage.setItem(DIRTY, "1");
+    }
+    queue.push(structuredClone(m));
+  });
   return {
     online: false,
     send(msg) {

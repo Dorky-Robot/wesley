@@ -260,6 +260,7 @@ export class Room {
       p.hp = MAX_HP;
       p.send({ t: "page", key: s.def.key, page, first, coins, unlocked });
       this.touch(p);
+      this.hooks.save(p.profile); // a page is never left waiting for the next timed save
     }
   }
 
@@ -402,7 +403,7 @@ export class Room {
     const made = mixName(p.brush);
     if (made === r.want) {
       this.count(p, s, `round${st.round}`, r.skill, true);
-      p.send({ t: "say", site: s.def.index, text: `${p.brush.join(" and ")} make ${made}!`, good: true });
+      p.send({ t: "say", site: s.def.index, text: `${p.brush.join(" and ").replace(/^./, (c) => c.toUpperCase())} make ${made}!`, good: true });
       st.round++;
       p.brush = [];
       this.changed(s);
