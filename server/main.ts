@@ -41,7 +41,7 @@ const hub = new Hub(SEED, loadPacks(), { save: (p) => store.saveProfile(p) }, tr
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml",
-  ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
+  ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
 };
 
 const SECURITY: Record<string, string> = {
@@ -98,7 +98,8 @@ function serveFile(req: IncomingMessage, res: ServerResponse, path: string): voi
   if (!file.startsWith(WEB)) return send(res, 403, "no");
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(WEB, "index.html");
   if (!existsSync(file)) return send(res, 503, "The game has not been built yet.");
-  const hashed = /\/assets\//.test(file);
+  // built assets carry a hash in their name; a voiced line is filed under a hash of its words
+  const hashed = /\/(assets|voice)\//.test(file);
   res.writeHead(200, {
     "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
     "Cache-Control": hashed ? "public, max-age=31536000, immutable" : "no-cache",

@@ -1,93 +1,130 @@
 {
-  "id": "story-1",
+  "id": "story-2",
   "title": "The Lost Atlas",
-  "teller": "Quill",
+  "keeper": "Quill",
+  "spark": "Ember",
+  "shadow": "The Gray Keeper",
   "chapters": [
     {
       "title": "The Fire That Remembers",
       "arrive": [
-        "There you are! I am Quill. I keep this fire burning so the village does not forget itself.",
-        "The Atlas was a book that held everything anyone ever figured out. Then the Hush came: a gray fog that makes the world forget. It tore the pages out and scattered them.",
-        "You are a Mapkeeper. Follow the red needle to a place the Hush has blanked. Put right what was forgotten there and a page will come back to you."
+        "There you are, Mapkeeper! I am Quill. I keep this fire burning so the village does not forget itself.",
+        "The Atlas was a book that held everything anyone ever figured out. Then the Hush came. A gray fog. Wherever it settles, the world forgets, and the color drains right out of it.",
+        "It tore the pages out of the Atlas and hid them in the places it blanked. But the Hush hates a light. So take this lantern. There is a spark inside named Ember. She talks. A lot."
       ],
       "beats": [
-        "A page! Look, the grass by the fire just turned greener. Every page you bring back gives the island a little of itself again.",
-        "I remember something now. The Atlas had a keeper before you. Her name was Wren. She drew the first map of these islands.",
-        "Wren used to say that a map is just a list of questions somebody bothered to answer.",
-        "The Murks are not angry, you know. They are bits of the Hush that got lost. They do not know what they are, and that makes them grumpy.",
-        "Five pages! The gate is waking up. Wren walked through it the day the Hush came, and she never came back. Her trail starts on the other side.",
-        "You stayed to find more. Wren would have liked you. She never left a place half remembered either.",
-        "One more page and Greenhollow will know its whole self again.",
-        "Every page. The whole island remembers. Listen: even the fire sounds different."
-      ]
+        "Ha! Did you see that? The color came back! I'm Ember, by the way. I live in your lantern. You carry me, I light the way. Good deal, right?",
+        "Two pages! Quill says the last Mapkeeper was a girl named Wren. Best there ever was. Then one day she walked into the fog and never came out.",
+        "Psst. See how the Murks flinch when I shine on them? They're made of Hush. Somebody is making them. Fog doesn't build monsters all by itself.",
+        "I heard a voice in the fog just now. It said: 'Stop asking questions. It is so much quieter.' Creepy! One more page and we can head for the gate.",
+        "Five pages! Now the gate will... uh oh. Something huge just woke up at the gate. That's a Warden. It guards the way out. Good thing you've been practicing!",
+        "An extra page! You know we could have left already, right? I like that you finish things.",
+        "One more and this whole island glows. I can feel it.",
+        "Every single page! Greenhollow remembers everything. I'm so bright right now I can hardly stand myself."
+      ],
+      "warden": {
+        "name": "Tally",
+        "title": "Warden of Greenhollow",
+        "taunt": "Little Mapkeeper. Turn around. Tally has never once lost count, and you will not get past it.",
+        "fall": "No matter. The fog is deeper where you are going.",
+        "after": "You beat a WARDEN! The gate is open! Did you hear that voice, though? I know I've heard it somewhere before."
+      }
     },
     {
-      "title": "Wren's Trail",
+      "title": "The Voice in the Fog",
       "arrive": [
-        "You made it through! This is Emberwood, where the leaves are always turning.",
-        "Wren came this way. Look for her mark: she scratched a little bird on every place she studied."
+        "Emberwood. The leaves here used to be the brightest in the world. Now look at them.",
+        "That voice you heard came this way. Whoever is making the Murks, their tracks lead through these trees."
       ],
       "beats": [
-        "There, on the stone: a little bird, scratched with a knife. Wren's mark. She was here.",
-        "I found a scrap of her notebook under the ashes. It says: 'The Hush does not take things. It only covers them. What is covered can be found.'",
-        "Another scrap: 'It is thickest where nobody has asked a question in a long time.'",
-        "So the Hush is not hunting us. It settles like dust on whatever nobody is curious about.",
-        "The gate is open, and her trail goes on. Her last note here says: 'I am going where the sand keeps the oldest secrets.'",
-        "More of her notes turn up with every page. This one is only a drawing of a leaf, with every vein counted.",
-        "She wrote: 'If you can explain it to a friend, you will not lose it.' I think that is why the Echoes ask you things.",
-        "Emberwood is whole. The leaves are still turning, but now they remember why."
-      ]
+        "There's a little bird scratched on this stone. Quill says that was Wren's mark. She was here before the fog took the place.",
+        "A page from a notebook! It says: 'The Hush does not take things. It only covers them. What is covered can be found.' Smart.",
+        "Another note from Wren: 'I got an answer wrong in front of everyone today. I never want to feel that again.' Aw. Everybody gets things wrong. I once set a hat on fire.",
+        "That voice again: 'If you never ask, you can never be wrong.' Okay, that is the worst advice I have ever heard.",
+        "Five! And right on time, something big and smoky just landed at the gate. Let's go say hello.",
+        "More of Wren's notes. This one is only a drawing of a leaf, with every vein counted. She really loved figuring things out.",
+        "She wrote: 'If you can explain it to a friend, you will not lose it.' I think that's why the Echoes need you.",
+        "Emberwood is whole! The leaves are still turning, but now they remember why."
+      ],
+      "warden": {
+        "name": "Cinder",
+        "title": "Warden of Emberwood",
+        "taunt": "You are stubborn. So was I, once. Cinder will teach you to be still.",
+        "fall": "How do you keep getting it right? No. It does not matter.",
+        "after": "Wait. 'So was I, once'? Who IS that?"
+      }
     },
     {
-      "title": "The Oldest Secrets",
+      "title": "Wren's Secret",
       "arrive": [
-        "Hot, isn't it? These are the Sunscar Dunes. People have been leaving things in this sand for thousands of years.",
-        "Wren thought the very first page of the Atlas was written here. Let us find out if she was right."
+        "The Sunscar Dunes. People have been leaving their secrets in this sand for thousands of years.",
+        "Be careful. The fog is thick here, and that voice is close."
       ],
       "beats": [
-        "Wren's bird again, half buried. She dug here, and deep.",
-        "Her note: 'The first page of the Atlas is not a fact. It is a question.'",
-        "And then: 'I think I know which question. But I have forgotten it. The Hush is inside my own head now.'",
-        "Poor Wren. She was forgetting even as she wrote. That is why her handwriting gets so wobbly.",
-        "The gate is open. Her last note: 'It is cold where I am going. If someone finds this, bring a question with you. Any question.'",
-        "Under the sand, a whole page in her hand: a list of things she wanted to learn. It is very long. I like her more and more.",
-        "She wrote: 'Being wrong is how the map gets better.' I have seen you prove it.",
-        "The dunes remember everything now. Even the wind seems to know where it is going."
-      ]
+        "Wren's bird again. And footprints. Small ones. She came through here all alone.",
+        "Her notebook: 'The fog is quiet. Nobody laughs at you in the fog. I think I will stay a while.' Oh no. Wren, no.",
+        "I've got it. The voice in the fog. The one making the Murks. It's HER. Wren didn't get lost in the Hush. She's hiding in it.",
+        "She was so scared of being wrong that she stopped asking anything at all. And the Hush grew out of that. Out of one kid being afraid.",
+        "Five pages, and the Warden is awake at the gate. She's sending everything she has. That means we're getting close.",
+        "Under the sand, a whole page in her handwriting: a list of things she wanted to learn. It's really long. I like her more and more.",
+        "She wrote: 'Being wrong is how the map gets better.' Then she crossed it out. We need to show her she was right the first time.",
+        "The dunes remember everything now. Even the wind seems to know where it's going."
+      ],
+      "warden": {
+        "name": "Mirage",
+        "title": "Warden of the Dunes",
+        "taunt": "You know who I am now. Then you know I cannot let you come any closer.",
+        "fall": "Please. Stop. It is safer in the quiet.",
+        "after": "She said please. Wardens don't say please. She's not a monster. She's just scared."
+      }
     },
     {
       "title": "The First Question",
       "arrive": [
-        "Brr. Frostmere. The Hush is thickest here: see how gray the snow is?",
-        "Wren is close. I can feel it in the fire."
+        "Frostmere. This is where the Hush began. See how gray the snow is?",
+        "She is here. Go gently, Mapkeeper. And keep that lantern high."
       ],
       "beats": [
-        "Footprints in the snow, very old, going around in a circle. She was lost.",
-        "A page frozen in the ice, in Wren's handwriting. Only one word on it: 'Why?'",
-        "That is it. That is the first page of the Atlas. Not an answer. A question: 'Why?'",
-        "The fog is thinning. And look, by the far stones: someone is sitting very still.",
-        "Wren! She forgot everything except that she was waiting for someone curious. She remembers now. She says the Atlas is never finished, and neither is the Hush: wherever nobody wonders, it comes back. So we keep going. The gate is open.",
-        "Wren is drawing again. She asked me to tell you that your map is better than her first one.",
-        "She wants to know everything you learned on the way here. Start with your favorite.",
-        "Frostmere is whole, and Wren is home. There are more islands than anyone has counted. Shall we?"
-      ]
+        "Footprints in the snow, going around and around in a circle. She's been walking here a long, long time.",
+        "A page frozen in the ice. Her handwriting. Just one word on it: 'Why?'",
+        "That's the first page of the Atlas! It was never a fact. It was a question. Everything anyone ever learned started with somebody asking 'Why?'",
+        "And she's the one who forgot it. The best Mapkeeper there ever was forgot how to ask.",
+        "Five pages. She's waiting at the gate, wrapped in all the fog there is. We're not here to beat her. We're here to remind her.",
+        "Wren is drawing a map again. She asked me to tell you that yours is better than her first one.",
+        "She wants to hear everything you learned on the way here. Start with your favorite.",
+        "Frostmere is whole and Wren is home. There are more islands than anyone has counted. Shall we?"
+      ],
+      "warden": {
+        "name": "The Gray Keeper",
+        "title": "Wren, lost in the Hush",
+        "taunt": "Do not make me remember. It hurts to remember being laughed at.",
+        "fall": "Why? Why did you come all this way for me? Oh. Oh! I asked a question.",
+        "after": "She asked 'Why?' and the fog just let go. Wren says being wrong is how the map gets better. I told her we already knew that."
+      }
     }
   ],
   "beyond": {
     "title": "The Unfinished Map",
     "arrive": [
-      "A new island, with no name on any map but yours.",
+      "A new island, on no map but yours.",
       "Wren says hello. She is copying your pages into the Atlas as fast as you find them."
     ],
     "beats": [
-      "Another page. Somewhere, Wren is adding it to the Atlas.",
+      "Another page! Somewhere, Wren is adding it to the Atlas.",
       "The fog pulls back a little farther. It does not like being asked questions.",
       "Wren sent a note by firelight: 'Keep asking why.'",
       "Even the Murks here look a little less gray.",
-      "Five pages, and the gate is open again. There is always another island.",
-      "You could have left by now. You stayed to finish. That is what a Mapkeeper does.",
+      "Five pages, and an old Warden is grumbling at the gate. Some habits are hard to break.",
+      "You could have left by now. You stayed to finish. That's what a Mapkeeper does.",
       "Almost whole. One more.",
       "Another island that remembers itself, because of you."
-    ]
+    ],
+    "warden": {
+      "name": "Leftover",
+      "title": "A Warden nobody told to stop",
+      "taunt": "Go back. Those were my orders. I have forgotten who gave them.",
+      "fall": "Oh. Nobody is giving orders any more, are they.",
+      "after": "Poor thing. It only needed someone to tell it the Hush is over. Onward!"
+    }
   }
 }

@@ -1,5 +1,11 @@
-// Every sound is made here from oscillators and noise: no audio files to
-// download, and the game still sings with no connection.
+// Effects are made here from oscillators and noise. Voices and music are
+// files made ahead of time (scripts/voice.ts); a line that was never voiced
+// is simply silent, and without the music files the old wandering tune plays.
+
+import { voiceKey } from "../shared/story";
+import voiced from "./voice.json";
+
+const VOICED = new Set(voiced as string[]);
 
 type Sfx = "swing" | "hit" | "bow" | "coin" | "right" | "wrong" | "page" | "hurt" | "zap" | "poof" | "step" | "talk" | "flip";
 
@@ -9,6 +15,10 @@ export class Audio {
   private musicGain: GainNode | null = null;
   private musicTimer = 0;
   on = localStorage.getItem("wesley.sound") !== "off";
+  private talking: HTMLAudioElement | null = null;
+  private tracks: Record<string, HTMLAudioElement> = {};
+  private want: "explore" | "warden" = "explore";
+  private noFiles = false;
 
   /** Browsers only let sound start from a tap or a key. */
   unlock(): void {
@@ -30,12 +40,29 @@ export class Audio {
     echo.connect(fb);
     fb.connect(echo);
     fb.connect(this.out);
+    for (const name of ["explore", "warden"]) {
+      const el = new window.Audio(`/music/${name}.mp3`);
+      el.loop = true;
+      el.volume = 0;
+      el.preload = "auto";
+      el.onerror = () => (this.noFiles = true);
+      this.tracks[name] = el;
+    }
+  }
+
+  /** Which music should be playing. */
+  track(name: "explore" | "warden"): void {
+    this.want = name;
   }
 
   toggle(): boolean {
     this.on = !this.on;
     localStorage.setItem("wesley.sound", this.on ? "on" : "off");
     if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.on ? 0.5 : 0, this.ctx.currentTime, 0.05);
+    if (!this.on) {
+      this.talking?.pause();
+      for (const el of Object.values(this.tracks)) el.pause();
+    }
     return this.on;
   }
 
@@ -92,12 +119,37 @@ export class Audio {
     }
   }
 
-  /** A line voiced ahead of time (scripts/voice.mjs). Silent if that line was never voiced. */
-  speak(_who: string, _text: string): void {}
+  /** Say a line aloud, if it was voiced ahead of time. A new line cuts off the one before. */
+  speak(text: string): void {
+    this.talking?.pause();
+    this.talking = null;
+    if (!this.on || !this.ctx || !VOICED.has(voiceKey(text))) return;
+    const el = new window.Audio(`/voice/${voiceKey(text)}.mp3`);
+    el.volume = 1;
+    el.onended = () => this.talking === el && (this.talking = null);
+    void el.play().catch(() => {});
+    this.talking = el;
+  }
+
+  hush(): void {
+    this.talking?.pause();
+    this.talking = null;
+  }
 
   /** A slow, wandering tune in a five-note scale; it never repeats and never ends. */
   music(dt: number): void {
     if (!this.ctx || !this.on || !this.musicGain) return;
+    if (!this.noFiles) {
+      // the made music: fade toward whichever track is wanted, and step back while someone speaks
+      const duck = this.talking ? 0.45 : 1;
+      for (const [name, el] of Object.entries(this.tracks)) {
+        const target = name === this.want ? (name === "warden" ? 0.42 : 0.3) * duck : 0;
+        el.volume = Math.max(0, Math.min(1, el.volume + Math.sign(target - el.volume) * Math.min(Math.abs(target - el.volume), dt * 0.5)));
+        if (target > 0 && el.paused) void el.play().catch(() => {});
+        if (target === 0 && el.volume === 0 && !el.paused) el.pause();
+      }
+      return;
+    }
     this.musicTimer -= dt;
     if (this.musicTimer > 0) return;
     this.musicTimer = 0.5 + Math.random() * 1.6;
