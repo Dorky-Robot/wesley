@@ -28,7 +28,7 @@ export interface StonesSpec { kind: "stones"; rule: string; cells: MazeCell[]; s
 export interface StonesState { lit: number[]; broken: number[] }
 
 /** steps are in the right order; shown[i] says which step totem (or plate) i carries */
-export interface OrderSpec { kind: "targets"; prompt: string; steps: string[]; shown: number[]; skill: string; why: string }
+export interface OrderSpec { kind: "targets"; prompt: string; steps: string[]; shown: number[]; skill: string; why: string; icons?: string[] }
 export interface OrderState { next: number; done: number[] }
 
 /** A lamp, mirrors that turn, and a crystal to light. Angles are real: nothing snaps to a grid. */
@@ -497,7 +497,7 @@ export function generate(site: { kind: SiteDef["kind"]; subject: Subject }, ctx:
         return { spec: { kind: "targets", ...mathOrder(rng, mastery), shown: scramble(rng, 4) }, state: { next: 0, done: [] } };
       }
       const o = rng.weighted(pool, (q) => need(mastery, q.skill));
-      return { spec: { kind: "targets", prompt: o.prompt, steps: o.steps, skill: o.skill, why: o.why, shown: scramble(rng, 4) }, state: { next: 0, done: [] } };
+      return { spec: { kind: "targets", prompt: o.prompt, steps: o.steps, icons: o.icons, skill: o.skill, why: o.why, shown: scramble(rng, 4) }, state: { next: 0, done: [] } };
     }
     case "race": {
       const gates: Pick[] = [];

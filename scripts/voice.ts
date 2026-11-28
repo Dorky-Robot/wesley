@@ -47,7 +47,7 @@ const story = JSON.parse(readFileSync("content/story.json", "utf8")) as Story;
 const lines: Array<{ voice: string; text: string }> = spokenLines(story).map((l) => ({ voice: CAST[l.who] ?? "River", text: l.text }));
 for (const f of readdirSync("content").filter((n) => n.startsWith("core-"))) {
   const pack = JSON.parse(readFileSync(join("content", f), "utf8")) as Pack;
-  for (const e of pack.echoes) for (const text of [...e.intro, e.memory.ask]) lines.push({ voice: CAST[e.id] ?? "River", text });
+  for (const e of pack.echoes) for (const text of [...e.intro, e.memory.ask, e.memory.why]) lines.push({ voice: CAST[e.id] ?? "River", text });
 }
 
 mkdirSync("public/voice", { recursive: true });

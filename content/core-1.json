@@ -612,7 +612,13 @@
         "Chrysalis",
         "Butterfly"
       ],
-      "why": "A butterfly starts as an egg, hatches into a caterpillar, rests in a chrysalis, and comes out with wings."
+      "why": "A butterfly starts as an egg, hatches into a caterpillar, rests in a chrysalis, and comes out with wings.",
+      "icons": [
+        "🥚",
+        "🐛",
+        "🌰",
+        "🦋"
+      ]
     },
     {
       "subject": "science",
@@ -624,7 +630,13 @@
         "Froglet",
         "Frog"
       ],
-      "why": "A frog hatches from an egg as a tadpole, grows legs as a froglet, and then becomes a frog."
+      "why": "A frog hatches from an egg as a tadpole, grows legs as a froglet, and then becomes a frog.",
+      "icons": [
+        "🥚",
+        "🐟",
+        "🦎",
+        "🐸"
+      ]
     },
     {
       "subject": "science",
@@ -636,7 +648,13 @@
         "Frog",
         "Hawk"
       ],
-      "why": "Energy moves up the chain: the grasshopper eats grass, the frog eats the grasshopper, the hawk eats the frog."
+      "why": "Energy moves up the chain: the grasshopper eats grass, the frog eats the grasshopper, the hawk eats the frog.",
+      "icons": [
+        "🌱",
+        "🦗",
+        "🐸",
+        "🦅"
+      ]
     },
     {
       "subject": "science",
@@ -648,7 +666,13 @@
         "Flower",
         "Fruit"
       ],
-      "why": "A seed sprouts, the plant flowers, and the flower makes a fruit with new seeds inside."
+      "why": "A seed sprouts, the plant flowers, and the flower makes a fruit with new seeds inside.",
+      "icons": [
+        "🌰",
+        "🌱",
+        "🌸",
+        "🍎"
+      ]
     },
     {
       "subject": "science",
@@ -660,7 +684,13 @@
         "Precipitation",
         "Rivers run to sea"
       ],
-      "why": "Water rises as vapor, gathers into clouds, falls as rain or snow, and runs back to the sea."
+      "why": "Water rises as vapor, gathers into clouds, falls as rain or snow, and runs back to the sea.",
+      "icons": [
+        "☀️",
+        "☁️",
+        "🌧️",
+        "🏞️"
+      ]
     },
     {
       "subject": "science",
@@ -672,7 +702,13 @@
         "Earth",
         "Mars"
       ],
-      "why": "The four rocky planets, counting out from the Sun: Mercury, Venus, Earth, Mars."
+      "why": "The four rocky planets, counting out from the Sun: Mercury, Venus, Earth, Mars.",
+      "icons": [
+        "🌑",
+        "🟡",
+        "🌍",
+        "🔴"
+      ]
     },
     {
       "subject": "science",
@@ -684,7 +720,13 @@
         "Rock",
         "Boulder"
       ],
-      "why": "Sand is tiny grains, a pebble fits in your hand, and a boulder is too big to lift."
+      "why": "Sand is tiny grains, a pebble fits in your hand, and a boulder is too big to lift.",
+      "icons": [
+        "🏖️",
+        "⚫",
+        "🪨",
+        "⛰️"
+      ]
     },
     {
       "subject": "science",
@@ -696,7 +738,13 @@
         "Sunset",
         "Midnight"
       ],
-      "why": "The Earth turns once a day: the Sun comes up, climbs highest at noon, goes down, and night follows."
+      "why": "The Earth turns once a day: the Sun comes up, climbs highest at noon, goes down, and night follows.",
+      "icons": [
+        "🌅",
+        "☀️",
+        "🌇",
+        "🌙"
+      ]
     },
     {
       "subject": "history",
@@ -708,7 +756,13 @@
         "Printing press",
         "Telephone"
       ],
-      "why": "The wheel is more than 5,000 years old, paper about 1,900, the printing press about 580, the telephone about 150."
+      "why": "The wheel is more than 5,000 years old, paper about 1,900, the printing press about 580, the telephone about 150.",
+      "icons": [
+        "🛞",
+        "📜",
+        "📰",
+        "☎️"
+      ]
     },
     {
       "subject": "history",
@@ -720,7 +774,13 @@
         "Columbus sails",
         "People walk on Moon"
       ],
-      "why": "The Great Pyramid is about 4,500 years old, Rome's aqueducts about 2,000, Columbus sailed in 1492, and the Moon landing was 1969."
+      "why": "The Great Pyramid is about 4,500 years old, Rome's aqueducts about 2,000, Columbus sailed in 1492, and the Moon landing was 1969.",
+      "icons": [
+        "🔺",
+        "🌉",
+        "⛵",
+        "🚀"
+      ]
     },
     {
       "subject": "history",
@@ -732,7 +792,13 @@
         "Washington president",
         "Civil War"
       ],
-      "why": "The Pilgrims landed in 1620, the Declaration was signed in 1776, Washington became president in 1789, and the Civil War began in 1861."
+      "why": "The Pilgrims landed in 1620, the Declaration was signed in 1776, Washington became president in 1789, and the Civil War began in 1861.",
+      "icons": [
+        "⛵",
+        "📜",
+        "🏛️",
+        "⚔️"
+      ]
     },
     {
       "subject": "art",
@@ -744,7 +810,13 @@
         "Dark gray",
         "Black"
       ],
-      "why": "Artists call how light or dark a color is its value. A value scale runs from white to black."
+      "why": "Artists call how light or dark a color is its value. A value scale runs from white to black.",
+      "icons": [
+        "#ffffff",
+        "#bdbdbd",
+        "#5a5a5a",
+        "#000000"
+      ]
     },
     {
       "subject": "art",
@@ -756,7 +828,13 @@
         "Yellow",
         "Green"
       ],
-      "why": "A rainbow always keeps the same order: red, orange, yellow, green, blue, indigo, violet."
+      "why": "A rainbow always keeps the same order: red, orange, yellow, green, blue, indigo, violet.",
+      "icons": [
+        "#e53935",
+        "#fb8c00",
+        "#fdd835",
+        "#43a047"
+      ]
     },
     {
       "subject": "art",
@@ -768,7 +846,13 @@
         "Let it dry",
         "Fire it in a kiln"
       ],
-      "why": "Wet clay is shaped, then dried, and only then baked hard in a very hot oven called a kiln."
+      "why": "Wet clay is shaped, then dried, and only then baked hard in a very hot oven called a kiln.",
+      "icons": [
+        "⛏️",
+        "🤲",
+        "☀️",
+        "🔥"
+      ]
     },
     {
       "subject": "art",
@@ -780,7 +864,13 @@
         "Add small details",
         "Sign your name"
       ],
-      "why": "Painters work from big to small: a sketch, then large areas of color, then details. The signature is last."
+      "why": "Painters work from big to small: a sketch, then large areas of color, then details. The signature is last.",
+      "icons": [
+        "✏️",
+        "🖌️",
+        "🔍",
+        "✍️"
+      ]
     }
   ],
   "echoes": [
@@ -803,7 +893,13 @@
           "Drag it up the ramp",
           "Set it in place"
         ],
-        "why": "Think of the block's whole trip. It has to be cut before anyone can move it."
+        "why": "Think of the block's whole trip. It has to be cut before anyone can move it.",
+        "icons": [
+          "⛏️",
+          "🛷",
+          "💪",
+          "🧱"
+        ]
       },
       "gift": {
         "name": "Hauler's Rope",
@@ -829,7 +925,13 @@
           "Press them flat",
           "Dry them in the sun"
         ],
-        "why": "Start at the river. The reeds have to be cut before they can be sliced."
+        "why": "Start at the river. The reeds have to be cut before they can be sliced.",
+        "icons": [
+          "🌾",
+          "🔪",
+          "🪨",
+          "☀️"
+        ]
       },
       "gift": {
         "name": "Reed Pen",
@@ -855,7 +957,13 @@
           "Run the race",
           "Wear the olive crown"
         ],
-        "why": "The crown comes last of all. What must a runner do long before race day?"
+        "why": "The crown comes last of all. What must a runner do long before race day?",
+        "icons": [
+          "🏋️",
+          "🧍",
+          "🏃",
+          "🌿"
+        ]
       },
       "gift": {
         "name": "Olive Crown",
@@ -881,7 +989,13 @@
           "Cross valleys on arches",
           "Fill the city fountain"
         ],
-        "why": "Follow the water. It starts high in the hills and ends in the city."
+        "why": "Follow the water. It starts high in the hills and ends in the city.",
+        "icons": [
+          "💧",
+          "📐",
+          "🌉",
+          "⛲"
+        ]
       },
       "gift": {
         "name": "Plumb Line",
@@ -907,7 +1021,13 @@
           "Lift a sheet on a screen",
           "Dry the sheet"
         ],
-        "why": "Dry bark will not pound into mush. What must happen to it first?"
+        "why": "Dry bark will not pound into mush. What must happen to it first?",
+        "icons": [
+          "🪣",
+          "🔨",
+          "📄",
+          "☀️"
+        ]
       },
       "gift": {
         "name": "First Sheet of Paper",
@@ -933,7 +1053,13 @@
           "Sixty",
           "Eighty"
         ],
-        "why": "Add twenty each time: twenty, then twenty more, then twenty more."
+        "why": "Add twenty each time: twenty, then twenty more, then twenty more.",
+        "icons": [
+          "20",
+          "40",
+          "60",
+          "80"
+        ]
       },
       "gift": {
         "name": "Shell of Zero",
@@ -959,7 +1085,13 @@
           "Trade gold for salt",
           "Carry the salt home"
         ],
-        "why": "I cannot trade until I have crossed the desert, and I cannot cross it with empty camels."
+        "why": "I cannot trade until I have crossed the desert, and I cannot cross it with empty camels.",
+        "icons": [
+          "🐫",
+          "🏜️",
+          "🧂",
+          "🏠"
+        ]
       },
       "gift": {
         "name": "Slab of Salt",
@@ -985,7 +1117,13 @@
           "Press the paper",
           "Hang the page to dry"
         ],
-        "why": "Ink goes on the letters, so the letters must be set first. A wet page is hung up last."
+        "why": "Ink goes on the letters, so the letters must be set first. A wet page is hung up last.",
+        "icons": [
+          "🔠",
+          "✒️",
+          "📰",
+          "🧷"
+        ]
       },
       "gift": {
         "name": "Printer's Letter",
@@ -1011,7 +1149,13 @@
           "Beans climb the corn",
           "Squash shades the soil"
         ],
-        "why": "The beans need something to climb. What has to be standing tall first?"
+        "why": "The beans need something to climb. What has to be standing tall first?",
+        "icons": [
+          "🌱",
+          "🌽",
+          "🫘",
+          "🎃"
+        ]
       },
       "gift": {
         "name": "Three Sisters Seeds",
@@ -1037,7 +1181,13 @@
           "Minerals make it stone",
           "A hunter digs it up"
         ],
-        "why": "It takes millions of years. I only come along at the very end, with my hammer."
+        "why": "It takes millions of years. I only come along at the very end, with my hammer.",
+        "icons": [
+          "🐚",
+          "🟤",
+          "🪨",
+          "⛏️"
+        ]
       },
       "gift": {
         "name": "Ammonite",
@@ -1063,7 +1213,13 @@
           "Clouds form",
           "Rain falls"
         ],
-        "why": "I start in the sea and I end up falling. What lifts me up first?"
+        "why": "I start in the sea and I end up falling. What lifts me up first?",
+        "icons": [
+          "☀️",
+          "♨️",
+          "☁️",
+          "🌧️"
+        ]
       },
       "gift": {
         "name": "Raindrop in a Bottle",
@@ -1089,7 +1245,13 @@
           "Roll ink on the block",
           "Press paper on top"
         ],
-        "why": "I cannot carve what I have not drawn, and I cannot ink what I have not carved."
+        "why": "I cannot carve what I have not drawn, and I cannot ink what I have not carved.",
+        "icons": [
+          "✏️",
+          "🪵",
+          "🖌️",
+          "📄"
+        ]
       },
       "gift": {
         "name": "Carved Wave Block",
@@ -1115,7 +1277,13 @@
           "Light a torch",
           "Paint the herd"
         ],
-        "why": "Paint does not come from a jar here. It starts as a hard red rock."
+        "why": "Paint does not come from a jar here. It starts as a hard red rock.",
+        "icons": [
+          "🪨",
+          "🥣",
+          "🔥",
+          "🐂"
+        ]
       },
       "gift": {
         "name": "Ochre Stone",

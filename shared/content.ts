@@ -18,12 +18,16 @@ export interface PackOrder {
   prompt: string; // "The life of a butterfly, first to last"
   steps: string[]; // exactly four, in the right order
   why: string;
+  /** a picture for each step (see EchoMemory.icons) */
+  icons?: string[];
 }
 
 export interface EchoMemory {
   ask: string; // what the Echo wants walked back into order
   steps: string[]; // exactly four, in the right order
   why: string; // said when he gets it wrong: a hint, in the Echo's voice
+  /** a picture for each step: an emoji, a color written "#rrggbb", or a short number. So he sorts pictures, not only words. */
+  icons?: string[];
 }
 
 export interface Echo {
@@ -58,6 +62,14 @@ function steps(list: unknown, at: string): string[] {
   return errs;
 }
 
+/** Pictures are optional, but when a set has them it has one for every step, and no two alike. */
+function icons(list: unknown, of: unknown, at: string): string[] {
+  if (list === undefined) return [];
+  const n = Array.isArray(of) ? of.length : 0;
+  if (!Array.isArray(list) || list.length !== n || list.some((i) => typeof i !== "string" || !i || i.length > 12)) return [`${at}: icons must be one short picture for each step`];
+  return new Set(list).size === list.length ? [] : [`${at}: two steps have the same picture`];
+}
+
 export function validatePack(pack: unknown): string[] {
   const errs: string[] = [];
   const p = pack as Pack;
@@ -88,7 +100,7 @@ export function validatePack(pack: unknown): string[] {
     if (!str(o.skill, 40) || !/^[a-z]+(\.[a-z0-9]+)+$/.test(o.skill)) errs.push(`${at}: skill must look like sci.life`);
     if (!str(o.prompt, 60)) errs.push(`${at}: prompt missing or over 60 characters`);
     if (!str(o.why, 220)) errs.push(`${at}: why missing or over 220 characters`);
-    errs.push(...steps(o.steps, at));
+    errs.push(...steps(o.steps, at), ...icons(o.icons, o.steps, at));
   });
 
   const ids = new Set<string>();
@@ -106,7 +118,7 @@ export function validatePack(pack: unknown): string[] {
     }
     const m = e.memory;
     if (!m || !str(m.ask, 120) || !str(m.why, 220)) errs.push(`${at}: memory needs an ask and a why`);
-    else errs.push(...steps(m.steps, `${at}.memory`));
+    else errs.push(...steps(m.steps, `${at}.memory`), ...icons(m.icons, m.steps, `${at}.memory`));
     if (!e.gift || !str(e.gift.name, 50) || !str(e.gift.fact, 240)) errs.push(`${at}: gift`);
   });
   return errs;

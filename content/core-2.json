@@ -245,7 +245,13 @@
           "Braid ropes to cables",
           "Hang the bridge"
         ],
-        "why": "Thin things are twisted into thicker things. Start with a blade of grass."
+        "why": "Thin things are twisted into thicker things. Start with a blade of grass.",
+        "icons": [
+          "🌾",
+          "🪢",
+          "🧶",
+          "🌉"
+        ]
       },
       "gift": {
         "name": "Knotted Quipu",
@@ -271,7 +277,13 @@
           "Dab on quick colors",
           "Step back and look"
         ],
-        "why": "I paint outdoors, so first I must get there. And I always look before I dab."
+        "why": "I paint outdoors, so first I must get there. And I always look before I dab.",
+        "icons": [
+          "🌳",
+          "👀",
+          "🖌️",
+          "🚶"
+        ]
       },
       "gift": {
         "name": "Monet's Brush",
@@ -297,7 +309,13 @@
           "Paint in bright colors",
           "Add your pets"
         ],
-        "why": "I cannot draw my face until I can see it. What do I need first?"
+        "why": "I cannot draw my face until I can see it. What do I need first?",
+        "icons": [
+          "🪞",
+          "✏️",
+          "🎨",
+          "🐒"
+        ]
       },
       "gift": {
         "name": "Frida's Parrot",

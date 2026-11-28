@@ -131,7 +131,16 @@ describe("the content pack", () => {
     const bad = structuredClone(pack);
     bad.picks[0]!.options = ["a", "a", "b", "c"];
     bad.echoes[0]!.memory.steps = ["one", "two", "three"];
-    expect(validatePack(bad).length).toBe(2);
+    // three steps with four pictures is two faults: the steps, and pictures that no longer match them
+    expect(validatePack(bad).length).toBe(3);
+    expect(validatePack(bad).some((e) => /icons must be one short picture for each step/.test(e))).toBe(true);
+  });
+  it("gives every step a picture of its own, so he sorts pictures and not only words", () => {
+    for (const o of pack.orders) expect(new Set(o.icons).size, o.prompt).toBe(o.steps.length);
+    for (const e of pack.echoes) expect(new Set(e.memory.icons).size, e.id).toBe(e.memory.steps.length);
+    const twice = structuredClone(pack);
+    twice.orders[0]!.icons = ["🥚", "🥚", "🌰", "🦋"];
+    expect(validatePack(twice)).toEqual(["orders[0]: two steps have the same picture"]);
   });
   it("has things to put in order for science, art and history, and Echoes to meet", () => {
     for (const subject of ["science", "art", "history"]) {
