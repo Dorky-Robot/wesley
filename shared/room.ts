@@ -66,6 +66,7 @@ interface Boss {
   dazedHits: number;
   alone: number; // seconds with nobody near who needs it
   tried: Set<string>;
+  helpers: Set<string>; // friends who joined the fight by striking it: fair game for a slam
 }
 
 export const BOSS = { hp: 9, perShield: 3, orbit: 3.4, orbR: 0.95, bodyR: 1.9, slamR: 5.2, dazed: 7, leash: 15 };
@@ -322,8 +323,15 @@ export class Room {
           p.tile = "";
           p.send({ t: "zap", x: p.x, z: p.z, why: "fell" });
         };
+        // a stone only holds if he reached it across the maze: from the near row, or from a stone already lit
+        const c = idx % STONES.cols;
+        const reached = t.r === 0 || st.lit.includes(idx) ||
+          [idx - STONES.cols, idx + STONES.cols, c > 0 ? idx - 1 : -1, c < STONES.cols - 1 ? idx + 1 : -1].some((n) => st.lit.includes(n));
         if (st.broken.includes(idx)) back();
-        else if (cell.ok) {
+        else if (!reached) {
+          p.send({ t: "say", site: s.def.index, text: "The maze only holds if you cross it. Start from the near side and find a way over.", good: false });
+          back();
+        } else if (cell.ok) {
           if (!st.lit.includes(idx)) {
             st.lit.push(idx);
             this.changed(s);
@@ -538,6 +546,7 @@ export class Room {
   /** A blow or an arrow at an orb. */
   private strikeOrb(b: Boss, i: number, p: Player): void {
     if (!b.shield || b.out.includes(i) || b.st === 5) return;
+    b.helpers.add(p.id);
     const first = !b.tried.has(p.id);
     b.tried.add(p.id);
     if (i === b.pick.correct) {
@@ -594,7 +603,7 @@ export class Room {
       if (!fighters.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < 26)) return;
       b = this.boss = {
         x: a.x, z: a.z, yaw: Math.PI, hp: BOSS.hp, st: 1, shield: true, ...this.bossPick(), out: [], spin: 0,
-        timer: 0, rest: 3, dazedHits: 0, alone: 0, tried: new Set(),
+        timer: 0, rest: 3, dazedHits: 0, alone: 0, tried: new Set(), helpers: new Set(),
       };
       this.bossEvent("wake");
       return;
@@ -611,7 +620,8 @@ export class Room {
       return;
     }
     b.rest = Math.max(0, b.rest - dt);
-    const all = [...this.players.values()];
+    // Only those in the fight are chased or hurt: someone else may be talking by the fire a few steps away.
+    const all = [...this.players.values()].filter((p) => this.wantsBoss(p) || b.helpers.has(p.id));
     const target = all.sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
     if (b.st === 4) {
       b.timer -= dt;
