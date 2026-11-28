@@ -1,0 +1,15 @@
+import { defineConfig } from "vite";
+
+const api = `http://127.0.0.1:${process.env.WESLEY_PORT ?? 3440}`;
+
+export default defineConfig({
+  root: "client",
+  publicDir: "../public",
+  build: { outDir: "../dist/web", emptyOutDir: true, target: "es2022", chunkSizeWarningLimit: 1500 },
+  server: {
+    host: "127.0.0.1",
+    port: Number(process.env.WESLEY_DEV_PORT ?? 3441),
+    proxy: { "/api": api, "/ws": { target: api, ws: true } },
+  },
+  test: { root: ".", include: ["tests/**/*.test.ts"] },
+} as never);
