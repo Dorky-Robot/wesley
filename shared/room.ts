@@ -1,6 +1,7 @@
 import { Rng } from "./rng";
 import { type WorldDef, type SiteDef, ROOM_HALF, SITE_RADIUS, generateWorld, moveOnWorld, walkable } from "./world";
 import { CAR, carOf } from "./cars";
+import { blowOf, chargeOf, maxHpOf, mendOf, pierceOf, pullOf, ramOf, rangeOf, safeOf, skillOf, sweepOf, volleyOf, whyNot } from "./skills";
 import { type Pick, mathAsk, mathPick, record } from "./curriculum";
 import type { Pack } from "./content";
 import {
@@ -11,7 +12,7 @@ import {
 } from "./challenges";
 import {
   type BossView, type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
-  ARROW_RANGE, ARROW_SPEED, Anim, SHOT_GAP, SWING_GAP, blowAt, cleanName, levelOf, maxHpAt, volleyAt,
+  ARROW_RANGE, ARROW_SPEED, Anim, SHOT_GAP, SWING_GAP, cleanName, levelOf,
 } from "./protocol";
 
 // A room is one realm with the people in it: it owns the Murks, the
@@ -40,6 +41,7 @@ interface Player {
   car: string; // the car he is in, or ""
   charge: number; // its battery, 0 to 1
   rolling: number; // seconds since he was last seen moving fast enough to ram
+  mendIn: number; // seconds until his lantern mends him again
 }
 
 interface Enemy extends EnemyView {
@@ -76,7 +78,7 @@ interface Boss {
 
 export const BOSS = { hp: 9, perShield: 3, orbit: 3.4, orbR: 0.95, bodyR: 1.9, slamR: 5.2, dazed: 7, leash: 11 };
 
-interface Arrow { id: number; by: string; x: number; z: number; dx: number; dz: number; left: number }
+interface Arrow { id: number; by: string; x: number; z: number; dx: number; dz: number; left: number; pierce: number; through: number }
 interface Drop extends DropView { value: number; ttl: number }
 interface SiteRt { def: SiteDef; spec: Spec | null; state: State | null; solved: boolean; solvedFor: number; round: number }
 
@@ -151,10 +153,11 @@ export class Room {
     const p: Player = {
       id: profile.id, profile, send,
       x: w.spawn.x + this.rng.range(-2, 2), z: w.spawn.z + 4 + this.rng.range(-1, 1), yaw: Math.PI, anim: 0,
-      hp: maxHpAt(levelOf(profile.xp ?? 0)), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(), car: "", charge: 1, rolling: 0,
+      hp: maxHpOf(profile), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(), car: "", charge: 1, rolling: 0, mendIn: 0,
     };
     profile.realm = this.realm;
     profile.cars ??= [];
+    profile.skills ??= [];
     profile.car ??= "";
     this.players.set(p.id, p);
     this.wakeSites(p);
@@ -221,6 +224,8 @@ export class Room {
         return this.buy(p, String(msg.car));
       case "ride":
         return this.ride(p, String(msg.car ?? ""));
+      case "learn":
+        return this.learn(p, String(msg.id));
       case "honk":
         if (p.car) this.broadcast({ t: "honk", by: p.id }, p.id);
         return;
@@ -229,10 +234,10 @@ export class Room {
         if (p.car || now - p.shotAt < SHOT_GAP * 1000 || !Number.isFinite(msg.yaw)) return;
         p.shotAt = now;
         // from level 3 he looses three at once, fanned out
-        const n = volleyAt(this.level(p));
+        const n = volleyOf(p.profile);
         for (let k = 0; k < n; k++) {
           const yaw = msg.yaw + (k - (n - 1) / 2) * 0.2;
-          const a: Arrow = { id: this.ids++, by: p.id, x: p.x, z: p.z, dx: Math.sin(yaw), dz: Math.cos(yaw), left: ARROW_RANGE };
+          const a: Arrow = { id: this.ids++, by: p.id, x: p.x, z: p.z, dx: Math.sin(yaw), dz: Math.cos(yaw), left: ARROW_RANGE, pierce: pierceOf(p.profile), through: 0 };
           this.arrows.push(a);
           this.broadcast({ t: "arrow", id: a.id, by: p.id, x: round2(a.x), z: round2(a.z), yaw });
         }
@@ -461,9 +466,18 @@ export class Room {
       const d = Math.hypot(dx, dz);
       return d < reach && (d < 0.9 || (dx * fx + dz * fz) / d > 0.2);
     };
+    // a wide swing reaches farther and takes in everything around him
+    const sweep = sweepOf(p.profile);
     for (const e of this.enemies) {
-      if (e.st === 5 || !inArc(e.x, e.z, SWORD_REACH + KIND[e.kind].body - 0.8)) continue;
-      this.strike(e, p, blowAt(this.level(p)), fx, fz);
+      if (e.st === 5) continue;
+      const reach = SWORD_REACH + sweep.reach + KIND[e.kind].body - 0.8;
+      const dx = e.x - p.x;
+      const dz = e.z - p.z;
+      if (sweep.around ? Math.hypot(dx, dz) >= reach : !inArc(e.x, e.z, reach)) continue;
+      // what is behind him is knocked away from him, not forward
+      const d = Math.hypot(dx, dz) || 1;
+      const back = sweep.around && (dx * fx + dz * fz) / d < 0.2;
+      this.strike(e, p, blowOf(p.profile), back ? dx / d : fx, back ? dz / d : fz);
     }
     const b = this.boss;
     if (b && b.st !== 5) {
@@ -604,11 +618,11 @@ export class Room {
   private stepCar(p: Player, dt: number): void {
     const car = carOf(p.car);
     if (!car) {
-      p.charge = Math.min(1, p.charge + dt / (this.calm(p.x, p.z) ? CAR.refillAtCamp : CAR.refill));
+      p.charge = Math.min(1, p.charge + (dt * chargeOf(p.profile)) / (this.calm(p.x, p.z) ? CAR.refillAtCamp : CAR.refill));
       return;
     }
     p.rolling = Math.max(0, p.rolling - dt);
-    p.charge = Math.max(0, p.charge - dt / car.range);
+    p.charge = Math.max(0, p.charge - dt / (car.range * rangeOf(p.profile)));
     if (p.charge <= 0) return this.out(p, "empty");
     // a mechanism is worked by hand: the car waits while he does
     if (this.lockAfoot(p)) return this.out(p, "lock");
@@ -619,7 +633,7 @@ export class Room {
       if (e.st === 5 || e.ramIn > 0) continue;
       if (Math.hypot(e.x - p.x, e.z - p.z) > CAR.reach + KIND[e.kind].body) continue;
       e.ramIn = CAR.again;
-      this.strike(e, p, car.ram, fx, fz);
+      this.strike(e, p, car.ram + ramOf(p.profile), fx, fz);
       p.send({ t: "rammed", x: round2(e.x), z: round2(e.z) });
     }
   }
@@ -630,7 +644,20 @@ export class Room {
     return levelOf(p.profile.xp ?? 0);
   }
   private maxHp(p: Player): number {
-    return maxHpAt(this.level(p));
+    return maxHpOf(p.profile);
+  }
+
+  /** Spend points on one thing in a tree. The room decides, so the same rule holds with or without a connection. */
+  private learn(p: Player, id: string): void {
+    const no = whyNot(p.profile, id);
+    if (no) return void p.send({ t: "say", site: -1, text: no, good: false });
+    const before = this.maxHp(p);
+    p.profile.skills.push(id);
+    // a new heart arrives full
+    p.hp += this.maxHp(p) - before;
+    this.touch(p);
+    this.hooks.save(p.profile);
+    p.send({ t: "learned", id: skillOf(id)!.id });
   }
   private earn(p: Player, xp: number): void {
     const before = this.level(p);
@@ -983,7 +1010,7 @@ export class Room {
   private hurtBy(p: Player, dmg: number, fx: number, fz: number): void {
     // steel takes the small hits for him
     dmg -= carOf(p.car)?.tough ?? 0;
-    p.safe = 1.1;
+    p.safe = safeOf(p.profile);
     if (dmg <= 0) return;
     p.hp = Math.max(0, p.hp - dmg);
     if (p.hp <= 0) {
@@ -1024,7 +1051,13 @@ export class Room {
         for (const e of this.enemies) {
           if (e.st === 5) continue;
           if (Math.hypot(e.x - a.x, e.z - a.z) < KIND[e.kind].body) {
-            if (p) this.strike(e, p, blowAt(this.level(p)), a.dx * 0.5, a.dz * 0.5);
+            if (a.through === e.id) continue; // it has already gone through this one
+            if (p) this.strike(e, p, blowOf(p.profile), a.dx * 0.5, a.dz * 0.5);
+            if (a.pierce > 0) {
+              a.pierce--;
+              a.through = e.id;
+              continue;
+            }
             hit = true;
             break;
           }
@@ -1093,7 +1126,17 @@ export class Room {
       p.safe = Math.max(0, p.safe - dt);
       this.stepCar(p, dt);
       this.stepSites(p);
-      const pull = carOf(p.car)?.pull ?? 1.5;
+      const pull = Math.max(carOf(p.car)?.pull ?? 0, pullOf(p.profile));
+      // a lantern that mends: half a heart every little while, whatever he is doing
+      const mend = mendOf(p.profile);
+      if (mend && p.hp > 0 && p.hp < this.maxHp(p)) {
+        p.mendIn -= dt;
+        if (p.mendIn <= 0) {
+          p.mendIn = mend;
+          p.hp++;
+          p.send({ t: "pickup", kind: "heart", x: round2(p.x), z: round2(p.z) });
+        }
+      } else p.mendIn = mend;
       for (const d of this.drops) {
         if (d.ttl > 0 && Math.hypot(d.x - p.x, d.z - p.z) < pull) {
           d.ttl = 0;
@@ -1142,7 +1185,7 @@ export class Room {
 function view(p: Player): PlayerView {
   return {
     id: p.id, name: p.profile.name, hue: p.profile.hue, x: round2(p.x), z: round2(p.z), yaw: round2(p.yaw),
-    anim: p.anim, hp: p.hp, max: maxHpAt(levelOf(p.profile.xp ?? 0)), level: levelOf(p.profile.xp ?? 0), car: p.car, charge: round2(p.charge), brush: p.brush, cam: p.cam, mic: p.mic,
+    anim: p.anim, hp: p.hp, max: maxHpOf(p.profile), level: levelOf(p.profile.xp ?? 0), car: p.car, charge: round2(p.charge), brush: p.brush, cam: p.cam, mic: p.mic,
   };
 }
 function enemyView(e: Enemy): EnemyView {

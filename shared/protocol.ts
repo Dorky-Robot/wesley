@@ -20,6 +20,8 @@ export interface Profile {
   cars: string[];
   /** the one he drives */
   car: string;
+  /** ids of what he has learned in the two trees (`shared/skills.ts`) */
+  skills: string[];
   updated: number;
 }
 
@@ -35,10 +37,6 @@ export function levelOf(xp: number): number {
 export const xpFor = (level: number): number => 15 * level * (level - 1);
 /** a heart more every second level */
 export const maxHpAt = (level: number): number => Math.min(14, MAX_HP + 2 * Math.floor((level - 1) / 2));
-/** a harder blow at levels 4 and 8 */
-export const blowAt = (level: number): number => 1 + (level >= 4 ? 1 : 0) + (level >= 8 ? 1 : 0);
-/** three arrows at once from level 3 */
-export const volleyAt = (level: number): number => (level >= 3 ? 3 : 1);
 export const ARROW_SPEED = 30;
 export const ARROW_RANGE = 34;
 export const SHOT_GAP = 0.38; // seconds between arrows
@@ -102,6 +100,7 @@ export type ClientMsg =
   | { t: "buy"; car: string }
   | { t: "ride"; car: string } // "" to get out
   | { t: "honk" }
+  | { t: "learn"; id: string }
   | { t: "chat"; text: string }
   | { t: "rtc"; to: string; data: unknown }
   | { t: "media"; cam: boolean; mic: boolean }
@@ -130,20 +129,22 @@ export type ServerMsg =
   | { t: "level"; level: number }
   | { t: "ride"; car: string; why: "in" | "out" | "empty" | "lock" | "down" }
   | { t: "bought"; car: string }
+  | { t: "learned"; id: string }
   | { t: "honk"; by: string }
   | { t: "rammed"; x: number; z: number }
   | { t: "full" }
   | { t: "bye"; why: "elsewhere" | "revoked" };
 
 export function newProfile(id: string, name: string): Profile {
-  return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, xp: 0, cars: [], car: "", updated: Date.now() };
+  return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, xp: 0, cars: [], car: "", skills: [], updated: Date.now() };
 }
 
 export function cleanName(name: unknown): string {
   return String(name ?? "").replace(/[^\p{L}\p{N} '\-]/gu, "").trim().slice(0, 16) || "Traveler";
 }
 
-const carsOf = (p: Profile): string[] => (Array.isArray(p.cars) ? p.cars.filter((c) => typeof c === "string").slice(0, 16) : []);
+const listOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((c) => typeof c === "string").slice(0, 40) : []);
+const carsOf = (p: Profile): string[] => listOf(p.cars).slice(0, 16);
 
 /** Two copies of one player's progress (this device's and the server's): keep everything either one has. */
 export function mergeProfiles(a: Profile, b: Profile): Profile {
@@ -165,6 +166,8 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     xp: Math.max(a.xp ?? 0, b.xp ?? 0),
     // a car bought on either copy is his; coins take the larger pile, so a car is never paid for twice
     cars: [...new Set([...carsOf(a), ...carsOf(b)])],
+    // what was learned on either copy stays learned; the room refuses to count a point twice when it is spent
+    skills: [...new Set([...listOf(a.skills), ...listOf(b.skills)])],
     car: [newer.car, a.car, b.car].find((c) => typeof c === "string" && c) ?? "",
   };
 }

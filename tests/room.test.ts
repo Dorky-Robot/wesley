@@ -330,14 +330,89 @@ describe("a room", () => {
     expect(Math.hypot(last.x - me.x, last.z - me.z), "it crossed the room toward him").toBeLessThan(before - 8);
   });
 
-  it("makes him stronger as he fights: a level is hearts, a harder blow, three arrows", async () => {
-    const { levelOf, maxHpAt, blowAt, volleyAt, xpFor } = await import("../shared/protocol");
+  it("makes him stronger as he fights: a level is a point to spend, and every second one a heart", async () => {
+    const { levelOf, maxHpAt, xpFor } = await import("../shared/protocol");
     expect(levelOf(0)).toBe(1);
     expect(levelOf(xpFor(2))).toBe(2);
     expect(levelOf(xpFor(5) - 1)).toBe(4);
     expect([1, 2, 3, 5].map(maxHpAt)).toEqual([6, 6, 8, 10]);
-    expect([1, 4, 8].map(blowAt)).toEqual([1, 2, 3]);
-    expect([2, 3].map(volleyAt)).toEqual([1, 3]);
+  });
+});
+
+describe("the two trees", () => {
+  const inner = (room: Room) => room as unknown as { enemies: Array<Record<string, unknown>>; players: Map<string, { hp: number; x: number; z: number; yaw: number }> };
+
+  it("spend levels on skills and pages on tech, one step at a time along a branch", async () => {
+    const { xpFor } = await import("../shared/protocol");
+    const { points, whyNot, maxHpOf, blowOf, volleyOf } = await import("../shared/skills");
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    inner(room).enemies = [];
+    const w = seat(room, "wes");
+    // nothing to spend yet, and he is told where points come from
+    w.send({ t: "learn", id: "blade.heavy" });
+    expect(w.profile.skills).toEqual([]);
+    expect(w.seen.some((m) => m.t === "say" && /Every level you gain is a point/.test(m.text))).toBe(true);
+    w.send({ t: "learn", id: "car.battery" });
+    expect(w.seen.some((m) => m.t === "say" && /Every page you find is a point/.test(m.text))).toBe(true);
+    // level 4 is three points
+    w.profile.xp = xpFor(4);
+    expect(points(w.profile, "skill")).toEqual({ earned: 3, spent: 0, left: 3 });
+    w.send({ t: "learn", id: "blade.giant" }); // not before the two under it
+    expect(w.profile.skills).toEqual([]);
+    expect(whyNot(w.profile, "blade.giant")).toMatch(/Learn Wide Swing first/);
+    w.send({ t: "learn", id: "blade.heavy" });
+    w.send({ t: "learn", id: "blade.heavy" }); // twice costs once
+    w.send({ t: "learn", id: "bow.three" });
+    const hearts = maxHpOf(w.profile);
+    const hp = inner(room).players.get("wes")!.hp;
+    w.send({ t: "learn", id: "heart.one" });
+    expect(w.profile.skills).toEqual(["blade.heavy", "bow.three", "heart.one"]);
+    expect(points(w.profile, "skill").left).toBe(0);
+    expect([blowOf(w.profile), volleyOf(w.profile), maxHpOf(w.profile)]).toEqual([2, 3, hearts + 2]);
+    expect(inner(room).players.get("wes")!.hp).toBe(hp + 2); // the new heart arrives full
+    w.send({ t: "learn", id: "blade.wide" }); // no points left
+    expect(w.profile.skills.length).toBe(3);
+    // pages are tech points, and levels do not buy tech
+    expect(points(w.profile, "tech").left).toBe(0);
+    w.profile.pages = { a: {} as never, b: {} as never, c: {} as never };
+    w.send({ t: "learn", id: "car.battery" });
+    w.send({ t: "learn", id: "car.charge" });
+    w.send({ t: "learn", id: "lantern.bright" }); // three pages are spent
+    expect(w.profile.skills.slice(3)).toEqual(["car.battery", "car.charge"]);
+  });
+
+  it("change what his sword and his arrows do", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    const w = seat(room, "wes");
+    const here = w.where();
+    const foe = (id: number, dx: number, dz: number, hp: number) => ({ id, kind: "murk", x: here.x + dx, z: here.z + dz, yaw: 0, st: 0, hp, camp: 0, hx: here.x + dx, hz: here.z + dz, timer: 9, target: "", vx: 0, vz: 0, deadFor: 0, homing: false, ramIn: 0 });
+    // one in front and one behind: a plain swing reaches only the first
+    let front = foe(1, 2, 0, 9);
+    let behind = foe(2, -2, 0, 9);
+    inner(room).enemies = [front, behind];
+    w.send({ t: "swing", x: here.x, z: here.z, yaw: Math.PI / 2 });
+    expect([front.hp, behind.hp]).toEqual([8, 9]);
+    w.profile.skills = ["blade.heavy", "blade.wide"];
+    front = foe(1, 2, 0, 9);
+    behind = foe(2, -2, 0, 9);
+    inner(room).enemies = [front, behind];
+    (inner(room).players.get("wes") as unknown as { swingAt: number }).swingAt = 0;
+    w.send({ t: "swing", x: here.x, z: here.z, yaw: Math.PI / 2 });
+    expect([front.hp, behind.hp]).toEqual([7, 7]); // harder, and all the way around
+    // two in a line: a plain arrow stops in the first, a piercing one goes on into the second
+    const near = foe(3, 3, 0, 9);
+    const far = foe(4, 6, 0, 9);
+    inner(room).enemies = [near, far];
+    w.profile.skills = [];
+    w.send({ t: "shoot", x: here.x, z: here.z, yaw: Math.PI / 2 });
+    for (let i = 0; i < 20; i++) room.tick(0.05);
+    expect([near.hp, far.hp]).toEqual([8, 9]);
+    w.profile.skills = ["bow.pierce"];
+    (inner(room).players.get("wes") as unknown as { shotAt: number }).shotAt = 0;
+    near.st = far.st = 0;
+    w.send({ t: "shoot", x: here.x, z: here.z, yaw: Math.PI / 2 });
+    for (let i = 0; i < 20; i++) room.tick(0.05);
+    expect([near.hp, far.hp]).toEqual([7, 8]);
   });
 });
 
