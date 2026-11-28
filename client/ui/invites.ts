@@ -141,7 +141,12 @@ export class Invites {
       input.onkeydown = (e) => e.stopPropagation();
       const save = button("Save", () => {}, "primary");
       save.type = "submit";
-      form.append(input, save, button("Cancel", plain));
+      // a box that is taken away while it has the keyboard may never say it lost it: say so for it
+      form.append(input, save, button("Cancel", () => {
+        input.blur();
+        this.onTyping(false);
+        plain();
+      }));
       form.onsubmit = (e) => {
         e.preventDefault();
         input.blur();
