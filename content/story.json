@@ -1,0 +1,93 @@
+{
+  "id": "story-1",
+  "title": "The Lost Atlas",
+  "teller": "Quill",
+  "chapters": [
+    {
+      "title": "The Fire That Remembers",
+      "arrive": [
+        "There you are! I am Quill. I keep this fire burning so the village does not forget itself.",
+        "The Atlas was a book that held everything anyone ever figured out. Then the Hush came: a gray fog that makes the world forget. It tore the pages out and scattered them.",
+        "You are a Mapkeeper. Follow the red needle to a place the Hush has blanked. Put right what was forgotten there and a page will come back to you."
+      ],
+      "beats": [
+        "A page! Look, the grass by the fire just turned greener. Every page you bring back gives the island a little of itself again.",
+        "I remember something now. The Atlas had a keeper before you. Her name was Wren. She drew the first map of these islands.",
+        "Wren used to say that a map is just a list of questions somebody bothered to answer.",
+        "The Murks are not angry, you know. They are bits of the Hush that got lost. They do not know what they are, and that makes them grumpy.",
+        "Five pages! The gate is waking up. Wren walked through it the day the Hush came, and she never came back. Her trail starts on the other side.",
+        "You stayed to find more. Wren would have liked you. She never left a place half remembered either.",
+        "One more page and Greenhollow will know its whole self again.",
+        "Every page. The whole island remembers. Listen: even the fire sounds different."
+      ]
+    },
+    {
+      "title": "Wren's Trail",
+      "arrive": [
+        "You made it through! This is Emberwood, where the leaves are always turning.",
+        "Wren came this way. Look for her mark: she scratched a little bird on every place she studied."
+      ],
+      "beats": [
+        "There, on the stone: a little bird, scratched with a knife. Wren's mark. She was here.",
+        "I found a scrap of her notebook under the ashes. It says: 'The Hush does not take things. It only covers them. What is covered can be found.'",
+        "Another scrap: 'It is thickest where nobody has asked a question in a long time.'",
+        "So the Hush is not hunting us. It settles like dust on whatever nobody is curious about.",
+        "The gate is open, and her trail goes on. Her last note here says: 'I am going where the sand keeps the oldest secrets.'",
+        "More of her notes turn up with every page. This one is only a drawing of a leaf, with every vein counted.",
+        "She wrote: 'If you can explain it to a friend, you will not lose it.' I think that is why the Echoes ask you things.",
+        "Emberwood is whole. The leaves are still turning, but now they remember why."
+      ]
+    },
+    {
+      "title": "The Oldest Secrets",
+      "arrive": [
+        "Hot, isn't it? These are the Sunscar Dunes. People have been leaving things in this sand for thousands of years.",
+        "Wren thought the very first page of the Atlas was written here. Let us find out if she was right."
+      ],
+      "beats": [
+        "Wren's bird again, half buried. She dug here, and deep.",
+        "Her note: 'The first page of the Atlas is not a fact. It is a question.'",
+        "And then: 'I think I know which question. But I have forgotten it. The Hush is inside my own head now.'",
+        "Poor Wren. She was forgetting even as she wrote. That is why her handwriting gets so wobbly.",
+        "The gate is open. Her last note: 'It is cold where I am going. If someone finds this, bring a question with you. Any question.'",
+        "Under the sand, a whole page in her hand: a list of things she wanted to learn. It is very long. I like her more and more.",
+        "She wrote: 'Being wrong is how the map gets better.' I have seen you prove it.",
+        "The dunes remember everything now. Even the wind seems to know where it is going."
+      ]
+    },
+    {
+      "title": "The First Question",
+      "arrive": [
+        "Brr. Frostmere. The Hush is thickest here: see how gray the snow is?",
+        "Wren is close. I can feel it in the fire."
+      ],
+      "beats": [
+        "Footprints in the snow, very old, going around in a circle. She was lost.",
+        "A page frozen in the ice, in Wren's handwriting. Only one word on it: 'Why?'",
+        "That is it. That is the first page of the Atlas. Not an answer. A question: 'Why?'",
+        "The fog is thinning. And look, by the far stones: someone is sitting very still.",
+        "Wren! She forgot everything except that she was waiting for someone curious. She remembers now. She says the Atlas is never finished, and neither is the Hush: wherever nobody wonders, it comes back. So we keep going. The gate is open.",
+        "Wren is drawing again. She asked me to tell you that your map is better than her first one.",
+        "She wants to know everything you learned on the way here. Start with your favorite.",
+        "Frostmere is whole, and Wren is home. There are more islands than anyone has counted. Shall we?"
+      ]
+    }
+  ],
+  "beyond": {
+    "title": "The Unfinished Map",
+    "arrive": [
+      "A new island, with no name on any map but yours.",
+      "Wren says hello. She is copying your pages into the Atlas as fast as you find them."
+    ],
+    "beats": [
+      "Another page. Somewhere, Wren is adding it to the Atlas.",
+      "The fog pulls back a little farther. It does not like being asked questions.",
+      "Wren sent a note by firelight: 'Keep asking why.'",
+      "Even the Murks here look a little less gray.",
+      "Five pages, and the gate is open again. There is always another island.",
+      "You could have left by now. You stayed to finish. That is what a Mapkeeper does.",
+      "Almost whole. One more.",
+      "Another island that remembers itself, because of you."
+    ]
+  }
+}

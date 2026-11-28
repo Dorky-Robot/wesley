@@ -289,7 +289,14 @@ export class Hud {
     return false;
   }
 
-  pageCard(page: PageInfo, first: boolean, coins: number, more: string): void {
+  pageCard(page: PageInfo, first: boolean, coins: number, more: string, beat: { who: string; text: string } | null = null): void {
+    const story = $("pagecard-story");
+    story.hidden = !beat;
+    if (beat) {
+      story.innerHTML = "";
+      story.appendChild(Object.assign(document.createElement("b"), { textContent: beat.who }));
+      story.appendChild(document.createTextNode(beat.text));
+    }
     $("pagecard").hidden = false;
     const tag = $("pagecard-tag");
     tag.textContent = first ? `${SUBJECT_NAME[page.subject]} page found` : "Practice";
@@ -391,7 +398,17 @@ export class Hud {
     return !$("atlas").hidden;
   }
 
-  openAtlas(world: WorldDef, profile: Profile, me: { x: number; z: number; yaw: number }, others: Array<{ x: number; z: number; hue: number }>): void {
+  openAtlas(world: WorldDef, profile: Profile, me: { x: number; z: number; yaw: number }, others: Array<{ x: number; z: number; hue: number }>, told: Array<{ chapter: string; text: string }> = []): void {
+    const tale = $("atlas-story");
+    tale.innerHTML = told.length ? "" : `<p class="empty">The story begins with your first page.</p>`;
+    let chapter = "";
+    for (const t of told) {
+      if (t.chapter !== chapter) {
+        chapter = t.chapter;
+        tale.appendChild(Object.assign(document.createElement("h4"), { textContent: chapter }));
+      }
+      tale.appendChild(Object.assign(document.createElement("p"), { textContent: t.text }));
+    }
     $("atlas").hidden = false;
     $("atlas-title").textContent = `The Lost Atlas  ·  ${world.name}`;
     this.drawMap($<HTMLCanvasElement>("atlas-map"), world, profile, me, others, true);

@@ -119,6 +119,8 @@ try {
     (await site(page, "stones")).view.state.broken.length === 1 && !(await page.isHidden("#say")) && Math.abs(afterWrong.me.z - (st.z + 9.6)) < 1.5,
     (await page.textContent("#say")).slice(0, 60));
   for (let r = 0; r < rows.length; r++) await walk(page, ...tile(rows[r].correct, r), st.index);
+  await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
+  check("the first page, wherever it is found, tells the story's first beat", /^Quill\s*A page! Look/.test(await page.textContent("#pagecard-story")));
   check("walking the right stones earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[st.key]);
   await walk(page, st.x, st.z + 15, st.index);
 
@@ -227,6 +229,7 @@ try {
   await page.keyboard.press("m");
   await sleep(500);
   await shot(page, "8-atlas");
+  check("the Atlas keeps the story so far, in order", (await page.locator("#atlas-story p").count()) === 5 && /gate is waking up/.test(await page.locator("#atlas-story p").nth(4).textContent()));
   check("the Atlas lists the pages and what he is getting good at",
     (await page.locator("#atlas-pages .entry").count()) === 5 && (await page.locator("#atlas-skills .skill").count()) >= 3);
   await page.keyboard.press("Escape");
@@ -236,7 +239,9 @@ try {
   await until(page, () => window.__wesley.debug().talking);
   await page.keyboard.press("1");
   check("the gate leads to the next island", await until(page, () => window.__wesley.debug().world.realm === 1, null, 15000), (await dbg(page)).world.name);
-  await sleep(3600);
+  check("a new island opens with its own chapter", await until(page, () => /Emberwood/.test(document.getElementById("dialog-text").textContent) && document.getElementById("dialog-where").textContent === "Wren's Trail", null, 6000));
+  for (let i = 0; i < 2; i++) { await sleep(200); await page.keyboard.press("Enter"); }
+  await sleep(3400);
   await shot(page, "9-next-island");
 
   // ---- a Murk ----

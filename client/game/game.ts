@@ -6,6 +6,8 @@ import {
 } from "../../shared/challenges";
 import { type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP } from "../../shared/protocol";
 import type { PageInfo } from "../../shared/challenges";
+import { type Story, beatFor, chapterFor, storySoFar } from "../../shared/story";
+import storyJson from "../../content/story.json";
 import { type Gfx, disposeTree, makeSprite } from "../engine/gfx";
 import { type Props, type Village, buildGrass, buildGround, buildProps, buildSky, buildVillage, buildWater } from "../engine/land";
 import { type EchoModel, type Hero, type Murk, makeArrow, makeEcho, makeHero, makeMurk } from "../engine/models";
@@ -24,6 +26,8 @@ import { SUBJECT_HEX, SUBJECT_NAME, SitePlace } from "./sites";
 interface Other { view: PlayerView; hero: Hero; x: number; z: number; yaw: number; tag: THREE.Sprite; swing: number; bubble: THREE.Sprite | null; bubbleFor: number; face: THREE.Mesh | null }
 interface Foe { view: EnemyView; model: Murk; x: number; z: number; yaw: number }
 interface Shot { id: number | null; mesh: THREE.Group; x: number; z: number; dx: number; dz: number; left: number }
+
+const story = storyJson as Story;
 
 const lerpAngle = (a: number, b: number, k: number) => {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -256,11 +260,15 @@ export class Game {
           this.fx.ring(site.def.x, site.def.y, site.def.z, SUBJECT_HEX[site.def.subject]);
           this.fx.burst(site.def.x, site.def.y + 2, site.def.z, 0xffe08a, 40, 8);
         }
+        // The story moves on with every new page on this island, whichever place it came from.
+        const counts = this.world && m.first && m.key.startsWith(`r${this.world.realm}s`);
+        const nth = counts ? this.pagesHere() + (this.profile?.pages[m.key] ? 0 : 1) : 0;
+        const beat = nth && this.world ? beatFor(story, this.world.realm, nth) : null;
         const show = () => {
           this.audio.play("page");
-          const left = this.world ? this.world.pagesToLeave - this.pagesHere() : 0;
-          const more = m.unlocked ? "The gate in the village has opened!" : m.first && left > 0 ? `${left} more to open the gate` : "";
-          this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more);
+          const left = this.world ? this.world.pagesToLeave - Math.max(nth, this.pagesHere()) : 0;
+          const more = m.unlocked ? "The gate in the village has opened!" : counts && left > 0 ? `${left} more to open the gate` : "";
+          this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.teller, text: beat } : null);
         };
         if (this.hud.talking) this.pendingPage = show;
         else show();
@@ -445,25 +453,27 @@ export class Game {
 
   // ---- talking ----
 
+  /** The first time he lands on an island, the fire tells that chapter's opening. */
   private intro(): void {
     const p = this.profile!;
-    if (Object.keys(p.pages).length || p.defeated || localStorage.getItem("wesley.intro") === p.id) return;
-    const lines = [
-      "There you are! I am Quill. I keep this fire burning so the village does not forget itself.",
-      "The Atlas was a book that held everything anyone ever figured out. Then the Hush came: a gray fog that makes the world forget. It tore the pages out and scattered them.",
-      "You are a Mapkeeper. Follow the red needle to a place the Hush has blanked. Put right what was forgotten there and a page will come back to you.",
-      this.input.touch
+    const w = this.world!;
+    const seen = `wesley.arrived.${p.id}.${w.realm}`;
+    if (this.pagesHere() > 0 || localStorage.getItem(seen)) return;
+    const chapter = chapterFor(story, w.realm);
+    const lines = [...chapter.arrive];
+    if (w.realm === 0) {
+      lines.push(this.input.touch
         ? "Murks wander between places. Tap the sword to swing. Hold the bow to aim and let go to shoot. Find five pages and the gate behind me will open."
-        : "Murks wander between places. Space swings your sword. Hold K to aim your bow and let go to shoot. Shift dashes. Find five pages and the gate behind me will open.",
-    ];
+        : "Murks wander between places. Space swings your sword. Hold K to aim your bow and let go to shoot. Shift dashes. Find five pages and the gate behind me will open.");
+    }
     let i = 0;
     const show = () => {
-      this.hud.dialog("Quill", "Keeper of the village fire", 0.12, lines[i]!, [{
+      this.hud.dialog(story.teller, chapter.title, 0.12, lines[i]!, [{
         label: i < lines.length - 1 ? "Next" : "Let's go!", next: true,
         pick: () => {
           this.audio.play("talk");
           if (++i < lines.length) return show();
-          localStorage.setItem("wesley.intro", p.id);
+          localStorage.setItem(seen, "1");
           this.hud.closeDialog();
         },
       }]);
@@ -569,7 +579,12 @@ export class Game {
   private openAtlas(): void {
     if (!this.world || !this.profile) return;
     if (this.hud.atlasOpen) return this.hud.closeAtlas();
-    this.hud.openAtlas(this.world, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })));
+    const perRealm = new Map<number, number>();
+    for (const k of Object.keys(this.profile.pages)) {
+      const r = /^r(\d+)s/.exec(k);
+      if (r) perRealm.set(Number(r[1]), (perRealm.get(Number(r[1])) ?? 0) + 1);
+    }
+    this.hud.openAtlas(this.world, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })), storySoFar(story, perRealm));
   }
 
   // ---- the player's own body ----
