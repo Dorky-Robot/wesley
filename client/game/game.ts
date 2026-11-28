@@ -4,7 +4,7 @@ import {
   type EchoSpec, type EchoState, type MirrorsSpec, type TargetsSpec, type TargetsState,
   ECHO, banner, cellPos, targetPos,
 } from "../../shared/challenges";
-import { type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, Anim, MAX_HP } from "../../shared/protocol";
+import { type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP } from "../../shared/protocol";
 import type { PageInfo } from "../../shared/challenges";
 import { type Gfx, disposeTree, makeSprite } from "../engine/gfx";
 import { type Props, type Village, buildGrass, buildGround, buildProps, buildSky, buildVillage, buildWater } from "../engine/land";
@@ -53,7 +53,7 @@ export class Game {
   private shots: Shot[] = [];
   private aim: THREE.Mesh;
   private hero: Hero;
-  private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, brush: [] as string[], swing: 0, draw: 0, fire: false, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0 };
+  private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, brush: [] as string[], swing: 0, draw: 0, fire: false, shotCd: 0, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0 };
   private t = 0;
   private last = 0;
   private moveIn = 0;
@@ -171,6 +171,9 @@ export class Game {
         this.cam.set(0, 0, 0);
         for (const s of m.sites) this.siteChanged(s);
         this.syncPlayers(m.players);
+        // Whoever was on the last island is not here: their calls end, and ours are announced afresh.
+        this.peopleChanged();
+        if (this.media) this.link?.send({ t: "media", cam: this.media.cam, mic: this.media.mic });
         this.syncFoes(m.enemies);
         this.syncDrops(m.drops);
         this.hud.title(this.world!.name);
@@ -289,8 +292,10 @@ export class Game {
         return;
       }
       case "full":
-        this.hud.cover("That island is full right now. Try again in a little while.");
+        this.hud.say("That island is full right now. Try again in a little while.", false);
         return;
+      case "bye":
+        return; // the connection closes next, and says why
     }
   }
 
@@ -314,6 +319,14 @@ export class Game {
     s.update(v);
     s.collected = !!this.profile?.pages[s.def.key];
     if (!before || before.spec !== v.spec) this.resolid();
+    // Someone else may have answered this Echo first: show what it is asking now, never a dead dialog.
+    if (this.talk && this.talk.site === v.index && this.talk.stage !== "reply" && this.talk.stage !== "intro") {
+      if (v.solved || v.spec.kind !== "echo") this.closeTalk();
+      else {
+        this.talk.stage = "ask";
+        this.showTalk(v.spec);
+      }
+    }
     if (before && v.spec.kind === "mirrors" && JSON.stringify(before.state) !== JSON.stringify(v.state)) this.audio.play("flip");
     if (before && v.spec.kind === "stones" && !v.solved) {
       const lit = (x: SiteView) => (x.state as { lit: boolean[] }).lit.filter(Boolean).length;
@@ -421,7 +434,7 @@ export class Game {
     const mesh = makeArrow();
     mesh.rotation.y = yaw;
     this.things.add(mesh);
-    this.shots.push({ id, mesh, x, z, dx: Math.sin(yaw), dz: Math.cos(yaw), left: 34 });
+    this.shots.push({ id, mesh, x, z, dx: Math.sin(yaw), dz: Math.cos(yaw), left: ARROW_RANGE });
   }
 
   private floatAt(text: string, x: number, z: number, color: string): void {
@@ -515,14 +528,17 @@ export class Game {
     const question = e.questions[q];
     if (!question) return this.closeTalk();
     talk.stage = "ask";
-    this.hud.dialog(e.who, e.where, e.hue, question.ask, question.choices.map((label, i) => ({
-      label,
-      pick: () => {
-        if (talk.stage !== "ask") return;
-        talk.stage = "wait";
-        this.link?.send({ t: "answer", site: talk.site, q, choice: i });
-      },
-    })));
+    this.hud.dialog(e.who, e.where, e.hue, question.ask, [
+      ...question.choices.map((label, i) => ({
+        label,
+        pick: () => {
+          if (talk.stage !== "ask") return;
+          talk.stage = "wait";
+          this.link?.send({ t: "answer", site: talk.site, q, choice: i });
+        },
+      })),
+      { label: "I will come back later", quiet: true, pick: () => this.closeTalk() },
+    ]);
   }
 
   private reply(text: string, good: boolean): void {
@@ -634,7 +650,9 @@ export class Game {
     const drawing = me.draw > 0;
     const target = drawing ? this.aimTarget() : null;
     if (target) wantYaw = Math.atan2(target.x - me.x, target.z - me.z);
-    if (me.fire && me.draw >= 0.22) {
+    me.shotCd = Math.max(0, me.shotCd - dt);
+    if (me.fire && me.draw >= 0.22 && me.shotCd <= 0) {
+      me.shotCd = SHOT_GAP + 0.06; // the room refuses arrows closer together than SHOT_GAP
       if (target) me.yaw = wantYaw;
       this.link?.send({ t: "move", x: me.x, z: me.z, yaw: me.yaw, anim: Anim.draw });
       this.link?.send({ t: "shoot", x: me.x, z: me.z, yaw: me.yaw });
@@ -823,7 +841,7 @@ export class Game {
       mesh.rotation.y += dt * 2;
     }
     for (const s of this.shots) {
-      const step = 30 * dt;
+      const step = ARROW_SPEED * dt;
       s.x += s.dx * step;
       s.z += s.dz * step;
       s.left -= step;

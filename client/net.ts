@@ -33,7 +33,9 @@ export function forgetProfile(): void {
 export const hasOfflineProgress = () => localStorage.getItem(DIRTY) === "1";
 export const clearOfflineProgress = () => localStorage.removeItem(DIRTY);
 
-export function openOnline(onMsg: (m: ServerMsg) => void, onState: (state: "open" | "lost") => void): Link {
+export type NetState = "open" | "lost" | "refused" | "elsewhere" | "full";
+
+export function openOnline(onMsg: (m: ServerMsg) => void, onState: (state: NetState) => void): Link {
   let ws: WebSocket | null = null;
   let closed = false;
   let retry = 0;
@@ -45,9 +47,26 @@ export function openOnline(onMsg: (m: ServerMsg) => void, onState: (state: "open
       onState("open");
     };
     ws.onmessage = (e) => onMsg(JSON.parse(e.data as string) as ServerMsg);
-    ws.onclose = () => {
+    ws.onclose = async (e) => {
       if (closed) return;
+      if (e.code === 4000 || e.code === 4001) {
+        closed = true;
+        return onState(e.code === 4000 ? "elsewhere" : "refused");
+      }
+      if (e.code === 1013) {
+        onState("full");
+        return void setTimeout(connect, 10_000);
+      }
       onState("lost");
+      // A refused sign-in looks like any other dropped socket, so ask before trying again.
+      try {
+        if ((await fetch("/api/me", { cache: "no-store" })).status === 401) {
+          closed = true;
+          return onState("refused");
+        }
+      } catch {
+        /* no connection at all: keep trying */
+      }
       retry = Math.min(retry + 1, 6);
       setTimeout(connect, 800 * retry);
     };

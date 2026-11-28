@@ -26,6 +26,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 }
 
 type Me = { profile: Profile; seed: number };
+const CLOSED_DOOR = "This is a private world. To come in you need an invite link from Wesley's family. Open your link on this device and you are in.";
 
 async function whoAmI(): Promise<{ me: Me | null; reached: boolean; refused: boolean }> {
   try {
@@ -75,7 +76,7 @@ async function boot(): Promise<void> {
   const { me, reached, refused } = await whoAmI();
   if (refused) {
     forgetProfile();
-    hud.cover("This is a private world. To come in you need an invite link from Wesley's family. Open your link on this device and you are in.");
+    hud.cover(CLOSED_DOOR);
     return;
   }
   let who = me;
@@ -97,7 +98,18 @@ async function boot(): Promise<void> {
     audio.unlock();
     hud.show();
     const link: Link = online
-      ? openOnline((m) => game.onMessage(m), (state) => hud.setNet(state === "lost" ? "Lost the connection. Trying again…" : null))
+      ? openOnline((m) => game.onMessage(m), (state) => {
+          if (state === "refused") {
+            forgetProfile();
+            game.media?.stop();
+            return hud.cover(CLOSED_DOOR);
+          }
+          if (state === "elsewhere") {
+            game.media?.stop();
+            return hud.cover("You opened the game somewhere else. Press Play to bring it back here.", () => location.reload());
+          }
+          hud.setNet(state === "lost" ? "Lost the connection. Trying again…" : state === "full" ? "That island is full. Waiting for a spot…" : null);
+        })
       : openLocal(player.profile, player.seed, pack, (m) => game.onMessage(m));
     game.link = link;
     wireTools(link);

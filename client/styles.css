@@ -108,6 +108,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #dialog-choices button kbd { font: inherit; font-size: 13px; color: var(--ink-soft); border: 1.500px solid rgba(51, 38, 26, 0.25); border-radius: 6px; padding: 0 6px; }
 #dialog-choices button:active, #dialog-choices button:hover { border-color: var(--gold); background: #fff8e2; }
 #dialog-choices button.next, .primary { background: var(--gold); border-color: transparent; justify-content: center; color: #2b1d08; }
+#dialog-choices button.quiet { background: none; border-color: transparent; justify-content: center; color: var(--ink-soft); font-size: 15px; padding: 6px; }
 @media (pointer: coarse) { #dialog-choices kbd { display: none; } }
 
 .card.page { text-align: center; width: min(460px, 100%); border-top: 10px solid var(--gold); }

@@ -88,6 +88,11 @@ try {
   check("a visitor without a link sees only the closed door", /invite link/.test(await sp.textContent("#cover-text")) && (await sp.isHidden("#cover-play")));
   await stranger.close();
 
+  // ---- a hostile knock on the socket does not bring the house down ----
+  const knock = await fetch(`${s.url}/ws`, { headers: { Connection: "Upgrade", Upgrade: "websocket", Origin: "null", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Sec-WebSocket-Version": "13" } }).then((r) => r.status).catch(() => 0);
+  const alive = await fetch(`${s.url}/healthz`).then((r) => r.ok).catch(() => false);
+  check("a malformed socket request is refused and the server stays up", alive && knock !== 101, `status ${knock}`);
+
   // ---- Wesley signs in and meets Quill ----
   const wes = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1 });
   const page = await enter(wes, s.invite("Wesley"));
@@ -304,6 +309,8 @@ try {
 
   // ---- a revoked link ----
   s.admin("revoke", "Cousin Max");
+  check("revoking a link ends that person's game while they are playing",
+    await until(max, () => /invite link/.test(document.getElementById("cover-text").textContent) && !document.getElementById("cover").classList.contains("gone"), null, 25000));
   await max.reload();
   await max.waitForFunction(() => /invite link/.test(document.getElementById("cover-text").textContent), null, { timeout: 10000 }).catch(() => {});
   check("revoking a link locks that person out", /invite link/.test(await max.textContent("#cover-text")));

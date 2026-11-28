@@ -20,10 +20,12 @@ const SKILL_NAMES: Record<string, string> = {
   "art.mix.secondary": "Mixing colors", "art.mix.tint": "Tints and shades", "art.complement": "Opposite colors",
   "art.color": "Color", "art.elements": "Elements of art", "art.forms": "Kinds of art", "art.artists": "Artists",
   "hist.egypt": "Ancient Egypt", "hist.greece": "Ancient Greece", "hist.rome": "Ancient Rome", "hist.china": "Ancient China",
+  "sci.weather": "Weather", "sci.plants": "Plants", "sci.circuits": "Circuits", "sci.body": "The human body",
+  "hist.inca": "The Inca", "hist.vikings": "The Vikings", "art.monet": "Monet", "art.kahlo": "Frida Kahlo", "art.patterns": "Patterns",
   "hist.maya": "The Maya", "hist.mali": "The Mali Empire", "hist.us": "Early America", "hist.explore": "Maps and explorers",
 };
 
-export interface DialogChoice { label: string; pick(): void; next?: boolean }
+export interface DialogChoice { label: string; pick(): void; next?: boolean; quiet?: boolean }
 
 export class Hud {
   private sayTimer = 0;
@@ -243,6 +245,7 @@ export class Hud {
     choices.forEach((c, i) => {
       const b = document.createElement("button");
       if (c.next) b.className = "next";
+      else if (c.quiet) b.className = "quiet";
       else b.appendChild(Object.assign(document.createElement("kbd"), { textContent: String(i + 1) }));
       b.appendChild(document.createTextNode(c.label));
       b.onclick = () => c.pick();
@@ -263,6 +266,10 @@ export class Hud {
     if (this.talking) {
       const n = Number(k);
       const only = this.choices.length === 1 ? this.choices[0] : undefined;
+      const leave = this.choices.find((c) => c.quiet);
+      if (k === "Escape" && leave) leave.pick();
+      else if (n >= 1 && this.choices[n - 1]?.quiet) return true;
+      else
       if (only && (k === "Enter" || k === " " || k === "e")) only.pick();
       else if (n >= 1 && n <= this.choices.length) this.choices[n - 1]!.pick();
       return true;
@@ -409,14 +416,15 @@ export class Hud {
 
     const skills = $("atlas-skills");
     skills.innerHTML = "";
-    const names = Object.keys(profile.mastery).filter((s) => SKILL_NAMES[s]).sort();
+    const nameOf = (s: string) => SKILL_NAMES[s] ?? s.split(".").slice(1).join(" ").replace(/^./, (c) => c.toUpperCase());
+    const names = Object.keys(profile.mastery).sort();
     if (!names.length) skills.innerHTML = `<p class="empty">Your skills will show up here as you use them.</p>`;
     for (const s of names) {
       const lv = level(profile.mastery, s);
       const row = document.createElement("div");
       row.className = "skill";
       row.innerHTML = `<span></span><em>${"★".repeat(lv + 1)}${"☆".repeat(2 - lv)}</em>`;
-      row.firstElementChild!.textContent = SKILL_NAMES[s]!;
+      row.firstElementChild!.textContent = nameOf(s);
       skills.appendChild(row);
     }
 

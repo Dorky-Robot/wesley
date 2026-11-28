@@ -41,12 +41,15 @@ self.addEventListener("fetch", (e) => {
   if (/^\\/(api|ws|join|healthz)/.test(url.pathname)) return;
   if (e.request.mode === "navigate") {
     // the page itself: fresh when there is a connection, the kept copy when there is not
-    e.respondWith(fetch(e.request).then((res) => {
+    // The page itself: fresh when home answers, the kept copy when it does not. A 5xx is the
+    // tunnel saying the server is down, which to a player is the same as no connection.
+    e.respondWith(fetch(e.request).then(async (res) => {
       if (res.ok) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put("/", copy));
+        return res;
       }
-      return res;
+      return (res.status >= 500 && (await caches.match("/"))) || res;
     }).catch(() => caches.match("/")));
     return;
   }
