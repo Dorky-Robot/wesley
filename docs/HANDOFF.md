@@ -70,15 +70,25 @@ boring. i want it to feel like a fun game. with a really cool story line, but go
 the story line requires actual problem solving and reasoning that a 3rd grader should have."
 So no challenge offers a menu of answers. Each is worked out, then done:
 
-| kind | what he does | what it asks of him |
-|---|---|---|
-| stones | finds a way across a 5 by 5 number maze | which stones fit a rule (multiples of 6; "makes 24": 3×8, 30−6…), and a path |
-| scale | lights stones whose numbers add up to exactly the target | adding, and trying another combination when he overshoots |
-| targets | shoots four totems in order | smallest to largest (numbers, products, fractions); a life cycle, a food chain, a timeline, a value scale |
-| mirrors | turns mirrors (a blow is 15 degrees) until the beam reaches a crystal | that light leaves at the angle it arrived, shown live at each bounce |
-| flow | sets a cart's speed for each second so it rolls exactly the gap | that distance is speed added up over time: the area under the graph |
-| echo | walks a person's four scattered memories back into order | what has to happen before what (making papyrus, an aqueduct, a fossil) |
-| mixing | mixes paint on his blade for a gray statue | primary colors, tints, complements |
+| kind | where | what he does | what it asks of him |
+|---|---|---|---|
+| stones | in the room | finds a way across a 5 by 5 number maze | which stones fit a rule (multiples of 6; "makes 24": 3×8, 30−6…), and a path |
+| mirrors | in the room | turns mirrors (a blow is 15 degrees) until the beam reaches a crystal | that light leaves at the angle it arrived, shown live at each bounce |
+| flow | in the room | sets a cart's speed for each second so it rolls exactly the gap | that distance is speed added up over time: the area under the graph |
+| targets | in the room | shoots four totems in order | a life cycle, a food chain, a timeline, a value scale |
+| race | a game he steps into | races a mine cart against a Murk, steering through gates | arithmetic at speed: the right gate is a burst of speed, a wrong one a stall and the reason |
+| mixing | a game he steps into | tips paints into a bowl, sees what they make, brushes it on a statue | primary colors, tints, complements, found by trying |
+| echo | a game he steps into | swaps four cards until an Echo's memories read first to last | what has to happen before what (making papyrus, an aqueduct, a fossil) |
+
+**No two alike.** The second and third releases stood every lock on the same round floor with
+a ring and eight pillars, and words floating over it. Felix: "thi sis realluy confusing. all
+the puzzle shouldn't be the same 'stage area' style. you can even make mini games that you
+go into and play interactively. he also likes racing cars". The stage is gone; a lock is only
+itself (a cart at a starting arch, a statue and a paint bench, an Echo by a table of cards).
+Three locks are games of their own in `client/mini/`, drawn on their own canvas by
+`MiniHost`: he walks up, presses the button, plays, and the result goes to the room as a
+`mini` message, which `Room.mini` checks against the lock's spec before any door opens. A
+hit from a monster throws him back out of a game, sword in hand. The sum stones were retired.
 
 A wrong step is cheap and always explains itself: a wrong stone breaks and says what it
 really makes; an Echo hints in their own voice; fainting only sends him back to the last room
@@ -178,6 +188,9 @@ back if the answer is wrong, then check from outside.
   jumps him to a circle's edge is sent straight back, forever; a pillar may stand exactly
   where he was told to go; and a straight line across a mechanism steps on it. The proof
   walks out of a room, around mechanisms, and gives up on a spot it cannot reach.
+- **"Near the mechanism" is the room's walls, never a circle.** A 20-step circle reached into
+  the corridor and unseen stragglers kept a lock asleep (`inLockRoom` in `shared/room.ts`).
+  And anything that stops him acting must be said where he is looking.
 - **mac2019's firewall drops WebRTC between two headless browsers on its LAN address.** The
   proof's launcher lets calls run over loopback (`--allow-loopback-in-peer-connection`);
   without it the camera check hangs in ICE "checking" and looks like a bug in the game.

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { type SiteDef, type WorldDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld, realmName, siteAt } from "../../shared/world";
-import { type EchoSpec, type MirrorsSpec, type OrderSpec, type OrderState, type StonesState, ECHO, banner, targetPos } from "../../shared/challenges";
+import { type EchoSpec, type MirrorsSpec, type MixingSpec, type OrderSpec, type OrderState, type RaceSpec, type StonesState, ECHO, banner, targetPos } from "../../shared/challenges";
 import { type BossView, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, levelOf, volleyAt, xpFor } from "../../shared/protocol";
 import type { PageInfo } from "../../shared/challenges";
 import { type Story, beatFor, chapterFor, storySoFar } from "../../shared/story";
@@ -14,6 +14,10 @@ import { keepProfile } from "../net";
 import type { Hud } from "../ui/hud";
 import type { Media } from "../rtc/media";
 import { inLockRoom } from "../../shared/room";
+import { MiniHost } from "../mini/host";
+import { raceGame } from "../mini/race";
+import { paintGame } from "../mini/paint";
+import { memoryGame } from "../mini/memory";
 import { Fx } from "./fx";
 import type { Input } from "./input";
 import { SUBJECT_HEX, SUBJECT_NAME, SitePlace } from "./sites";
@@ -42,6 +46,7 @@ export class Game {
   private things = new THREE.Group();
   private fx = new Fx();
   private freeze = 0;
+  private mini: MiniHost;
   private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
@@ -79,7 +84,8 @@ export class Game {
     hud.onLook = (name, hue) => this.link?.send({ t: "look", name, hue });
     hud.onTyping = (typing) => (input.typing = typing);
     hud.onAtlas = () => this.openAtlas();
-    input.onKey = (k) => hud.key(k);
+    this.mini = new MiniHost(audio);
+    input.onKey = (k) => this.mini.key(k, true) || hud.key(k);
   }
 
   start(): void {
@@ -122,15 +128,11 @@ export class Game {
     ];
     for (const s of this.sites) {
       const { x, z } = s.def;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        solid.push({ x: x + Math.sin(a) * (SITE_RADIUS - 0.9), z: z + Math.cos(a) * (SITE_RADIUS - 0.9), r: 0.6 });
-      }
       const spec = s.view?.spec;
       if (!spec) continue;
-      if (spec.kind === "echo") solid.push({ x: x + ECHO.x, z: z + ECHO.z, r: 0.8 });
-      if (spec.kind === "mixing") solid.push({ x, z, r: 1.7 });
-      if (spec.kind === "scale") solid.push({ x, z, r: 1.2 });
+      if (spec.kind === "echo") solid.push({ x: x + ECHO.x, z: z + ECHO.z, r: 0.8 }, { x: x + ECHO.x - 1.3, z: z + ECHO.z + 3.4, r: 1.3 }, { x: x + ECHO.x + 1.3, z: z + ECHO.z + 3.4, r: 1.3 });
+      if (spec.kind === "mixing") solid.push({ x, z: z - 2, r: 1.7 }, { x: x - 1.4, z: z + 3, r: 1.3 }, { x: x + 1.4, z: z + 3, r: 1.3 });
+      if (spec.kind === "race") solid.push({ x, z: z + 3, r: 1.5 }, { x: x - 2.6, z: z - 1.5, r: 0.4 }, { x: x + 2.6, z: z - 1.5, r: 0.4 });
       if (spec.kind === "targets") {
         const n = spec.shown.length;
         for (let i = 0; i < n; i++) {
@@ -207,6 +209,11 @@ export class Game {
         if (m.why === "fainted") this.hud.say("You fainted. The village fire brought you back.", false);
         return;
       case "hurt": {
+        if (this.mini.active) {
+          // something found him while he was busy: back to the room, sword out
+          this.mini.close(false);
+          this.hud.say("Something found you! Deal with it first.", false, story.spark);
+        }
         this.me.hp = m.hp;
         this.hud.flash();
         this.gfx.jolt(0.9);
@@ -346,8 +353,7 @@ export class Game {
     };
     if (v.spec.kind === "mirrors" && JSON.stringify(before.state) !== JSON.stringify(v.state)) this.audio.play("flip");
     else if (before.spec === v.spec || JSON.stringify(before.spec) === JSON.stringify(v.spec)) {
-      if (n(v) > n(before)) this.audio.play(v.spec.kind === "scale" ? "flip" : "right");
-      else if (n(v) < n(before) && v.spec.kind === "scale") this.audio.play("flip");
+      if (n(v) > n(before)) this.audio.play("right");
       if ((v.state as StonesState).broken?.length > ((before.state as StonesState).broken?.length ?? 0)) this.gfx.jolt(0.5);
     }
   }
@@ -620,10 +626,22 @@ export class Game {
           this.audio.play("talk");
           if (++i < lines.length) return show();
           this.closeTalk();
+          this.openMini(site);
         },
       }]);
     };
     show();
+  }
+
+  /** Step into a lock that is a game of its own. What comes out goes to the room, which decides. */
+  private openMini(site: SitePlace): void {
+    const spec = site.view?.spec;
+    if (!spec || this.mini.active) return;
+    const send = (result: unknown) => this.link?.send({ t: "mini", site: site.def.index, result });
+    this.audio.play("flip");
+    if (spec.kind === "race") this.mini.open("The Lantern Run", (ctx) => raceGame(ctx, spec as RaceSpec), send);
+    else if (spec.kind === "mixing") this.mini.open("The Paint Bench", (ctx) => paintGame(ctx, spec as MixingSpec), send);
+    else if (spec.kind === "echo") this.mini.open((spec as EchoSpec).echo.who, (ctx) => memoryGame(ctx, spec as EchoSpec), send);
   }
 
   private closeTalk(): void {
@@ -853,9 +871,20 @@ export class Game {
     const site = siteAt(w, me.x, me.z, 2);
     const place = site ? this.sites[site.index] : null;
     const v = place?.view;
-    if (place && v && v.spec.kind === "echo" && !v.solved && Math.hypot(place.def.x + ECHO.x - me.x, place.def.z + ECHO.z - me.z) < ECHO.talk) {
-      label = "Talk";
-      this.act = () => this.startTalk(place);
+    // a lock that is a game of its own: walk up to it and step in (once the room is quiet)
+    const here = this.sites.find((s) => inLockRoom(s.def, me.x, me.z));
+    const hv = here?.view;
+    const quiet = here ? ![...this.foes.values()].some((f) => f.view.st !== 5 && inLockRoom(here.def, f.x, f.z)) : false;
+    const nearTo = (dx: number, dz: number, r: number) => !!here && Math.hypot(here.def.x + dx - me.x, here.def.z + dz - me.z) < r;
+    if (here && hv && !hv.solved && quiet && hv.spec.kind === "echo" && nearTo(ECHO.x, ECHO.z + 2, 5.2)) {
+      label = `Help ${(hv.spec as EchoSpec).echo.who.split(",")[0]} remember`;
+      this.act = () => this.startTalk(here);
+    } else if (here && hv && !hv.solved && quiet && hv.spec.kind === "mixing" && nearTo(0, 3, 4.6)) {
+      label = "Mix paint for the statue";
+      this.act = () => this.openMini(here);
+    } else if (here && hv && !hv.solved && quiet && hv.spec.kind === "race" && nearTo(0, 3, 4.6)) {
+      label = "Race!";
+      this.act = () => this.openMini(here);
     } else if (Math.hypot(w.spawn.x + 3.2 - me.x, w.spawn.z - 1.5 - me.z) < 3.4) {
       label = `Talk to ${story.keeper}`;
       this.act = () => this.keeperTalk();
@@ -867,7 +896,7 @@ export class Game {
         ? () => this.gateTalk()
         : () => this.hud.say(here >= w.pagesToLeave ? "The Warden will not let you through. Find the orb that answers its shield." : `The stairs are guarded. Bring ${w.pagesToLeave} pages and the Warden will come out to stop you. You have ${here}.`, false);
     }
-    this.hud.setAction(this.hud.busy ? null : label);
+    this.hud.setAction(this.hud.busy || this.mini.active ? null : label);
 
     // the banner: what this room is asking. While anything in it lives, its lock sleeps, and that is said
     // plainly, with every one of them marked, so he is never left wondering why nothing happens.
@@ -901,7 +930,7 @@ export class Game {
       return;
     }
     const w = this.world;
-    this.control(dt, this.hud.busy);
+    this.control(dt, this.hud.busy || this.mini.active);
     this.context();
 
     const k = 1 - Math.exp(-dt * 12);
@@ -1075,6 +1104,7 @@ export class Game {
     }
     this.hud.tick(real);
     this.gfx.render(t, real);
+    this.mini.frame(real);
   }
 
   /** For proofs: where things are, so a test can play the game like a person would. */
@@ -1088,6 +1118,7 @@ export class Game {
       others: [...this.others.values()].map((o) => ({ ...o.view, hasFace: !!o.face })),
       profile: this.profile,
       talking: this.hud.talking,
+      mini: this.mini.active,
     };
   }
 }

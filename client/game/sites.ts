@@ -3,8 +3,8 @@ import { type SiteDef, type Subject, SITE_RADIUS } from "../../shared/world";
 import type { SiteView } from "../../shared/protocol";
 import {
   type EchoSpec, type FlowSpec, type FlowState, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
-  type ScaleSpec, type ScaleState, type StonesSpec, type StonesState,
-  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, flowFault, flowPos, fountainPos, memoryPos, platePos, scaleSum, stoneCenter, targetPos, traceBeam,
+  type StonesSpec, type StonesState,
+  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, flowFault, flowPos, stoneCenter, targetPos, traceBeam,
 } from "../../shared/challenges";
 import { type Gfx, disposeTree, grit, pixelTexture } from "../engine/gfx";
 import { type EchoModel, makeEcho } from "../engine/models";
@@ -51,31 +51,15 @@ export class SitePlace {
   private specKey = "";
   private beacon: THREE.Mesh;
   private beaconMat: THREE.MeshBasicMaterial;
-  private crystals: THREE.Mesh[] = [];
   view: SiteView | null = null;
   collected = false;
 
   constructor(readonly def: SiteDef) {
     this.group.position.set(def.x, def.y, def.z);
     const hex = SUBJECT_HEX[def.subject];
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(SITE_RADIUS, SITE_RADIUS + 0.7, 0.5, 56), new THREE.MeshStandardMaterial({ map: flagstones(), roughness: 0.95 }));
-    floor.position.y = -0.2;
-    floor.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(SITE_RADIUS - 0.25, 0.14, 6, 64), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.8, roughness: 0.5 }));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.08;
-    this.group.add(floor, rim);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.6, 0.8), flat(0xa9a59b));
-      pillar.position.set(Math.sin(a) * (SITE_RADIUS - 0.9), 1.3, Math.cos(a) * (SITE_RADIUS - 0.9));
-      pillar.castShadow = true;
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.3, roughness: 0.3 }));
-      gem.position.set(pillar.position.x, 3.1, pillar.position.z);
-      this.crystals.push(gem);
-      this.group.add(pillar, gem);
-    }
-    // a beam of light you can see from across the island
+    // No stage: every room used to wear the same round floor, ring and eight pillars, and Felix found the
+    // sameness confusing. A lock is now only itself, standing on the room's own flagstones.
+    // A thread of light still rises from it, so it can be found from across the level.
     this.beaconMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
     this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 1.2, 22, 10, 1, true), this.beaconMat);
     this.beacon.position.y = 11;
@@ -101,10 +85,6 @@ export class SitePlace {
     this.beacon.visible = distance > SITE_RADIUS + 6;
     this.beaconMat.color.setHex(hex);
     this.beaconMat.opacity = done ? 0.16 : 0.3 + Math.sin(t * 2 + this.def.index) * 0.1;
-    for (const g of this.crystals) {
-      g.rotation.y = t * 0.8;
-      (g.material as THREE.MeshStandardMaterial).emissiveIntensity = done ? 2.2 : 0.9 + Math.sin(t * 3 + g.position.x) * 0.3;
-    }
     if (distance < 90) gfx.glow({ x: this.def.x, y: this.def.y + 4.5, z: this.def.z, color: hex, power: done ? 9 : 5, reach: 30 });
     if (this.inner) {
       this.inner.group.visible = distance < 75;
@@ -121,7 +101,7 @@ export class SitePlace {
 function build(view: SiteView, def: SiteDef): Inner {
   switch (view.spec.kind) {
     case "stones": return stones(view.spec);
-    case "scale": return scale(view.spec);
+    case "race": return race();
     case "flow": return flow(view.spec);
     case "targets": return targets(view.spec);
     case "mirrors": return mirrors(view.spec);
@@ -184,62 +164,6 @@ function stones(spec: StonesSpec): Inner {
         t.mesh.rotation.z = t.fall * 0.6;
         t.mesh.visible = t.fall < 0.97;
       });
-    },
-  };
-}
-
-// ---- the sum stones ----
-
-function scale(spec: ScaleSpec): Inner {
-  const group = new THREE.Group();
-  const n = spec.plates.length;
-  const plates = spec.plates.map((_, i) => {
-    const p = platePos(i, n);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: 0x1a2a55, emissiveIntensity: 0.6 });
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.5, 0.3, 8), mat);
-    mesh.position.set(p.x, 0.18, p.z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return { mesh, mat, x: p.x, z: p.z, press: 0 };
-  });
-  // the heart of the place: a crystal that fills with light as the sum climbs to the target
-  const heartM = new THREE.MeshStandardMaterial({ color: 0xaecbff, emissive: 0x4d8dff, emissiveIntensity: 0.3, roughness: 0.2, flatShading: true });
-  const heart = new THREE.Mesh(new THREE.OctahedronGeometry(1.1), heartM);
-  heart.position.y = 2.2;
-  heart.castShadow = true;
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.1, 1.0, 8), flat(0x8d8f98));
-  plinth.position.y = 0.5;
-  group.add(heart, plinth);
-  let state: ScaleState = { on: [] };
-  let sum = 0;
-  return {
-    group,
-    update(view) {
-      state = view.state as ScaleState;
-      sum = scaleSum(spec, state);
-      plates.forEach((p, i) => {
-        const lit = state.on.includes(i);
-        p.mat.color.setHex(lit ? 0xffc46b : 0x6f7690);
-        p.mat.emissive.setHex(lit ? 0xff9a2e : 0x1a2a55);
-        p.mat.emissiveIntensity = lit ? 1.5 : 0.6;
-        p.press = 1;
-      });
-    },
-    words(gfx, ox, oy, oz) {
-      plates.forEach((p, i) => gfx.label(String(spec.plates[i]), ox + p.x, oy + 0.5, oz + p.z, { size: 1.05, color: state.on.includes(i) ? "#2b1d08" : "#fff" }));
-      const over = sum > spec.target;
-      gfx.label(`${sum} / ${spec.target}`, ox, oy + 4.3, oz, { size: 1.2, color: over ? "#ff8a7a" : sum === spec.target ? "#9dffb0" : "#ffe2b0", bg: "rgba(8,12,24,0.88)" });
-    },
-    tick(t, dt) {
-      heart.rotation.y = t * (0.5 + (sum / spec.target) * 2);
-      const want = sum === spec.target ? 2.6 : sum > spec.target ? 0.15 : 0.3 + (sum / spec.target) * 1.2;
-      heartM.emissiveIntensity += (want - heartM.emissiveIntensity) * Math.min(1, dt * 5);
-      heartM.emissive.setHex(sum > spec.target ? 0xff4a3a : 0x4d8dff);
-      for (const p of plates) {
-        p.press = Math.max(0, p.press - dt * 4);
-        p.mesh.position.y = 0.18 - Math.sin(p.press * Math.PI) * 0.08;
-      }
     },
   };
 }
@@ -489,7 +413,7 @@ function flow(spec: FlowSpec): Inner {
   };
 }
 
-// ---- an Echo, and their scattered memories ----
+// ---- an Echo, by the table their memories lie on (the cards are a game he steps into) ----
 
 function echo(spec: EchoSpec): Inner {
   const group = new THREE.Group();
@@ -507,63 +431,106 @@ function echo(spec: EchoSpec): Inner {
     group.add(st);
   }
   const glow = new THREE.Color().setHSL(spec.echo.hue, 0.8, 0.6);
-  const stones = spec.shown.map((_, i) => {
-    const p = memoryPos(i);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: glow, emissiveIntensity: 0.35 });
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.3, 6), mat);
-    mesh.position.set(p.x, 0.18, p.z);
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return { mat, x: p.x, z: p.z };
+  const table = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.9, 2.2), flat(0x5a3a22));
+  table.position.set(ECHO.x, 0.45, ECHO.z + 3.4);
+  table.castShadow = true;
+  group.add(table);
+  const cards = [0, 1, 2, 3].map((i) => {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf4ead0, emissive: glow, emissiveIntensity: 0.5 });
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 1.3), mat);
+    card.position.set(ECHO.x + (i - 1.5) * 1.2, 0.95, ECHO.z + 3.4);
+    card.rotation.y = (i - 1.5) * 0.12;
+    group.add(card);
+    return mat;
   });
   let restored = false;
-  let st: OrderState = { next: 0, done: [] };
   return {
     group,
     update(view) {
       restored = view.solved;
-      st = view.state as OrderState;
-      stones.forEach((s, i) => (s.mat.emissiveIntensity = st.done.includes(i) || restored ? 2.0 : 0.35));
+      for (const c of cards) c.emissiveIntensity = restored ? 1.8 : 0.5;
     },
     tick(t) {
       model.tick(t, restored);
     },
     words(gfx, ox, oy, oz) {
       gfx.label(spec.echo.who, ox + ECHO.x, oy + 4.1, oz + ECHO.z, { size: 0.7, color: "#ffe2b0" });
-      stones.forEach((s, i) => {
-        const place = st.done.indexOf(i);
-        const text = spec.echo.memory.steps[spec.shown[i]!]!;
-        gfx.label(place >= 0 || restored ? `${(place >= 0 ? place : spec.shown[i]!) + 1}. ${text}` : text, ox + s.x, oy + 1.5, oz + s.z, {
-          size: 0.62, color: place >= 0 || restored ? "#9dffb0" : "#fff", bg: "rgba(20,26,48,0.92)",
-        });
-      });
     },
   };
 }
 
-// ---- the gray statue ----
+// ---- the cart at the head of the Lantern Run (the race is a game he steps into) ----
+
+function race(): Inner {
+  const group = new THREE.Group();
+  const wood = flat(0x8a5a2b);
+  const iron = flat(0x2c2a36);
+  // two rails running off into the dark, and sleepers under them
+  for (const side of [-0.7, 0.7]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 22), iron);
+    rail.position.set(side, 0.1, -4);
+    group.add(rail);
+  }
+  for (let i = 0; i < 12; i++) {
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.4), wood);
+    tie.position.set(0, 0.05, 6 - i * 1.8);
+    group.add(tie);
+  }
+  // the cart, with a lantern hung on its nose
+  const cart = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 2.6), wood);
+  body.position.y = 1.0;
+  body.castShadow = true;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 2.7), iron);
+  band.position.y = 1.5;
+  cart.add(body, band);
+  for (const [x, z] of [[-0.8, -0.9], [0.8, -0.9], [-0.8, 0.9], [0.8, 0.9]] as const) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.2, 10), iron);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(x, 0.42, z);
+    cart.add(wheel);
+  }
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.34), new THREE.MeshBasicMaterial({ color: 0xffc46b }));
+  lamp.position.set(0, 1.9, -1.2);
+  cart.add(lamp);
+  cart.position.set(0, 0, 3);
+  group.add(cart);
+  // the starting arch, with a checkered board across the top
+  const board = pixelTexture(32, (g, n) => {
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 8; i++) {
+      g.fillStyle = (i + j) % 2 ? "#f4ecd8" : "#1a1826";
+      g.fillRect(i * 4, j * 16, 4, 16);
+    }
+  });
+  for (const side of [-2.6, 2.6]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.4, 0.4), wood);
+    post.position.set(side, 2.2, -1.5);
+    post.castShadow = true;
+    group.add(post);
+  }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.0, 0.2), new THREE.MeshStandardMaterial({ map: board, emissive: 0xffffff, emissiveMap: board, emissiveIntensity: 0.35 }));
+  sign.position.set(0, 4.3, -1.5);
+  group.add(sign);
+  let won = false;
+  return {
+    group,
+    update(view) {
+      won = view.solved;
+    },
+    tick(t) {
+      cart.position.y = Math.abs(Math.sin(t * 3)) * (won ? 0 : 0.05);
+      (lamp.material as THREE.MeshBasicMaterial).color.setHex(Math.sin(t * 9) > -0.6 ? 0xffc46b : 0xffa040);
+    },
+    words(gfx, ox, oy, oz) {
+      gfx.label(won ? "The Lantern Run · won" : "The Lantern Run", ox, oy + 5.6, oz - 1.5, { size: 0.8, ...SIGN });
+    },
+  };
+}
+
+// ---- the gray statue, and the paint bench beside it (the mixing is a game he steps into) ----
 
 function mixing(spec: MixingSpec): Inner {
   const group = new THREE.Group();
-  const jets: THREE.Mesh[] = [];
-  spec.paints.forEach((paint, i) => {
-    const p = fountainPos(i, spec.paints.length);
-    const hex = PAINT_HEX[paint]!;
-    const g = new THREE.Group();
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.5, 14), flat(0x9c988f));
-    basin.position.y = 0.25;
-    basin.receiveShadow = true;
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.25, 20), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.2, emissive: hex, emissiveIntensity: 0.25 }));
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.y = 0.52;
-    (pool.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.9;
-    const jet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.5, roughness: 0.3 }));
-    jets.push(jet);
-    g.add(basin, pool, jet);
-    g.position.set(p.x, 0, p.z);
-    group.add(g);
-  });
-
   const gray = 0xa7a39b;
   const part = (geo: THREE.BufferGeometry, x: number, y: number, z = 0) => {
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: gray, roughness: 0.7 }));
@@ -578,14 +545,24 @@ function mixing(spec: MixingSpec): Inner {
   const arms = new THREE.Group();
   arms.add(part(new THREE.BoxGeometry(0.4, 1.4, 0.4), -1.05, 1.9), part(new THREE.BoxGeometry(0.4, 1.4, 0.4), 1.05, 1.9));
   statue.add(plinth, body, head, arms);
+  statue.position.set(0, 0, -2);
   group.add(statue);
   const parts: THREE.Object3D[] = [body, head, arms];
-  let asking = "";
-
-  const setColor = (o: THREE.Object3D, hex: number) =>
+  // the bench: a table, and a jar for every paint
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.9, 1.8), flat(0x5a3a22));
+  bench.position.set(0, 0.45, 3);
+  bench.castShadow = true;
+  group.add(bench);
+  spec.paints.forEach((paint, i) => {
+    const hexc = PAINT_HEX[paint]!;
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.6, 10), new THREE.MeshStandardMaterial({ color: hexc, emissive: hexc, emissiveIntensity: 0.5, roughness: 0.3 }));
+    jar.position.set((i - (spec.paints.length - 1) / 2) * 1.0, 1.2, 3);
+    group.add(jar);
+  });
+  const setColor = (o: THREE.Object3D, hexc: number) =>
     o.traverse((n) => {
       const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (m?.color) m.color.setHex(hex);
+      if (m?.color) m.color.setHex(hexc);
     });
   let pulse = 0;
   let round = 0;
@@ -596,19 +573,11 @@ function mixing(spec: MixingSpec): Inner {
       if (st.round > round) pulse = 1;
       round = st.round;
       parts.forEach((p, i) => setColor(p, i < st.round ? PAINT_HEX[spec.rounds[i]!.want]! : gray));
-      const r = spec.rounds[st.round];
-      const short = r ? r.ask.replace("Paint me ", "").replace(" on the color wheel", "").replace("the ", "") : "Thank you!";
-      asking = short;
     },
     words(gfx, ox, oy, oz) {
-      spec.paints.forEach((paint, i) => {
-        const p = fountainPos(i, spec.paints.length);
-        gfx.label(paint, ox + p.x, oy + 2.9, oz + p.z, { size: 0.75 });
-      });
-      gfx.label(asking, ox, oy + 5.2, oz, { size: 0.95, ...SIGN });
+      gfx.label(round >= spec.rounds.length ? "The statue · painted" : "The Gray Statue", ox, oy + 4.9, oz - 2, { size: 0.8, ...SIGN });
     },
-    tick(t, dt) {
-      jets.forEach((j, i) => (j.position.y = 1.1 + Math.abs(Math.sin(t * 2.4 + i)) * 0.7));
+    tick(_t, dt) {
       pulse = Math.max(0, pulse - dt * 1.5);
       statue.scale.setScalar(1 + Math.sin(pulse * Math.PI) * 0.12);
     },

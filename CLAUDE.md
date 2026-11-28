@@ -12,11 +12,16 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   Never send him off to a separate place to be taught: what he has to work out is the lock on
   the door he already needs to get through.
 - **One concept: a Challenge, and none of them is a quiz.** A lock is a mechanism from
-  `shared/challenges.ts` (a number maze, sum stones, the rolling bridge, totems shot in order,
-  turning mirrors, an Echo's memories, paint). Never a menu of answers. A new one must make an
-  idea physical: he works it out with his body first, with no symbols, and only when it opens
-  does the page show how it is written (`formal` in `pageFor`: the law, the equation, the
-  integral sign). A lock sleeps while anything in its room is alive.
+  `shared/challenges.ts`. Never a menu of answers in a dialog. A new one must make an idea
+  physical: he works it out first, with no symbols, and only when it opens does the page show
+  how it is written (`formal` in `pageFor`). A lock sleeps while anything in its room is alive.
+- **No two locks may look or play alike.** Felix: "thi sis realluy confusing. all the puzzle
+  shouldn't be the same 'stage area' style. you can even make mini games that you go into and
+  play interactively." There is no shared stage: a lock is only itself, standing in its room.
+  Some are worked in the room (the maze, the mirrors, the bridge, the totems). Others are
+  games he steps into, each with its own screen and its own way of playing (`client/mini/`:
+  the Lantern Run cart race, the paint bench, an Echo's memory cards). The browser plays a
+  game; the room checks the result (`Room.mini`). Wesley likes racing cars: more of that.
 - **Bento speaks for Spinoza, accurately.** Nothing is good or bad in itself, only for
   someone; everything strives to keep being what it is; understand a thing rather than hate
   it. His question after each Warden has no wrong answer, and every reply takes the answer

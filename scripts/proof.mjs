@@ -220,29 +220,47 @@ try {
   check("finding a way across the number maze earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[st.key]);
   if (mazeDoor) check("and opens the door", (await door(st)).shut === false);
 
-  // ---- the sum stones (math) ----
-  let sc = await site(page, "scale");
-  await walk(page, sc.x + 12, sc.z, sc.index);
-  await clearRoom(sc);
-  sc = await site(page, "scale");
-  const plates = sc.view.spec.plates;
-  const plate = (i, k = 1) => { const a = -Math.PI / 2 + ((i + 0.5) / plates.length) * Math.PI * 2; return [sc.x + Math.cos(a) * 6.6 * k, sc.z + Math.sin(a) * 6.6 * k]; };
-  let at = 0;
-  await around(sc, ...plate(0, 1.7));
-  const stepPlate = async (i) => {
-    while (at !== i) { at = (at + 1) % plates.length; await walk(page, ...plate(at, 1.7), sc.index); }
-    await walk(page, ...plate(i), sc.index);
-    await walk(page, ...plate(i, 1.7), sc.index);
+  // ---- the Lantern Run (a race he steps into) ----
+  const mini = () => page.evaluate(() => window.__mini?.debug() ?? null);
+  const tapMini = async (pt) => {
+    const box = await page.locator("#mini-canvas").boundingBox();
+    await page.mouse.click(box.x + pt.x, box.y + pt.y);
+    await sleep(140);
   };
-  let answer = [];
-  for (let mask = 1; mask < 1 << plates.length; mask++) {
-    const on = plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
-    if (on.reduce((t, i) => t + plates[i], 0) === sc.view.spec.target) { answer = on; break; }
+  const stepIn = async (c, x, z) => {
+    await walk(page, x, z, c.index);
+    await settle(c, x, z);
+    await until(page, () => !document.getElementById("act").hidden, null, 5000);
+    await page.keyboard.press("e");
+  };
+  let rc = await site(page, "race");
+  await walk(page, rc.x, rc.z + 12, rc.index);
+  await clearRoom(rc);
+  await around(rc, rc.x, rc.z + 12);
+  check("a lock that is a game shows itself in the room: a cart at a starting arch", (await page.textContent("#banner")).includes("Lantern Run"));
+  await shot(page, "5-the-cart");
+  await stepIn(rc, rc.x, rc.z + 6.2);
+  check("walking up to the cart and pressing the button steps into the race", await until(page, () => !document.getElementById("mini").hidden && window.__mini?.debug()?.next, null, 5000));
+  rc = await site(page, "race");
+  let wrongOnce = false;
+  let shotRace = false;
+  for (let guard = 0; guard < 600; guard++) {
+    const m = await mini();
+    if (!m || m.over) break;
+    if (m.next) {
+      // the first gate wrong on purpose, to see the stall and the reason; every one after it right
+      const want = m.next.index === 0 ? (m.next.correct + 1) % 3 : m.next.correct;
+      if (m.lane !== want) await page.keyboard.press(m.lane < want ? "ArrowRight" : "ArrowLeft");
+      if (m.next.index === 1 && m.next.ahead < 60 && !shotRace) { shotRace = true; await shot(page, "6-lantern-run"); }
+      if (m.answers.length === 1 && m.answers[0] !== rc.view.spec.gates[0].correct) wrongOnce = true;
+    }
+    await sleep(110);
   }
-  // only the stones that are not yet as they should be (a fight may have crossed some)
-  const lit = (await site(page, "scale")).view.state.on;
-  for (let i = 0; i < plates.length; i++) if (lit.includes(i) !== answer.includes(i)) await stepPlate(i);
-  check("lighting stones that add up to the target earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[sc.key], `${answer.map((i) => plates[i]).join(" + ")} = ${sc.view.spec.target}`);
+  check("a wrong gate stalls the cart and is counted", wrongOnce);
+  check("the race is won by driving through the right gates", await until(page, () => window.__mini?.debug()?.over === "won" || document.getElementById("mini").hidden, null, 8000));
+  await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
+  check("winning the Lantern Run earns the page, and the game steps back out", (await page.isHidden("#mini")) && (await page.textContent("#pagecard-title")) === "The Lantern Run");
+  await dismissPage(page);
 
   // ---- the rolling bridge (calculus, with no symbols until the end) ----
   let fl = await site(page, "flow");
@@ -275,7 +293,7 @@ try {
   for (let i = 0; i < flow.seconds; i++) {
     const have = (await site(page, "flow")).view.state.bars[i];
     await pressSecond(i, (plan[i] - have + flow.max + 1) % (flow.max + 1));
-    if (i === 1) await shot(page, "5-rolling-bridge");
+    if (i === 1) await shot(page, "7-rolling-bridge");
   }
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("a plan of speeds that adds up carries the bridge across, and then he is shown the integral", /∫/.test(await page.textContent("#pagecard-formal")), `${plan.join(" + ")} = ${flow.gap}`);
@@ -314,7 +332,7 @@ try {
     const turn = ms.mirrors.map((_, i) => Math.floor(n / 12 ** i) % 12);
     if (trace(turn)) goal = turn;
   }
-  await shot(page, "6-mirrors");
+  await shot(page, "8-mirrors");
   check("the beam shows the angle it arrives at and leaves at", (await dbg(page)).sites[mr.index].view.state.turn.length === ms.mirrors.length);
   for (let k = ms.mirrors.length - 1; k >= 0; k--) {
     const m = ms.mirrors[k];
@@ -340,7 +358,7 @@ try {
   await around(tg, tg.x, tg.z + 12);
   await walk(page, tg.x, tg.z + 6, tg.index);
   tg = await site(page, "targets");
-  await shot(page, "7-totems");
+  await shot(page, "8b-totems");
   const order = [0, 1, 2, 3].map((step) => tg.view.spec.shown.indexOf(step));
   const shootTotem = async (i) => { await settle(tg, tg.x, tg.z + 6); await walk(page, tg.x, tg.z + 6, tg.index); await face(page, tg.x + (i - 1.5) * 4.2, tg.z - 7.5 + Math.abs(i - 1.5) * 0.9); await shoot(page); };
   await shootTotem(order[0]);
@@ -356,74 +374,77 @@ try {
     /Warden has woken/.test(await page.textContent("#pagecard-more")) && /woke up by the stairs/.test(await page.textContent("#pagecard-story")));
   check("four arrows in the right order earn the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[tg.key], tg.view.spec.prompt);
 
-  // ---- an Echo (history: walking memories back into order) ----
-  const helpEcho = async (ec) => {
-    const shown = ec.view.spec.shown;
-    const mem = (i) => [ec.x + (i - 1.5) * 4.4, ec.z + 2.6 - Math.abs(i - 1.5) * 1.3];
-    for (const step of [0, 1, 2, 3]) {
-      const i = shown.indexOf(step);
-      await walk(page, mem(i)[0], mem(i)[1] + 3.6, ec.index);
-      await walk(page, ...mem(i), ec.index);
-      await walk(page, mem(i)[0], mem(i)[1] + 3.6, ec.index);
+  // ---- an Echo (history: their memories are cards to put in order) ----
+  const helpEcho = async (ec, tryWrong) => {
+    await stepIn(ec, ec.x, ec.z + 1);
+    await until(page, () => window.__wesley.debug().talking);
+    const e = (await dbg(page)).sites[ec.index].view.spec.echo;
+    const first = await page.textContent("#dialog-text");
+    for (let i = 0; i <= e.intro.length; i++) { await sleep(200); await page.keyboard.press("Enter"); }
+    await until(page, () => !document.getElementById("mini").hidden && window.__mini?.debug()?.cards?.length === 4, null, 5000);
+    let hinted = true;
+    if (tryWrong) {
+      // as dealt, the cards are never in order: ask anyway, and get a hint that narrows it down
+      await tapMini((await mini()).ask);
+      hinted = (await mini()).note.includes(e.memory.why);
     }
+    // put each place right, left to right: tap the card that belongs there, then the place
+    for (let k = 0; k < 4; k++) {
+      const m = await mini();
+      const from = m.steps.indexOf(k);
+      if (from === k) continue;
+      await tapMini(m.cards[from]);
+      await tapMini(m.cards[k]);
+    }
+    const sorted = (await mini()).steps.join("") === "0123";
+    await tapMini((await mini()).ask);
+    return { e, first, hinted, sorted };
   };
   let ec = await site(page, "echo");
   await walk(page, ec.x, ec.z + 12, ec.index);
   await clearRoom(ec);
   await around(ec, ec.x, ec.z + 12);
-  await walk(page, ec.x, ec.z + 9, ec.index);
-  await walk(page, ec.x, ec.z - 2.6, ec.index);
-  check("an Echo offers to talk when you come close", await until(page, () => !document.getElementById("act").hidden, null, 4000));
-  await page.keyboard.press("e");
-  await until(page, () => window.__wesley.debug().talking);
-  ec = await site(page, "echo");
-  const echo = ec.view.spec.echo;
-  await shot(page, "8-echo");
-  check("the Echo tells who they are, with no menu of answers", (await page.textContent("#dialog-text")) === echo.intro[0] && (await page.locator("#dialog-choices button").count()) === 1);
-  for (let i = 0; i <= echo.intro.length; i++) { await sleep(200); await page.keyboard.press("Enter"); }
-  check("and then asks for help in the world, not in a dialog", !(await dbg(page)).talking);
-  await walk(page, ec.x, ec.z + 9, ec.index);
-  const wrongMem = ec.view.spec.shown.indexOf(2);
-  await walk(page, ec.x + (wrongMem - 1.5) * 4.4, ec.z + 2.6 - Math.abs(wrongMem - 1.5) * 1.3, ec.index);
-  check("a memory walked out of order gets a hint in the Echo's own voice",
-    await until(page, (want) => document.getElementById("say").textContent.includes(want), echo.memory.why, 4000));
-  await walk(page, ec.x, ec.z + 9, ec.index);
-  await helpEcho(ec);
-  check("helping the Echo remember earns their keepsake", await dismissPage(page) && (await dbg(page)).profile.pages[ec.key]?.title === echo.gift.name, echo.gift.name);
+  const told = await helpEcho(ec, true);
+  await shot(page, "9-memory-cards");
+  check("the Echo tells who they are, then lays their memories out as cards", told.first === told.e.intro[0]);
+  check("asking with the cards out of order gets a hint in the Echo's own voice", told.hinted);
+  check("tapping two cards swaps them, until they read first to last", told.sorted);
+  await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
+  check("helping the Echo remember earns their keepsake", (await page.textContent("#pagecard-title")) === told.e.gift.name && (await dismissPage(page)), told.e.gift.name);
 
-  // ---- the gray statue (art, mixing paint) ----
+  // ---- the paint bench (art: mix, look, then brush it on) ----
   let mx = await site(page, "mixing");
   await walk(page, mx.x, mx.z + 12, mx.index);
   await clearRoom(mx);
   await around(mx, mx.x, mx.z + 12);
-  mx = await site(page, "mixing");
-  const paints = mx.view.spec.paints;
+  await stepIn(mx, mx.x, mx.z + 6.2);
+  await until(page, () => !document.getElementById("mini").hidden && window.__mini?.debug()?.jars?.length >= 3, null, 5000);
   const RECIPE = { orange: ["red", "yellow"], green: ["blue", "yellow"], purple: ["blue", "red"] };
-  for (const round of mx.view.spec.rounds) {
-    for (const paint of RECIPE[round.want]) {
-      const a = Math.PI / 2 + (paints.indexOf(paint) / paints.length) * Math.PI * 2;
-      await around(mx, mx.x + Math.cos(a) * 12, mx.z + Math.sin(a) * 12);
-      await walk(page, mx.x + Math.cos(a) * 8.2, mx.z + Math.sin(a) * 8.2, mx.index);
-      await walk(page, mx.x + Math.cos(a) * 12, mx.z + Math.sin(a) * 12, mx.index);
+  const jar = async (name) => tapMini((await mini()).jars.find((j) => j.name === name));
+  // one paint alone, brushed on: he is told what it is and what to try
+  await jar("red");
+  await tapMini((await mini()).brush);
+  check("a wrong color is named for what it is, and nothing is lost", /not what it asked for/.test((await mini()).note) && (await mini()).round === 0);
+  await tapMini((await mini()).empty);
+  for (let r = 0; r < 3; r++) {
+    const m = await mini();
+    if (!m || m.finished) break;
+    for (const name of RECIPE[m.want]) await jar(name);
+    if (r === 0) {
+      check("the bowl shows what two paints make before he commits", new RegExp(`make ${m.want}`).test((await mini()).note));
+      await shot(page, "10-paint-bench");
     }
-    // the statue stands in the middle of the fountains: come at it between two of them
-    const gapA = Math.PI / 2 + (0.5 / paints.length) * Math.PI * 2;
-    await around(mx, mx.x + Math.cos(gapA) * 12, mx.z + Math.sin(gapA) * 12);
-    if (round === mx.view.spec.rounds[0]) await shot(page, "9-paint");
-    await walk(page, mx.x + Math.cos(gapA) * 3.0, mx.z + Math.sin(gapA) * 3.0, mx.index);
-    await face(page, mx.x, mx.z);
-    await swing(page);
-    await sleep(400);
-    await walk(page, mx.x + Math.cos(gapA) * 12, mx.z + Math.sin(gapA) * 12, mx.index);
+    await tapMini((await mini()).brush);
   }
-  check("mixing the right paints gives the statue its colors back", await dismissPage(page) && !!(await dbg(page)).profile.pages[mx.key]);
+  await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
+  check("mixing the right paints gives the statue its colors back", (await page.textContent("#pagecard-title")) === "The Gray Statue" && (await dismissPage(page)) && !!(await dbg(page)).profile.pages[mx.key]);
 
   // ---- the Atlas, then the Warden ----
   let d = await dbg(page);
   check("seven pages, and the stairs are still shut", d.profile.unlocked === 0 && Object.keys(d.profile.pages).length === 7);
   await page.keyboard.press("m");
   await sleep(500);
-  await shot(page, "10-atlas");
+  await shot(page, "11-atlas");
   check("the Atlas keeps the story so far, in order", (await page.locator("#atlas-story p").count()) === 7 && /woke up by the stairs/.test(await page.locator("#atlas-story p").nth(4).textContent()));
   check("the Atlas lists the pages, how each is written, and what he is getting good at",
     (await page.locator("#atlas-pages .entry").count()) === 7 && (await page.locator("#atlas-pages .entry code").count()) === 7 && (await page.locator("#atlas-skills .skill").count()) >= 4);
@@ -440,7 +461,7 @@ try {
   check("the Warden rises when he reaches its hall with five pages",
     await until(page, () => window.__wesley.debug().boss && !document.getElementById("bossbar").hidden, null, 8000) && /Tally/.test(await page.textContent("#boss-name")));
   await sleep(1200);
-  await shot(page, "11-warden");
+  await shot(page, "12-warden");
   let down = false;
   let sawShieldBreak = false;
   for (let i = 0; i < 90 && !down; i++) {
@@ -466,7 +487,7 @@ try {
   check("and Ember answers", (await page.textContent("#dialog-who")) === "Ember");
   await page.keyboard.press("Enter");
   await sleep(300);
-  await shot(page, "12-was-it-bad");
+  await shot(page, "13-was-it-bad");
   check("then Bento asks whether the Warden was bad, with no wrong answer",
     (await page.textContent("#dialog-who")) === "Bento" && /Was Tally bad\?/.test(await page.textContent("#dialog-text")) && (await page.locator("#dialog-choices button").count()) === 3);
   await page.keyboard.press("3");
@@ -484,7 +505,7 @@ try {
   check("a new level opens with its own chapter", await until(page, () => /Ember Vaults/.test(document.getElementById("dialog-text").textContent) && document.getElementById("dialog-where").textContent === "The Voice in the Fog", null, 6000));
   for (let i = 0; i < 3; i++) { await sleep(200); await page.keyboard.press("Enter"); }
   await sleep(3400);
-  await shot(page, "13-next-level");
+  await shot(page, "14-next-level");
 
   // ---- a Murk ----
   await until(page, () => window.__wesley.debug().foes.some((f) => f.kind === "murk" && f.st !== 5), null, 8000);
@@ -547,9 +568,7 @@ try {
   await walk(page, ec2.x, ec2.z + 12, ec2.index);
   await clearRoom(ec2);
   await around(ec2, ec2.x, ec2.z + 12);
-  await walk(page, ec2.x, ec2.z + 9, ec2.index);
-  ec2 = (await dbg(page)).sites[ec2.index];
-  await helpEcho(ec2);
+  await helpEcho(ec2, false);
   check("a page can be earned with no connection", await dismissPage(page) && Object.keys((await dbg(page)).profile.pages).length === 8);
   await wes.setOffline(false);
   await page.reload();
