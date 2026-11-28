@@ -22,6 +22,15 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   games he steps into, each with its own screen and its own way of playing (`client/mini/`:
   the Lantern Run cart race, the paint bench, an Echo's memory cards). The browser plays a
   game; the room checks the result (`Room.mini`). Wesley likes racing cars: more of that.
+- **It is Wesley's game, made from what he asked for.** Felix: "its still feed generic, make it
+  custom to wesley". In the game before this one he typed his wishes, and they are the spec:
+  a Cybertruck, a red Tesla, a blue minivan, "I want to drive", "everything to be one coin",
+  "six coins", "one thousand coins". So the garage by the camp fire sells those cars at those
+  prices (`shared/cars.ts`) and he drives them through the Deep; a battery that fills while
+  he fights on foot keeps the sword the game, and a car waits outside a lock that is awake.
+  The people it knows by name are in `content/story.json` (`names`): a line may say `{name}`
+  and is voiced once for each of them; the others are the crew he races. Who they are to
+  him is not written down anywhere, so give them no role that guesses it.
 - **Bento speaks for Spinoza, accurately.** Nothing is good or bad in itself, only for
   someone; everything strives to keep being what it is; understand a thing rather than hate
   it. His question after each Warden has no wrong answer, and every reply takes the answer
