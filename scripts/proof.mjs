@@ -152,7 +152,14 @@ try {
   sc = await site(page, "scale");
   const plates = sc.view.spec.plates;
   const plate = (i, k = 1) => { const a = -Math.PI / 2 + ((i + 0.5) / plates.length) * Math.PI * 2; return [sc.x + Math.cos(a) * 6.6 * k, sc.z + Math.sin(a) * 6.6 * k]; };
-  const stepPlate = async (i) => { await walk(page, ...plate(i, 1.6), sc.index); await walk(page, ...plate(i), sc.index); await walk(page, ...plate(i, 1.6), sc.index); };
+  // go around the outside of the ring from stone to stone: a straight line across would step on others
+  let at = 0;
+  await walk(page, ...plate(0, 1.7), sc.index);
+  const stepPlate = async (i) => {
+    while (at !== i) { at = (at + 1) % plates.length; await walk(page, ...plate(at, 1.7), sc.index); }
+    await walk(page, ...plate(i), sc.index);
+    await walk(page, ...plate(i, 1.7), sc.index);
+  };
   let answer = [];
   for (let mask = 1; mask < 1 << plates.length; mask++) {
     const on = plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
