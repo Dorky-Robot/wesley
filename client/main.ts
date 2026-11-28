@@ -1,0 +1,109 @@
+import { Gfx } from "./engine/gfx";
+import { Game } from "./game/game";
+import { Input } from "./game/input";
+import { Audio } from "./audio";
+import { Hud } from "./ui/hud";
+import { Media } from "./rtc/media";
+import { type Link, clearOfflineProgress, forgetProfile, hasOfflineProgress, keepProfile, openLocal, openOnline, savedProfile } from "./net";
+import type { Pack } from "../shared/content";
+import type { Profile } from "../shared/protocol";
+import core from "../content/core-1.json";
+
+// Start-up: find out who is playing, connect them to a room (or make one in
+// the browser if there is no connection), and hand over to the game.
+
+const pack = core as Pack;
+const canvas = document.getElementById("view") as HTMLCanvasElement;
+const hud = new Hud();
+const gfx = new Gfx(canvas);
+const input = new Input(canvas);
+const audio = new Audio();
+const game = new Game(gfx, hud, input, audio);
+(window as unknown as { __wesley: Game }).__wesley = game;
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1")) {
+  void navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+
+type Me = { profile: Profile; seed: number };
+
+async function whoAmI(): Promise<{ me: Me | null; reached: boolean; refused: boolean }> {
+  try {
+    const res = await fetch("/api/me", { cache: "no-store", credentials: "same-origin" });
+    if (res.status === 401) return { me: null, reached: true, refused: true };
+    if (!res.ok) return { me: null, reached: false, refused: false };
+    return { me: (await res.json()) as Me, reached: true, refused: false };
+  } catch {
+    return { me: null, reached: false, refused: false };
+  }
+}
+
+/** Progress made with no connection goes home before anything else. */
+async function bringHome(me: Me): Promise<Me> {
+  const local = savedProfile();
+  if (!hasOfflineProgress() || !local || local.profile.id !== me.profile.id) return me;
+  try {
+    const res = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(local.profile) });
+    if (res.ok) {
+      clearOfflineProgress();
+      return { ...me, profile: ((await res.json()) as { profile: Profile }).profile };
+    }
+  } catch {
+    /* still offline after all: try again next time */
+  }
+  return me;
+}
+
+function wireTools(link: Link): void {
+  hud.setTool("sound", audio.on);
+  hud.onTool("sound", () => hud.setTool("sound", audio.toggle()));
+  if (!link.online) return;
+  const media = new Media(() => game.profile?.id ?? "", (to, data) => link.send({ t: "rtc", to, data }));
+  game.media = media;
+  const people = () => game.debug().others.map((o) => ({ id: o.id, name: o.name }));
+  const sync = () => {
+    hud.setTool("cam", media.cam);
+    hud.setTool("mic", media.mic);
+    link.send({ t: "media", cam: media.cam, mic: media.mic });
+  };
+  hud.onTool("cam", () => void media.toggle("cam", people()).then(sync));
+  hud.onTool("mic", () => void media.toggle("mic", people()).then(sync));
+  addEventListener("pagehide", () => media.stop());
+}
+
+async function boot(): Promise<void> {
+  const { me, reached, refused } = await whoAmI();
+  if (refused) {
+    forgetProfile();
+    hud.cover("This is a private world. To come in you need an invite link from Wesley's family. Open your link on this device and you are in.");
+    return;
+  }
+  let who = me;
+  let online = reached && !!me;
+  if (!who) {
+    who = savedProfile();
+    online = false;
+    if (!who) {
+      hud.cover("The Atlas cannot reach home right now. Check the connection and open the game again.");
+      return;
+    }
+  } else {
+    who = await bringHome(who);
+    keepProfile(who.profile, who.seed);
+  }
+  const player = who;
+
+  hud.cover(online ? `Welcome back, ${player.profile.name}.` : `Welcome back, ${player.profile.name}. There is no connection, so you will explore on your own for now.`, () => {
+    audio.unlock();
+    hud.show();
+    const link: Link = online
+      ? openOnline((m) => game.onMessage(m), (state) => hud.setNet(state === "lost" ? "Lost the connection. Trying again…" : null))
+      : openLocal(player.profile, player.seed, pack, (m) => game.onMessage(m));
+    game.link = link;
+    wireTools(link);
+    game.start();
+    hud.uncover();
+  });
+}
+
+void boot();

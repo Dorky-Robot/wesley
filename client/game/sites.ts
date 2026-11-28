@@ -1,0 +1,441 @@
+import * as THREE from "three";
+import { type SiteDef, type Subject, SITE_RADIUS } from "../../shared/world";
+import type { SiteView } from "../../shared/protocol";
+import {
+  type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState,
+  type StonesSpec, type StonesState, type TargetsSpec, type TargetsState,
+  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, cellPos, fountainPos, stoneCenter, targetPos, traceBeam,
+} from "../../shared/challenges";
+import { mathAsk } from "../../shared/curriculum";
+import { disposeTree, makeFloorText, makeSprite, setSprite } from "../engine/gfx";
+import { type EchoModel, makeEcho } from "../engine/models";
+
+// Each site is a round stone floor with one challenge standing on it. The
+// floor and its beacon are always there; what stands on it is rebuilt
+// whenever the room hands down a new spec.
+
+export const SUBJECT_HEX: Record<Subject, number> = { math: 0x4d8dff, science: 0x35c46b, history: 0xf0a93a, art: 0xe35bb8 };
+export const SUBJECT_NAME: Record<Subject, string> = { math: "Math", science: "Science", history: "History", art: "Art" };
+
+const PARCH = { color: "#33261a", bg: "rgba(250,240,214,0.96)" };
+const flat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...extra });
+
+interface Inner {
+  group: THREE.Group;
+  update(view: SiteView): void;
+  tick(t: number, dt: number): void;
+}
+
+export class SitePlace {
+  readonly group = new THREE.Group();
+  private inner: Inner | null = null;
+  private specKey = "";
+  private beacon: THREE.Mesh;
+  private beaconMat: THREE.MeshBasicMaterial;
+  private crystals: THREE.Mesh[] = [];
+  view: SiteView | null = null;
+  collected = false;
+
+  constructor(readonly def: SiteDef) {
+    this.group.position.set(def.x, def.y, def.z);
+    const hex = SUBJECT_HEX[def.subject];
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(SITE_RADIUS, SITE_RADIUS + 0.7, 0.5, 56), flat(0xcfc8b8, { flatShading: false }));
+    floor.position.y = -0.2;
+    floor.receiveShadow = true;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(SITE_RADIUS - 0.25, 0.14, 6, 64), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.08;
+    this.group.add(floor, rim);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.6, 0.8), flat(0xa9a59b));
+      pillar.position.set(Math.sin(a) * (SITE_RADIUS - 0.9), 1.3, Math.cos(a) * (SITE_RADIUS - 0.9));
+      pillar.castShadow = true;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.3, roughness: 0.3 }));
+      gem.position.set(pillar.position.x, 3.1, pillar.position.z);
+      this.crystals.push(gem);
+      this.group.add(pillar, gem);
+    }
+    // a beam of light you can see from across the island
+    this.beaconMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 90, 12, 1, true), this.beaconMat);
+    this.beacon.position.y = 45;
+    this.group.add(this.beacon);
+  }
+
+  update(view: SiteView): void {
+    this.view = view;
+    const key = JSON.stringify(view.spec);
+    if (key !== this.specKey) {
+      this.specKey = key;
+      if (this.inner) disposeTree(this.inner.group);
+      this.inner = build(view, this.def);
+      this.group.add(this.inner.group);
+    }
+    this.inner!.update(view);
+  }
+
+  tick(t: number, dt: number, distance: number): void {
+    const done = this.collected;
+    // From afar a site is its beacon; up close the beacon steps aside for the puzzle.
+    this.beacon.visible = distance > SITE_RADIUS + 6;
+    if (this.inner) this.inner.group.visible = distance < 75;
+    this.beaconMat.color.setHex(done ? 0xffe08a : SUBJECT_HEX[this.def.subject]);
+    this.beaconMat.opacity = done ? 0.07 : 0.16 + Math.sin(t * 2 + this.def.index) * 0.06;
+    for (const g of this.crystals) {
+      g.rotation.y = t * 0.8;
+      (g.material as THREE.MeshStandardMaterial).emissiveIntensity = done ? 1.1 : 0.25;
+    }
+    this.inner?.tick(t, dt);
+  }
+
+  dispose(): void {
+    disposeTree(this.group);
+  }
+}
+
+function build(view: SiteView, def: SiteDef): Inner {
+  switch (view.spec.kind) {
+    case "stones": return stones(view.spec);
+    case "targets": return targets(view.spec);
+    case "mirrors": return mirrors(view.spec);
+    case "echo": return echo(view.spec);
+    case "mixing": return mixing(view.spec);
+  }
+}
+
+// ---- the rune path ----
+
+function stones(spec: StonesSpec): Inner {
+  const group = new THREE.Group();
+  const pit = new THREE.Mesh(new THREE.PlaneGeometry(STONES.cols * STONES.tile + 0.7, STONES.rows * STONES.tile + 0.7), new THREE.MeshBasicMaterial({ color: 0x1a1230 }));
+  pit.rotation.x = -Math.PI / 2;
+  pit.position.y = 0.07;
+  group.add(pit);
+  const start = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 2), flat(0xf3ecd9));
+  start.position.set(0, 0.1, STONES.startZ);
+  group.add(start);
+
+  const tiles: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; text: THREE.Mesh; fall: number }> = [];
+  const prompts: THREE.Sprite[] = [];
+  spec.rows.forEach((row, r) => {
+    row.options.forEach((opt, c) => {
+      const p = stoneCenter(c, r);
+      const m = flat(0xf1ecdf, { flatShading: false });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(STONES.tile - 0.24, 0.3, STONES.tile - 0.24), m);
+      mesh.position.set(p.x, 0.2, p.z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const text = makeFloorText(opt, opt.length > 4 ? 0.95 : 1.35, { color: "#1d1730" });
+      text.position.set(p.x, 0.37, p.z);
+      group.add(mesh, text);
+      tiles.push({ mesh, mat: m, text, fall: 0 });
+    });
+    const s = makeSprite(mathAsk(row), 1.0, PARCH);
+    s.position.set(-(STONES.cols * STONES.tile) / 2 - 3.6, 1.4, stoneCenter(0, r).z);
+    prompts.push(s);
+    group.add(s);
+  });
+
+  let state: StonesState = { lit: [], broken: [] };
+  return {
+    group,
+    update(view) {
+      state = view.state as StonesState;
+      tiles.forEach((t, i) => {
+        const r = Math.floor(i / STONES.cols);
+        const c = i % STONES.cols;
+        const lit = !!state.lit[r] && c === spec.rows[r]!.correct;
+        t.mat.color.setHex(lit ? 0x8be28f : 0xf1ecdf);
+        t.mat.emissive.setHex(lit ? 0x2f8f3a : 0x000000);
+      });
+      const next = state.lit.findIndex((l) => !l);
+      prompts.forEach((p, r) => {
+        p.material.opacity = state.lit[r] ? 0.35 : 1;
+        const big = r === next ? 1.45 : 0.95;
+        p.scale.set((p.scale.x / p.scale.y) * big, big, 1);
+      });
+    },
+    tick(_t, dt) {
+      tiles.forEach((t, i) => {
+        const broken = state.broken.includes(i);
+        t.fall += ((broken ? 1 : 0) - t.fall) * Math.min(1, dt * 6);
+        t.mesh.position.y = 0.2 - t.fall * 1.6;
+        t.mesh.rotation.z = t.fall * 0.6;
+        t.mesh.visible = t.fall < 0.97;
+        t.text.visible = t.fall < 0.3;
+      });
+    },
+  };
+}
+
+// ---- the totem range ----
+
+let ringTex: THREE.CanvasTexture | null = null;
+function rings(): THREE.CanvasTexture {
+  if (ringTex) return ringTex;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  ["#f4ecd8", "#d9483b", "#f4ecd8", "#d9483b", "#f7d21e"].forEach((col, i) => {
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(64, 64, 62 - i * 12.5, 0, Math.PI * 2);
+    g.fill();
+  });
+  ringTex = new THREE.CanvasTexture(c);
+  ringTex.colorSpace = THREE.SRGBColorSpace;
+  return ringTex;
+}
+
+function targets(spec: TargetsSpec): Inner {
+  const group = new THREE.Group();
+  const count = spec.rounds[0]!.options.length;
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.14, 20), flat(0xf3ecd9));
+  pad.position.set(0, 0.1, TARGETS.standZ);
+  group.add(pad);
+  const sign = makeSprite("…", 1.25, PARCH);
+  sign.position.set(0, 6.6, TARGETS.z);
+  group.add(sign);
+
+  const totems: Array<{ g: THREE.Group; face: THREE.MeshStandardMaterial; label: THREE.Sprite; shake: number }> = [];
+  for (let i = 0; i < count; i++) {
+    const p = targetPos(i, count);
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 7), flat(0x7a5536));
+    post.position.y = 1.1;
+    post.castShadow = true;
+    const face = new THREE.MeshStandardMaterial({ map: rings(), roughness: 0.8 });
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.2, 24), [flat(0x7a5536), face, face]);
+    disc.rotation.x = Math.PI / 2;
+    disc.position.y = 2.5;
+    disc.castShadow = true;
+    const label = makeSprite("?", 1.3, { color: "#2b2440", bg: "rgba(255,255,255,0.97)" });
+    label.position.y = 4.5;
+    g.add(post, disc, label);
+    g.position.set(p.x, 0, p.z);
+    group.add(g);
+    totems.push({ g, face, label, shake: 0 });
+  }
+
+  let last = "";
+  let outSeen = 0;
+  return {
+    group,
+    update(view) {
+      const st = view.state as TargetsState;
+      const round = spec.rounds[Math.min(st.round, spec.rounds.length - 1)]!;
+      const done = st.round >= spec.rounds.length;
+      setSprite(sign, done ? "Well shot!" : spec.math ? mathAsk(round) : round.prompt, 1.25, PARCH);
+      const key = `${st.round}`;
+      totems.forEach((t, i) => {
+        const out = st.out.includes(i);
+        setSprite(t.label, round.options[i]!, 1.3, { color: "#2b2440", bg: "rgba(255,255,255,0.97)" });
+        t.label.material.opacity = out || done ? 0.25 : 1;
+        t.face.color.setHex(out ? 0x777777 : 0xffffff);
+        if (key !== last || st.out.length > outSeen) t.shake = out || key !== last ? 1 : t.shake;
+      });
+      last = key;
+      outSeen = st.out.length;
+    },
+    tick(t, dt) {
+      totems.forEach((tt, i) => {
+        tt.shake = Math.max(0, tt.shake - dt * 2.5);
+        tt.g.rotation.z = Math.sin(t * 30) * 0.12 * tt.shake;
+        tt.g.position.y = Math.sin(t * 1.6 + i * 1.3) * 0.12;
+      });
+    },
+  };
+}
+
+// ---- the hall of light ----
+
+function mirrors(spec: MirrorsSpec): Inner {
+  const group = new THREE.Group();
+  const n = spec.n;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const p = cellPos(n, i, j);
+      const tile = new THREE.Mesh(new THREE.PlaneGeometry(MIRRORS.cell * 0.94, MIRRORS.cell * 0.94), new THREE.MeshStandardMaterial({ color: (i + j) % 2 ? 0xe9e3d3 : 0xdcd5c2, roughness: 1 }));
+      tile.rotation.x = -Math.PI / 2;
+      tile.position.set(p.x, 0.07, p.z);
+      tile.receiveShadow = true;
+      group.add(tile);
+    }
+  }
+  const src = cellPos(n, spec.source.i, spec.source.j);
+  const lamp = new THREE.Group();
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 8), flat(0x8d8f98));
+  stand.position.y = 0.5;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+  bulb.position.y = 1.2;
+  lamp.add(stand, bulb, new THREE.PointLight(0xffe9a0, 5, 8, 2));
+  lamp.position.set(src.x, 0, src.z);
+  group.add(lamp);
+
+  const cp = cellPos(n, spec.crystal.i, spec.crystal.j);
+  const crystalM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x4fd8ff, emissiveIntensity: 0.1, roughness: 0.15, metalness: 0.2, flatShading: true });
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.62), crystalM);
+  crystal.position.set(cp.x, 1.25, cp.z);
+  crystal.castShadow = true;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 0.5, 8), flat(0x8d8f98));
+  base.position.set(cp.x, 0.25, cp.z);
+  group.add(crystal, base);
+
+  const glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, metalness: 0.1, roughness: 0.15, emissive: 0x4f8fb5, emissiveIntensity: 0.45 });
+  const frames: THREE.Group[] = [];
+  for (const m of spec.mirrors) {
+    const p = cellPos(n, m.i, m.j);
+    const g = new THREE.Group();
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.3, 8), flat(0x7a5536));
+    foot.position.y = 0.15;
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.5, 0.1), glass);
+    pane.position.y = 1.1;
+    pane.castShadow = true;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.12, 0.16), flat(0xc9962b));
+    frame.position.y = 1.9;
+    g.add(foot, pane, frame);
+    g.position.set(p.x, 0, p.z);
+    group.add(g);
+    frames.push(g);
+  }
+
+  const beam = new THREE.Group();
+  group.add(beam);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff1a0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  let orient: number[] = [];
+  let hit = false;
+  return {
+    group,
+    update(view) {
+      const st = view.state as MirrorsState;
+      orient = st.orient;
+      const traced = traceBeam(spec, st);
+      hit = traced.hit;
+      for (const c of [...beam.children]) {
+        (c as THREE.Mesh).geometry.dispose();
+        beam.remove(c);
+      }
+      for (let k = 0; k + 1 < traced.cells.length; k++) {
+        const a = cellPos(n, traced.cells[k]!.i, traced.cells[k]!.j);
+        const b = cellPos(n, traced.cells[k + 1]!.i, traced.cells[k + 1]!.j);
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, len), beamMat);
+        seg.position.set((a.x + b.x) / 2, 1.2, (a.z + b.z) / 2);
+        seg.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+        beam.add(seg);
+      }
+    },
+    tick(t, dt) {
+      frames.forEach((g, i) => {
+        const want = orient[i] === 0 ? Math.PI / 4 : -Math.PI / 4;
+        g.rotation.y += (want - g.rotation.y) * Math.min(1, dt * 12);
+      });
+      crystal.rotation.y = t * (hit ? 2.5 : 0.5);
+      crystalM.emissiveIntensity += ((hit ? 2.2 : 0.1) - crystalM.emissiveIntensity) * Math.min(1, dt * 5);
+      beamMat.opacity = 0.7 + Math.sin(t * 8) * 0.15;
+    },
+  };
+}
+
+// ---- an Echo ----
+
+function echo(spec: EchoSpec): Inner {
+  const group = new THREE.Group();
+  const model: EchoModel = makeEcho(spec.echo.hue);
+  model.root.position.set(ECHO.x, 0, ECHO.z);
+  group.add(model.root);
+  const name = makeSprite(spec.echo.who, 0.85, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
+  name.position.set(ECHO.x, 3.9, ECHO.z);
+  model.root.scale.setScalar(1.3);
+  group.add(name);
+  // standing stones, half sunk, like something being forgotten
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI * (0.15 + i * 0.175);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.4 + (i % 2) * 0.8, 0.5), flat(0x9c988f));
+    st.position.set(Math.cos(a) * 6.5, 0.9, ECHO.z - Math.sin(a) * 5);
+    st.rotation.set(0.08 * (i - 2), -a + Math.PI / 2, 0.06 * (2 - i));
+    st.castShadow = true;
+    group.add(st);
+  }
+  let restored = false;
+  return {
+    group,
+    update(view) {
+      restored = view.solved;
+    },
+    tick(t) {
+      model.tick(t, restored);
+    },
+  };
+}
+
+// ---- the gray statue ----
+
+function mixing(spec: MixingSpec): Inner {
+  const group = new THREE.Group();
+  const jets: THREE.Mesh[] = [];
+  spec.paints.forEach((paint, i) => {
+    const p = fountainPos(i, spec.paints.length);
+    const hex = PAINT_HEX[paint]!;
+    const g = new THREE.Group();
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.5, 14), flat(0x9c988f));
+    basin.position.y = 0.25;
+    basin.receiveShadow = true;
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.25, 20), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.2, emissive: hex, emissiveIntensity: 0.25 }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.52;
+    const jet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.5, roughness: 0.3 }));
+    jets.push(jet);
+    const label = makeSprite(paint, 0.95, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
+    label.position.y = 2.7;
+    g.add(basin, pool, jet, label);
+    g.position.set(p.x, 0, p.z);
+    group.add(g);
+  });
+
+  const gray = 0xa7a39b;
+  const part = (geo: THREE.BufferGeometry, x: number, y: number, z = 0) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: gray, roughness: 0.7 }));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    return m;
+  };
+  const statue = new THREE.Group();
+  const plinth = part(new THREE.CylinderGeometry(1.5, 1.7, 0.6, 10), 0, 0.3);
+  const body = part(new THREE.CylinderGeometry(0.75, 1.0, 2.0, 8), 0, 1.6);
+  const head = part(new THREE.SphereGeometry(0.62, 12, 10), 0, 3.05);
+  const arms = new THREE.Group();
+  arms.add(part(new THREE.BoxGeometry(0.4, 1.4, 0.4), -1.05, 1.9), part(new THREE.BoxGeometry(0.4, 1.4, 0.4), 1.05, 1.9));
+  statue.add(plinth, body, head, arms);
+  group.add(statue);
+  const parts: THREE.Object3D[] = [body, head, arms];
+  const ask = makeSprite("?", 1.15, PARCH);
+  ask.position.y = 4.9;
+  group.add(ask);
+
+  const setColor = (o: THREE.Object3D, hex: number) =>
+    o.traverse((n) => {
+      const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.color) m.color.setHex(hex);
+    });
+  let pulse = 0;
+  let round = 0;
+  return {
+    group,
+    update(view) {
+      const st = view.state as MixingState;
+      if (st.round > round) pulse = 1;
+      round = st.round;
+      parts.forEach((p, i) => setColor(p, i < st.round ? PAINT_HEX[spec.rounds[i]!.want]! : gray));
+      const r = spec.rounds[st.round];
+      const short = r ? r.ask.replace("Paint me ", "").replace(" on the color wheel", "").replace("the ", "") : "Thank you!";
+      setSprite(ask, short, 1.15, PARCH);
+    },
+    tick(t, dt) {
+      jets.forEach((j, i) => (j.position.y = 1.1 + Math.abs(Math.sin(t * 2.4 + i)) * 0.7));
+      pulse = Math.max(0, pulse - dt * 1.5);
+      statue.scale.setScalar(1 + Math.sin(pulse * Math.PI) * 0.12);
+    },
+  };
+}

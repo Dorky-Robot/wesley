@@ -1,0 +1,464 @@
+import type { PageInfo } from "../../shared/challenges";
+import { PAINT_HEX, mixName } from "../../shared/challenges";
+import { level } from "../../shared/curriculum";
+import { type Profile, MAX_HP } from "../../shared/protocol";
+import { type Subject, type WorldDef, SEA_LEVEL } from "../../shared/world";
+import { SUBJECT_HEX, SUBJECT_NAME } from "../game/sites";
+
+// Everything on the screen that is not the world: hearts, the banner, the
+// little map, talking, and the Atlas book.
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+
+const SKILL_NAMES: Record<string, string> = {
+  "math.multiply": "Multiplying", "math.divide": "Dividing", "math.multiples": "Multiples", "math.patterns": "Number patterns",
+  "math.addsub": "Adding and subtracting", "math.rounding": "Rounding", "math.area": "Area and perimeter",
+  "math.fractions": "Fractions", "math.placevalue": "Place value",
+  "sci.light": "Light", "sci.matter": "States of matter", "sci.life": "Living things", "sci.forces": "Forces and machines",
+  "sci.energy": "Energy", "sci.earth": "Earth", "sci.space": "Space",
+  "art.mix.secondary": "Mixing colors", "art.mix.tint": "Tints and shades", "art.complement": "Opposite colors",
+  "art.color": "Color", "art.elements": "Elements of art", "art.forms": "Kinds of art", "art.artists": "Artists",
+  "hist.egypt": "Ancient Egypt", "hist.greece": "Ancient Greece", "hist.rome": "Ancient Rome", "hist.china": "Ancient China",
+  "hist.maya": "The Maya", "hist.mali": "The Mali Empire", "hist.us": "Early America", "hist.explore": "Maps and explorers",
+};
+
+export interface DialogChoice { label: string; pick(): void; next?: boolean }
+
+export class Hud {
+  private sayTimer = 0;
+  private bannerText = "";
+  private titleTimer = 0;
+  private mapImage: HTMLCanvasElement | null = null;
+  private choices: DialogChoice[] = [];
+  private installEvent: (Event & { prompt(): Promise<void> }) | null = null;
+  onChat: (text: string) => void = () => {};
+  onLook: (name: string, hue: number) => void = () => {};
+  onTyping: (typing: boolean) => void = () => {};
+  onAtlas: () => void = () => {};
+
+  constructor() {
+    $("atlas-close").onclick = () => this.closeAtlas();
+    $("tool-atlas").onclick = () => this.onAtlas();
+    $("minimap").onclick = () => this.onAtlas();
+    $("tool-chat").onclick = () => this.openChat();
+    const form = $<HTMLFormElement>("chatform");
+    const input = $<HTMLInputElement>("chatinput");
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (text) this.onChat(text);
+      input.value = "";
+      this.closeChat();
+    };
+    input.onblur = () => this.closeChat();
+    input.onkeydown = (e) => {
+      if (e.key === "Escape") this.closeChat();
+      e.stopPropagation();
+    };
+    $("pagecard-ok").onclick = () => ($("pagecard").hidden = true);
+    addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      this.installEvent = e as Event & { prompt(): Promise<void> };
+      $("me-install").hidden = false;
+    });
+    $("me-install").onclick = () => void this.installEvent?.prompt();
+  }
+
+  show(): void {
+    $("hud").hidden = false;
+  }
+
+  // ---- the cover ----
+
+  cover(text: string, play?: () => void): void {
+    $("cover").classList.remove("gone");
+    $("cover-text").textContent = text;
+    const b = $("cover-play");
+    b.hidden = !play;
+    if (play) {
+      b.onclick = () => {
+        b.hidden = true;
+        play();
+      };
+    }
+  }
+  uncover(): void {
+    $("cover").classList.add("gone");
+  }
+
+  // ---- the top row ----
+
+  setStats(hp: number, coins: number, pagesHere: number, pagesOnIsland: number, brush: string[]): void {
+    const hearts = $("hearts");
+    let html = "";
+    for (let i = 0; i < MAX_HP / 2; i++) html += `<i class="${hp >= i * 2 + 2 ? "" : hp === i * 2 + 1 ? "half" : "empty"}"></i>`;
+    if (hearts.innerHTML !== html) hearts.innerHTML = html;
+    const c = $("coins").querySelector("b")!;
+    if (c.textContent !== String(coins)) c.textContent = String(coins);
+    const p = $("pages").querySelector("b")!;
+    const pt = `${pagesHere}/${pagesOnIsland}`;
+    if (p.textContent !== pt) p.textContent = pt;
+    const blade = $("blade");
+    blade.hidden = brush.length === 0;
+    if (brush.length) {
+      const made = mixName(brush);
+      const text = `${brush.map((b) => `<i style="background:${hex(PAINT_HEX[b]!)}"></i>`).join(" + ")}${brush.length > 1 ? ` = <i style="background:${hex(PAINT_HEX[made]!)}"></i> ${made}` : ` ${made}`}`;
+      if (blade.innerHTML !== text) blade.innerHTML = text;
+    }
+  }
+
+  setBanner(text: string | null): void {
+    if (this.titleTimer > 0) return;
+    const el = $("banner");
+    const t = text ?? "";
+    if (t === this.bannerText) return;
+    this.bannerText = t;
+    el.classList.remove("title");
+    el.hidden = !t;
+    el.textContent = t;
+  }
+
+  /** The island's name, large, for a few seconds on arrival. */
+  title(text: string): void {
+    const el = $("banner");
+    el.hidden = false;
+    el.classList.add("title");
+    el.textContent = text;
+    this.bannerText = "\u0000";
+    this.titleTimer = 3.2;
+  }
+
+  setCompass(angle: number | null, text: string): void {
+    const el = $("compass");
+    el.hidden = angle === null;
+    if (angle === null) return;
+    $("needle").style.transform = `rotate(${angle}rad)`;
+    const t = $("compass-text");
+    if (t.textContent !== text) t.textContent = text;
+  }
+
+  setNet(text: string | null): void {
+    $("net").hidden = !text;
+    if (text) $("net").textContent = text;
+  }
+
+  setTool(id: "cam" | "mic" | "sound", on: boolean): void {
+    const b = $(`tool-${id}`);
+    b.classList.toggle("on", on && id !== "sound");
+    b.classList.toggle("off", !on && id === "sound");
+  }
+  onTool(id: "cam" | "mic" | "sound", fn: () => void): void {
+    $(`tool-${id}`).onclick = fn;
+  }
+  /** Calls need other people: hide the buttons when playing alone and offline. */
+  showCallTools(show: boolean): void {
+    $("tool-cam").hidden = !show;
+    $("tool-mic").hidden = !show;
+    $("tool-chat").hidden = !show;
+  }
+
+  // ---- words ----
+
+  say(text: string, good: boolean, who?: string): void {
+    const el = $("say");
+    el.hidden = false;
+    el.classList.toggle("good", good);
+    el.innerHTML = "";
+    if (who) el.appendChild(Object.assign(document.createElement("b"), { textContent: who }));
+    el.appendChild(document.createTextNode(text));
+    // re-run the entrance so a second message is noticed
+    el.style.animation = "none";
+    void el.offsetWidth;
+    el.style.animation = "";
+    this.sayTimer = Math.min(9, 3 + text.length * 0.055);
+  }
+
+  setAction(label: string | null): void {
+    const el = $("act");
+    el.hidden = !label;
+    if (label && el.dataset.label !== label) {
+      el.dataset.label = label;
+      el.innerHTML = `<kbd>E</kbd>${label}`;
+    }
+  }
+
+  chatLine(name: string, text: string): void {
+    const log = $("chatlog");
+    const div = document.createElement("div");
+    div.appendChild(Object.assign(document.createElement("b"), { textContent: name }));
+    div.appendChild(document.createTextNode(text));
+    log.appendChild(div);
+    while (log.children.length > 6) log.firstElementChild!.remove();
+    setTimeout(() => div.classList.add("old"), 9000);
+    setTimeout(() => div.remove(), 10200);
+  }
+  openChat(): void {
+    $("chatform").hidden = false;
+    this.onTyping(true);
+    $<HTMLInputElement>("chatinput").focus();
+  }
+  closeChat(): void {
+    if ($("chatform").hidden) return;
+    $("chatform").hidden = true;
+    this.onTyping(false);
+    $<HTMLInputElement>("chatinput").blur();
+  }
+
+  floater(text: string, sx: number, sy: number, color = "#fff"): void {
+    const s = document.createElement("span");
+    s.textContent = text;
+    s.style.left = `${sx}px`;
+    s.style.top = `${sy}px`;
+    s.style.color = color;
+    $("floaters").appendChild(s);
+    setTimeout(() => s.remove(), 1300);
+  }
+
+  flash(white = false): void {
+    const f = $("flash");
+    f.classList.toggle("white", white);
+    f.classList.add("on");
+    requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("on")));
+  }
+
+  // ---- talking ----
+
+  get talking(): boolean {
+    return !$("dialog").hidden;
+  }
+  get busy(): boolean {
+    return this.talking || !$("atlas").hidden || !$("pagecard").hidden || !$("chatform").hidden;
+  }
+
+  dialog(who: string, where: string, hue: number, text: string, choices: DialogChoice[]): void {
+    $("dialog").hidden = false;
+    $("dialog-who").textContent = who;
+    $("dialog-where").textContent = where;
+    $("dialog-face").style.background = `radial-gradient(circle at 35% 30%, hsl(${hue * 360} 80% 82%), hsl(${hue * 360} 65% 52%))`;
+    $("dialog-text").textContent = text;
+    const box = $("dialog-choices");
+    box.innerHTML = "";
+    this.choices = choices;
+    choices.forEach((c, i) => {
+      const b = document.createElement("button");
+      if (c.next) b.className = "next";
+      else b.appendChild(Object.assign(document.createElement("kbd"), { textContent: String(i + 1) }));
+      b.appendChild(document.createTextNode(c.label));
+      b.onclick = () => c.pick();
+      box.appendChild(b);
+    });
+  }
+  closeDialog(): void {
+    $("dialog").hidden = true;
+    this.choices = [];
+  }
+
+  /** Returns true when the key was for a dialog, the page card or the Atlas. */
+  key(k: string): boolean {
+    if (!$("pagecard").hidden) {
+      if (k === "Enter" || k === " " || k === "e" || k === "Escape") $("pagecard").hidden = true;
+      return true;
+    }
+    if (this.talking) {
+      const n = Number(k);
+      const only = this.choices.length === 1 ? this.choices[0] : undefined;
+      if (only && (k === "Enter" || k === " " || k === "e")) only.pick();
+      else if (n >= 1 && n <= this.choices.length) this.choices[n - 1]!.pick();
+      return true;
+    }
+    if (!$("atlas").hidden) {
+      if (k === "Escape" || k === "m") this.closeAtlas();
+      return true;
+    }
+    if (k === "m") {
+      this.onAtlas();
+      return true;
+    }
+    if (k === "Enter" || k === "t") {
+      if (!$("tool-chat").hidden) this.openChat();
+      return true;
+    }
+    return false;
+  }
+
+  pageCard(page: PageInfo, first: boolean, coins: number, more: string): void {
+    $("pagecard").hidden = false;
+    const tag = $("pagecard-tag");
+    tag.textContent = first ? `${SUBJECT_NAME[page.subject]} page found` : "Practice";
+    tag.style.background = hex(SUBJECT_HEX[page.subject]);
+    $("pagecard-title").textContent = first ? page.title : "Well done!";
+    $("pagecard-fact").textContent = page.fact;
+    $("pagecard-more").textContent = `+${coins} coins${more ? `  ·  ${more}` : ""}`;
+  }
+
+  // ---- maps ----
+
+  setWorld(world: WorldDef): void {
+    const c = document.createElement("canvas");
+    c.width = c.height = world.res;
+    const g = c.getContext("2d")!;
+    const img = g.createImageData(world.res, world.res);
+    const p = world.palette;
+    for (let k = 0; k < world.heights.length; k++) {
+      const h = world.heights[k]!;
+      let r: number, gg: number, b: number;
+      if (h < SEA_LEVEL) {
+        const t = Math.min(1, -h / 2.5);
+        [r, gg, b] = [p.water[0] + (p.waterDeep[0] - p.water[0]) * t, p.water[1] + (p.waterDeep[1] - p.water[1]) * t, p.water[2] + (p.waterDeep[2] - p.water[2]) * t];
+      } else if (h < 1) [r, gg, b] = p.sand;
+      else {
+        const m = world.moisture[k]! > 0.55 ? p.forest : p.grass;
+        const shade = 0.85 + Math.min(0.25, h * 0.025);
+        [r, gg, b] = [m[0] * shade, m[1] * shade, m[2] * shade];
+      }
+      img.data[k * 4] = Math.pow(r, 1 / 2.2) * 255;
+      img.data[k * 4 + 1] = Math.pow(gg, 1 / 2.2) * 255;
+      img.data[k * 4 + 2] = Math.pow(b, 1 / 2.2) * 255;
+      img.data[k * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    this.mapImage = c;
+  }
+
+  drawMap(canvas: HTMLCanvasElement, world: WorldDef, profile: Profile, me: { x: number; z: number; yaw: number }, others: Array<{ x: number; z: number; hue: number }>, big: boolean): void {
+    if (!this.mapImage) return;
+    const g = canvas.getContext("2d")!;
+    const S = canvas.width;
+    g.imageSmoothingEnabled = true;
+    g.drawImage(this.mapImage, 0, 0, S, S);
+    const to = (x: number, z: number): [number, number] => [((x + world.size / 2) / world.size) * S, ((z + world.size / 2) / world.size) * S];
+    const dot = (x: number, z: number, r: number, fill: string, ring = "#fff") => {
+      const [px, py] = to(x, z);
+      g.beginPath();
+      g.arc(px, py, r, 0, Math.PI * 2);
+      g.fillStyle = fill;
+      g.fill();
+      g.lineWidth = big ? 3 : 2;
+      g.strokeStyle = ring;
+      g.stroke();
+    };
+    for (const s of world.sites) {
+      const got = !!profile.pages[s.key];
+      dot(s.x, s.z, big ? 13 : 6.5, got ? "#ffe08a" : hex(SUBJECT_HEX[s.subject]), got ? "#b8862b" : "#fff");
+      if (big) {
+        const [px, py] = to(s.x, s.z);
+        g.fillStyle = got ? "#6b4a10" : "#fff";
+        g.font = "900 15px ui-rounded, system-ui, sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(got ? "✓" : "?", px, py + 1);
+      }
+    }
+    const [gx, gy] = to(world.gate.x, world.gate.z);
+    g.fillStyle = profile.unlocked > world.realm ? "#7fe8ff" : "#d9d9de";
+    g.strokeStyle = "#33261a";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.rect(gx - (big ? 8 : 4), gy - (big ? 10 : 5), big ? 16 : 8, big ? 20 : 10);
+    g.fill();
+    g.stroke();
+    for (const o of others) dot(o.x, o.z, big ? 7 : 4, `hsl(${o.hue * 360} 62% 50%)`);
+    const [mx, my] = to(me.x, me.z);
+    g.save();
+    g.translate(mx, my);
+    g.rotate(Math.PI - me.yaw);
+    g.beginPath();
+    const a = big ? 13 : 8;
+    g.moveTo(0, -a);
+    g.lineTo(a * 0.7, a * 0.8);
+    g.lineTo(0, a * 0.35);
+    g.lineTo(-a * 0.7, a * 0.8);
+    g.closePath();
+    g.fillStyle = "#fff";
+    g.strokeStyle = "#16233a";
+    g.lineWidth = big ? 3 : 2;
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
+
+  // ---- the Atlas ----
+
+  get atlasOpen(): boolean {
+    return !$("atlas").hidden;
+  }
+
+  openAtlas(world: WorldDef, profile: Profile, me: { x: number; z: number; yaw: number }, others: Array<{ x: number; z: number; hue: number }>): void {
+    $("atlas").hidden = false;
+    $("atlas-title").textContent = `The Lost Atlas  ·  ${world.name}`;
+    this.drawMap($<HTMLCanvasElement>("atlas-map"), world, profile, me, others, true);
+    const subjects: Subject[] = ["math", "science", "history", "art"];
+    $("atlas-legend").innerHTML =
+      subjects.map((s) => `<span><i style="background:${hex(SUBJECT_HEX[s])}"></i>${SUBJECT_NAME[s]}</span>`).join("") +
+      `<span><i style="background:#ffe08a"></i>Page found</span>`;
+
+    const pages = $("atlas-pages");
+    pages.innerHTML = "";
+    const keys = Object.keys(profile.pages).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    if (!keys.length) pages.innerHTML = `<p class="empty">Nothing yet. Follow the red needle to a place the Hush has blanked.</p>`;
+    for (const k of keys) {
+      const p = profile.pages[k]!;
+      const div = document.createElement("div");
+      div.className = "entry";
+      div.style.borderLeftColor = hex(SUBJECT_HEX[p.subject]);
+      div.appendChild(Object.assign(document.createElement("b"), { textContent: p.title }));
+      div.appendChild(Object.assign(document.createElement("span"), { textContent: p.fact }));
+      pages.appendChild(div);
+    }
+
+    const skills = $("atlas-skills");
+    skills.innerHTML = "";
+    const names = Object.keys(profile.mastery).filter((s) => SKILL_NAMES[s]).sort();
+    if (!names.length) skills.innerHTML = `<p class="empty">Your skills will show up here as you use them.</p>`;
+    for (const s of names) {
+      const lv = level(profile.mastery, s);
+      const row = document.createElement("div");
+      row.className = "skill";
+      row.innerHTML = `<span></span><em>${"★".repeat(lv + 1)}${"☆".repeat(2 - lv)}</em>`;
+      row.firstElementChild!.textContent = SKILL_NAMES[s]!;
+      skills.appendChild(row);
+    }
+
+    const name = $<HTMLInputElement>("me-name");
+    name.value = profile.name;
+    let hue = profile.hue;
+    const commit = () => this.onLook(name.value, hue);
+    name.onchange = commit;
+    name.onfocus = () => this.onTyping(true);
+    name.onblur = () => this.onTyping(false);
+    name.onkeydown = (e) => e.stopPropagation();
+    const hues = $("me-hues");
+    hues.innerHTML = "";
+    for (const h of [0.0, 0.08, 0.14, 0.33, 0.48, 0.58, 0.72, 0.88]) {
+      const b = document.createElement("button");
+      b.style.background = `hsl(${h * 360} 62% 50%)`;
+      b.classList.toggle("on", Math.abs(h - profile.hue) < 0.01);
+      b.onclick = () => {
+        hue = h;
+        hues.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
+        b.classList.add("on");
+        commit();
+      };
+      hues.appendChild(b);
+    }
+  }
+  closeAtlas(): void {
+    $("atlas").hidden = true;
+    this.onTyping(false);
+  }
+
+  tick(dt: number): void {
+    if (this.sayTimer > 0) {
+      this.sayTimer -= dt;
+      if (this.sayTimer <= 0) $("say").hidden = true;
+    }
+    if (this.titleTimer > 0) {
+      this.titleTimer -= dt;
+      if (this.titleTimer <= 0) {
+        this.bannerText = "\u0001";
+        this.setBanner(null);
+      }
+    }
+  }
+}

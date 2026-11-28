@@ -1,0 +1,900 @@
+import * as THREE from "three";
+import { type SiteDef, type WorldDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld, realmName, siteAt } from "../../shared/world";
+import {
+  type EchoSpec, type EchoState, type MirrorsSpec, type TargetsSpec, type TargetsState,
+  ECHO, banner, cellPos, targetPos,
+} from "../../shared/challenges";
+import { type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, Anim, MAX_HP } from "../../shared/protocol";
+import type { PageInfo } from "../../shared/challenges";
+import { type Gfx, disposeTree, makeSprite } from "../engine/gfx";
+import { type Props, type Village, buildGrass, buildGround, buildProps, buildSky, buildVillage, buildWater } from "../engine/land";
+import { type EchoModel, type Hero, type Murk, makeArrow, makeEcho, makeHero, makeMurk } from "../engine/models";
+import type { Audio } from "../audio";
+import type { Link } from "../net";
+import { keepProfile } from "../net";
+import type { Hud } from "../ui/hud";
+import type { Media } from "../rtc/media";
+import { Fx } from "./fx";
+import type { Input } from "./input";
+import { SUBJECT_HEX, SUBJECT_NAME, SitePlace } from "./sites";
+
+// The game as the player sees it: it draws what the room says is true, moves
+// the player's own body, and turns taps and keys into messages for the room.
+
+interface Other { view: PlayerView; hero: Hero; x: number; z: number; yaw: number; tag: THREE.Sprite; swing: number; bubble: THREE.Sprite | null; bubbleFor: number; face: THREE.Mesh | null }
+interface Foe { view: EnemyView; model: Murk; x: number; z: number; yaw: number }
+interface Shot { id: number | null; mesh: THREE.Group; x: number; z: number; dx: number; dz: number; left: number }
+
+const lerpAngle = (a: number, b: number, k: number) => {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * Math.min(1, k);
+};
+
+export class Game {
+  link: Link | null = null;
+  media: Media | null = null;
+  profile: Profile | null = null;
+  private world: WorldDef | null = null;
+  private land = new THREE.Group();
+  private things = new THREE.Group();
+  private fx = new Fx();
+  private water: ReturnType<typeof buildWater> | null = null;
+  private sky: ReturnType<typeof buildSky> | null = null;
+  private grass: ReturnType<typeof buildGrass> | null = null;
+  private village: Village | null = null;
+  private props: Props | null = null;
+  private keeper: EchoModel | null = null;
+  private sites: SitePlace[] = [];
+  private solid: Array<{ x: number; z: number; r: number }> = [];
+  private others = new Map<string, Other>();
+  private foes = new Map<number, Foe>();
+  private drops = new Map<number, THREE.Mesh>();
+  private shots: Shot[] = [];
+  private aim: THREE.Mesh;
+  private hero: Hero;
+  private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, brush: [] as string[], swing: 0, draw: 0, fire: false, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0 };
+  private t = 0;
+  private last = 0;
+  private moveIn = 0;
+  private mapIn = 0;
+  private cam = new THREE.Vector3();
+  private look = new THREE.Vector3();
+  private talk: { site: number; stage: "intro" | "ask" | "wait" | "reply"; line: number } | null = null;
+  private pendingPage: (() => void) | null = null;
+  private act: (() => void) | null = null;
+  private started = false;
+
+  constructor(private gfx: Gfx, private hud: Hud, private input: Input, private audio: Audio) {
+    gfx.scene.add(this.land, this.things, this.fx.group);
+    this.hero = makeHero(0.58);
+    gfx.scene.add(this.hero.root);
+    this.aim = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.aim.rotation.x = -Math.PI / 2;
+    this.aim.visible = false;
+    const holder = new THREE.Group();
+    holder.add(this.aim);
+    holder.name = "aim";
+    gfx.scene.add(holder);
+
+    hud.onChat = (text) => this.link?.send({ t: "chat", text });
+    hud.onLook = (name, hue) => this.link?.send({ t: "look", name, hue });
+    hud.onTyping = (typing) => (input.typing = typing);
+    hud.onAtlas = () => this.openAtlas();
+    input.onKey = (k) => hud.key(k);
+  }
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.last = performance.now();
+    const loop = (now: number) => {
+      this.frame(now);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ---- building an island ----
+
+  private build(seed: number, realm: number): void {
+    for (const c of [...this.land.children]) disposeTree(c);
+    this.sites = [];
+    const world = generateWorld(seed, realm);
+    this.world = world;
+    this.gfx.setPalette(world.palette);
+    this.water = buildWater(world);
+    this.sky = buildSky(world, this.gfx.sunDir);
+    this.grass = buildGrass(world, this.gfx.high);
+    this.village = buildVillage(world);
+    this.props = buildProps(world);
+    this.land.add(buildGround(world), this.water.mesh, this.sky.group, this.props.group, this.grass.mesh, this.village.group);
+    this.sites = world.sites.map((def) => new SitePlace(def));
+    for (const s of this.sites) this.land.add(s.group);
+    // the keeper of the village fire, who knows where to go next
+    this.keeper = makeEcho(0.12);
+    this.keeper.root.position.set(world.spawn.x + 3.2, world.spawn.y, world.spawn.z - 1.5);
+    this.land.add(this.keeper.root);
+    this.hud.setWorld(world);
+    this.resolid();
+  }
+
+  /** Everything that stands in the way, besides trees and rocks. */
+  private resolid(): void {
+    const w = this.world!;
+    const solid = [...(this.village?.solid ?? []), { x: w.spawn.x + 3.2, z: w.spawn.z - 1.5, r: 0.7 }];
+    for (const s of this.sites) {
+      const { x, z } = s.def;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        solid.push({ x: x + Math.sin(a) * (SITE_RADIUS - 0.9), z: z + Math.cos(a) * (SITE_RADIUS - 0.9), r: 0.6 });
+      }
+      const spec = s.view?.spec;
+      if (!spec) continue;
+      if (spec.kind === "echo") solid.push({ x: x + ECHO.x, z: z + ECHO.z, r: 0.8 });
+      if (spec.kind === "mixing") solid.push({ x, z, r: 1.7 });
+      if (spec.kind === "targets") {
+        const n = spec.rounds[0]!.options.length;
+        for (let i = 0; i < n; i++) {
+          const p = targetPos(i, n);
+          solid.push({ x: x + p.x, z: z + p.z, r: 0.5 });
+        }
+      }
+      if (spec.kind === "mirrors") {
+        for (const m of spec.mirrors) {
+          const p = cellPos(spec.n, m.i, m.j);
+          solid.push({ x: x + p.x, z: z + p.z, r: 0.45 });
+        }
+        const c = cellPos(spec.n, spec.crystal.i, spec.crystal.j);
+        solid.push({ x: x + c.x, z: z + c.z, r: 0.6 });
+      }
+    }
+    this.solid = solid;
+  }
+
+  // ---- what the room tells us ----
+
+  onMessage(m: ServerMsg): void {
+    switch (m.t) {
+      case "welcome": {
+        this.setProfile(m.profile, m.seed);
+        if (!this.world || this.world.seed !== m.seed || this.world.realm !== m.realm) this.build(m.seed, m.realm);
+        for (const c of [...this.things.children]) disposeTree(c);
+        this.others.clear();
+        this.foes.clear();
+        this.drops.clear();
+        this.shots = [];
+        this.me.id = m.you;
+        const mine = m.players.find((p) => p.id === m.you)!;
+        Object.assign(this.me, { x: mine.x, z: mine.z, yaw: mine.yaw, hp: mine.hp, brush: mine.brush, swing: 0, draw: 0, dash: 0 });
+        this.me.y = heightAt(this.world!, mine.x, mine.z);
+        this.cam.set(0, 0, 0);
+        for (const s of m.sites) this.siteChanged(s);
+        this.syncPlayers(m.players);
+        this.syncFoes(m.enemies);
+        this.syncDrops(m.drops);
+        this.hud.title(this.world!.name);
+        this.hud.setNet(m.online ? null : "Playing offline. Your progress will be saved here.");
+        this.hud.showCallTools(m.online);
+        this.closeTalk();
+        this.intro();
+        return;
+      }
+      case "snap":
+        this.syncPlayers(m.players);
+        this.syncFoes(m.enemies);
+        this.syncDrops(m.drops);
+        return;
+      case "join":
+        this.syncPlayers([m.player], true);
+        return;
+      case "leave":
+        this.dropOther(m.id);
+        this.peopleChanged();
+        return;
+      case "site":
+        return this.siteChanged(m.site);
+      case "zap":
+        this.me.x = m.x;
+        this.me.z = m.z;
+        this.me.draw = 0;
+        this.me.brush = [];
+        this.hud.flash(true);
+        this.audio.play("zap");
+        if (m.why === "fainted") this.hud.say("You fainted. The village fire brought you back.", false);
+        return;
+      case "hurt": {
+        this.me.hp = m.hp;
+        this.hud.flash();
+        this.audio.play("hurt");
+        const d = Math.hypot(this.me.x - m.x, this.me.z - m.z) || 1;
+        this.me.dash = 0.12;
+        this.me.dashX = ((this.me.x - m.x) / d) * 0.7;
+        this.me.dashZ = ((this.me.z - m.z) / d) * 0.7;
+        return;
+      }
+      case "struck": {
+        const y = heightAt(this.world!, m.x, m.z) + 0.8;
+        this.fx.burst(m.x, y, m.z, m.dead ? 0x6b5a8a : 0xffffff, m.dead ? 18 : 7);
+        this.audio.play(m.dead ? "poof" : "hit");
+        return;
+      }
+      case "arrow": {
+        if (m.by === this.me.id) {
+          const mine = this.shots.find((s) => s.id === null);
+          if (mine) mine.id = m.id;
+          return;
+        }
+        this.addShot(m.id, m.x, m.z, m.yaw);
+        return;
+      }
+      case "arrowEnd": {
+        const s = this.shots.find((x) => x.id === m.id);
+        if (s) {
+          s.left = 0;
+          if (m.hit) this.fx.burst(m.x, s.mesh.position.y, m.z, 0xfff1a0, 6, 3);
+        }
+        return;
+      }
+      case "swung": {
+        const o = this.others.get(m.by);
+        if (o) o.swing = 0.3;
+        return;
+      }
+      case "say": {
+        this.audio.play(m.good ? "right" : "wrong");
+        if (m.who && this.talk && this.talk.site === m.site) return this.reply(m.text, m.good);
+        this.hud.say(m.text, m.good, m.who);
+        return;
+      }
+      case "page": {
+        const site = this.sites.find((s) => s.def.key === m.key);
+        if (site && this.world) {
+          this.fx.ring(site.def.x, site.def.y, site.def.z, SUBJECT_HEX[site.def.subject]);
+          this.fx.burst(site.def.x, site.def.y + 2, site.def.z, 0xffe08a, 40, 8);
+        }
+        const show = () => {
+          this.audio.play("page");
+          const left = this.world ? this.world.pagesToLeave - this.pagesHere() : 0;
+          const more = m.unlocked ? "The gate in the village has opened!" : m.first && left > 0 ? `${left} more to open the gate` : "";
+          this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more);
+        };
+        if (this.hud.talking) this.pendingPage = show;
+        else show();
+        return;
+      }
+      case "pickup": {
+        this.audio.play("coin");
+        this.floatAt(m.kind === "coin" ? "+coin" : "+heart", m.x, m.z, m.kind === "coin" ? "#ffe08a" : "#ff8a8a");
+        return;
+      }
+      case "profile":
+        return this.setProfile(m.profile, this.world?.seed ?? 0);
+      case "chat": {
+        this.hud.chatLine(m.name, m.text);
+        this.audio.play("talk");
+        const o = this.others.get(m.from);
+        if (o) {
+          if (o.bubble) disposeTree(o.bubble);
+          o.bubble = makeSprite(m.text.length > 42 ? `${m.text.slice(0, 40)}…` : m.text, 0.55, { color: "#33261a", bg: "rgba(255,255,255,0.96)" });
+          o.bubble.position.y = 3.1;
+          o.hero.root.add(o.bubble);
+          o.bubbleFor = 5;
+        }
+        return;
+      }
+      case "rtc": {
+        const o = this.others.get(m.from);
+        void this.media?.onSignal(m.from, o?.view.name ?? "Friend", m.data as never);
+        return;
+      }
+      case "full":
+        this.hud.cover("That island is full right now. Try again in a little while.");
+        return;
+    }
+  }
+
+  private setProfile(p: Profile, seed: number): void {
+    this.profile = p;
+    this.hero.setHue(p.hue);
+    if (seed) keepProfile(p, seed);
+    for (const s of this.sites) s.collected = !!p.pages[s.def.key];
+    this.village?.setGateOpen(!!this.world && p.unlocked > this.world.realm);
+  }
+
+  private pagesHere(): number {
+    if (!this.profile || !this.world) return 0;
+    return Object.keys(this.profile.pages).filter((k) => k.startsWith(`r${this.world!.realm}s`)).length;
+  }
+
+  private siteChanged(v: SiteView): void {
+    const s = this.sites[v.index];
+    if (!s) return;
+    const before = s.view;
+    s.update(v);
+    s.collected = !!this.profile?.pages[s.def.key];
+    if (!before || before.spec !== v.spec) this.resolid();
+    if (before && v.spec.kind === "mirrors" && JSON.stringify(before.state) !== JSON.stringify(v.state)) this.audio.play("flip");
+    if (before && v.spec.kind === "stones" && !v.solved) {
+      const lit = (x: SiteView) => (x.state as { lit: boolean[] }).lit.filter(Boolean).length;
+      if (before.spec.kind === "stones" && lit(v) > lit(before)) this.audio.play("right");
+    }
+    if (before && v.spec.kind === "targets" && (v.state as TargetsState).round > (before.state as TargetsState).round) this.audio.play("right");
+  }
+
+  // ---- other people, Murks, coins ----
+
+  private peopleChanged(): void {
+    this.media?.setPeople([...this.others.values()].map((o) => ({ id: o.view.id, name: o.view.name })));
+  }
+
+  private dropOther(id: string): void {
+    const o = this.others.get(id);
+    if (!o) return;
+    disposeTree(o.hero.root);
+    this.others.delete(id);
+  }
+
+  private syncPlayers(list: PlayerView[], partial = false): void {
+    let changed = false;
+    const seen = new Set<string>();
+    for (const v of list) {
+      if (v.id === this.me.id) {
+        this.me.hp = v.hp;
+        this.me.brush = v.brush;
+        continue;
+      }
+      seen.add(v.id);
+      let o = this.others.get(v.id);
+      if (!o) {
+        const hero = makeHero(v.hue);
+        hero.setHue(v.hue);
+        const tag = makeSprite(v.name, 0.5, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
+        tag.position.y = 2.35;
+        hero.root.add(tag);
+        this.things.add(hero.root);
+        o = { view: v, hero, x: v.x, z: v.z, yaw: v.yaw, tag, swing: 0, bubble: null, bubbleFor: 0, face: null };
+        this.others.set(v.id, o);
+        changed = true;
+      } else if (o.view.name !== v.name || o.view.hue !== v.hue) {
+        o.hero.setHue(v.hue);
+        disposeTree(o.tag);
+        o.tag = makeSprite(v.name, 0.5, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
+        o.tag.position.y = 2.35;
+        o.hero.root.add(o.tag);
+        changed = true;
+      }
+      o.view = v;
+      o.hero.setBrush(v.brush);
+    }
+    if (!partial) {
+      for (const id of [...this.others.keys()]) {
+        if (!seen.has(id)) {
+          this.dropOther(id);
+          changed = true;
+        }
+      }
+    }
+    if (changed) this.peopleChanged();
+  }
+
+  private syncFoes(list: EnemyView[]): void {
+    for (const v of list) {
+      let f = this.foes.get(v.id);
+      if (!f) {
+        const model = makeMurk(v.kind);
+        this.things.add(model.root);
+        f = { view: v, model, x: v.x, z: v.z, yaw: v.yaw };
+        this.foes.set(v.id, f);
+      }
+      // a Murk that comes back appears at home, it does not slide there
+      if (f.view.st === 5 && v.st !== 5) {
+        f.x = v.x;
+        f.z = v.z;
+      }
+      f.view = v;
+    }
+  }
+
+  private syncDrops(list: DropView[]): void {
+    const seen = new Set<number>();
+    for (const d of list) {
+      seen.add(d.id);
+      if (this.drops.has(d.id)) continue;
+      const mesh = d.kind === "coin"
+        ? new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 14), new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 0.7, roughness: 0.25, emissive: 0x6b4a00 }))
+        : new THREE.Mesh(new THREE.OctahedronGeometry(0.34), new THREE.MeshStandardMaterial({ color: 0xf25a5a, emissive: 0x7a1010, roughness: 0.3 }));
+      if (d.kind === "coin") mesh.rotation.x = Math.PI / 2;
+      mesh.position.set(d.x, heightAt(this.world!, d.x, d.z) + 0.7, d.z);
+      mesh.castShadow = true;
+      this.things.add(mesh);
+      this.drops.set(d.id, mesh);
+    }
+    for (const [id, mesh] of this.drops) {
+      if (seen.has(id)) continue;
+      disposeTree(mesh);
+      this.drops.delete(id);
+    }
+  }
+
+  private addShot(id: number | null, x: number, z: number, yaw: number): void {
+    const mesh = makeArrow();
+    mesh.rotation.y = yaw;
+    this.things.add(mesh);
+    this.shots.push({ id, mesh, x, z, dx: Math.sin(yaw), dz: Math.cos(yaw), left: 34 });
+  }
+
+  private floatAt(text: string, x: number, z: number, color: string): void {
+    if (!this.world) return;
+    const v = new THREE.Vector3(x, heightAt(this.world, x, z) + 1.6, z).project(this.gfx.camera);
+    this.hud.floater(text, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, color);
+  }
+
+  // ---- talking ----
+
+  private intro(): void {
+    const p = this.profile!;
+    if (Object.keys(p.pages).length || p.defeated || localStorage.getItem("wesley.intro") === p.id) return;
+    const lines = [
+      "There you are! I am Quill. I keep this fire burning so the village does not forget itself.",
+      "The Atlas was a book that held everything anyone ever figured out. Then the Hush came: a gray fog that makes the world forget. It tore the pages out and scattered them.",
+      "You are a Mapkeeper. Follow the red needle to a place the Hush has blanked. Put right what was forgotten there and a page will come back to you.",
+      this.input.touch
+        ? "Murks wander between places. Tap the sword to swing. Hold the bow to aim and let go to shoot. Find five pages and the gate behind me will open."
+        : "Murks wander between places. Space swings your sword. Hold K to aim your bow and let go to shoot. Shift dashes. Find five pages and the gate behind me will open.",
+    ];
+    let i = 0;
+    const show = () => {
+      this.hud.dialog("Quill", "Keeper of the village fire", 0.12, lines[i]!, [{
+        label: i < lines.length - 1 ? "Next" : "Let's go!", next: true,
+        pick: () => {
+          this.audio.play("talk");
+          if (++i < lines.length) return show();
+          localStorage.setItem("wesley.intro", p.id);
+          this.hud.closeDialog();
+        },
+      }]);
+    };
+    show();
+  }
+
+  private keeperTalk(): void {
+    const w = this.world!;
+    const left = w.pagesToLeave - this.pagesHere();
+    const next = this.nearestBlank();
+    const where = next ? `${this.direction(next.x - this.me.x, next.z - this.me.z)}, where the ${SUBJECT_NAME[next.subject].toLowerCase()} light rises` : "";
+    const text = !next
+      ? "You have found every page on this island. I did not think I would live to see it whole again."
+      : left > 0
+        ? `${left} more ${left === 1 ? "page" : "pages"} and the gate will open. The nearest blank place is to the ${where}.`
+        : `The gate is open, Mapkeeper. Step through whenever you like. There is still a blank place to the ${where}.`;
+    this.hud.dialog("Quill", "Keeper of the village fire", 0.12, text, [{ label: "Thanks, Quill", next: true, pick: () => this.hud.closeDialog() }]);
+  }
+
+  private direction(dx: number, dz: number): string {
+    const a = Math.atan2(dx, -dz);
+    return ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]!;
+  }
+
+  private gateTalk(): void {
+    const w = this.world!;
+    const p = this.profile!;
+    const choices = [];
+    for (let r = 0; r <= p.unlocked; r++) {
+      if (r === w.realm) continue;
+      choices.push({ label: `Travel to ${realmName(w.seed, r)}`, pick: () => { this.hud.closeDialog(); this.hud.flash(true); this.link?.send({ t: "travel", realm: r }); } });
+    }
+    choices.push({ label: "Stay here", next: true, pick: () => this.hud.closeDialog() });
+    this.hud.dialog("The Gate", w.name, 0.5, choices.length > 1 ? "Where to, Mapkeeper?" : "", choices);
+  }
+
+  private startTalk(site: SitePlace): void {
+    const spec = site.view!.spec as EchoSpec;
+    const st = site.view!.state as EchoState;
+    this.talk = { site: site.def.index, stage: st.q === 0 ? "intro" : "ask", line: 0 };
+    this.audio.play("talk");
+    this.showTalk(spec);
+  }
+
+  private showTalk(spec: EchoSpec): void {
+    const talk = this.talk!;
+    const e = spec.echo;
+    const site = this.sites[talk.site]!;
+    const q = (site.view!.state as EchoState).q;
+    if (talk.stage === "intro") {
+      this.hud.dialog(e.who, e.where, e.hue, e.intro[talk.line]!, [{
+        label: "Next", next: true,
+        pick: () => {
+          this.audio.play("talk");
+          if (++talk.line >= e.intro.length) talk.stage = "ask";
+          this.showTalk(spec);
+        },
+      }]);
+      return;
+    }
+    const question = e.questions[q];
+    if (!question) return this.closeTalk();
+    talk.stage = "ask";
+    this.hud.dialog(e.who, e.where, e.hue, question.ask, question.choices.map((label, i) => ({
+      label,
+      pick: () => {
+        if (talk.stage !== "ask") return;
+        talk.stage = "wait";
+        this.link?.send({ t: "answer", site: talk.site, q, choice: i });
+      },
+    })));
+  }
+
+  private reply(text: string, good: boolean): void {
+    const talk = this.talk!;
+    const site = this.sites[talk.site]!;
+    const spec = site.view!.spec as EchoSpec;
+    talk.stage = "reply";
+    const e = spec.echo;
+    this.hud.dialog(e.who, e.where, e.hue, text, [{
+      label: good ? "Next" : "Let me think again", next: true,
+      pick: () => {
+        const q = (site.view!.state as EchoState).q;
+        if (good && q >= e.questions.length) return this.closeTalk();
+        talk.stage = "ask";
+        this.showTalk(spec);
+      },
+    }]);
+  }
+
+  private closeTalk(): void {
+    this.talk = null;
+    this.hud.closeDialog();
+    const show = this.pendingPage;
+    this.pendingPage = null;
+    show?.();
+  }
+
+  private openAtlas(): void {
+    if (!this.world || !this.profile) return;
+    if (this.hud.atlasOpen) return this.hud.closeAtlas();
+    this.hud.openAtlas(this.world, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })));
+  }
+
+  // ---- the player's own body ----
+
+  private nearestBlank(): SiteDef | null {
+    let best: SiteDef | null = null;
+    let bd = Infinity;
+    for (const s of this.sites) {
+      if (s.collected) continue;
+      const d = Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z);
+      if (d < bd) {
+        bd = d;
+        best = s.def;
+      }
+    }
+    return best;
+  }
+
+  /** What an arrow let go now would most likely be meant for. */
+  private aimTarget(): { x: number; z: number } | null {
+    const me = this.me;
+    let best: { x: number; z: number } | null = null;
+    let score = 0.75;
+    const consider = (x: number, z: number, range: number) => {
+      const dx = x - me.x;
+      const dz = z - me.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range || d < 0.5) return;
+      let off = Math.abs(((Math.atan2(dx, dz) - me.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      off += d * 0.008;
+      if (off < score) {
+        score = off;
+        best = { x, z };
+      }
+    };
+    for (const f of this.foes.values()) if (f.view.st !== 5) consider(f.x, f.z, 26);
+    const site = this.world ? siteAt(this.world, me.x, me.z, 3) : null;
+    const place = site ? this.sites[site.index] : null;
+    const v = place?.view;
+    if (place && v && !v.solved) {
+      if (v.spec.kind === "targets") {
+        const spec = v.spec as TargetsSpec;
+        const st = v.state as TargetsState;
+        const n = spec.rounds[0]!.options.length;
+        for (let i = 0; i < n; i++) {
+          if (st.out.includes(i)) continue;
+          const p = targetPos(i, n);
+          consider(place.def.x + p.x, place.def.z + p.z, 30);
+        }
+      } else if (v.spec.kind === "mirrors") {
+        const spec = v.spec as MirrorsSpec;
+        for (const m of spec.mirrors) {
+          const p = cellPos(spec.n, m.i, m.j);
+          consider(place.def.x + p.x, place.def.z + p.z, 30);
+        }
+      }
+    }
+    return best;
+  }
+
+  private control(dt: number, paused: boolean): void {
+    const me = this.me;
+    const w = this.world!;
+    const inp = this.input;
+    me.swing = Math.max(0, me.swing - dt);
+    me.dashCd = Math.max(0, me.dashCd - dt);
+    const mx = paused ? 0 : inp.moveX;
+    const mz = paused ? 0 : inp.moveZ;
+    const pushing = Math.hypot(mx, mz);
+    let wantYaw = pushing > 0.12 ? Math.atan2(mx, mz) : me.yaw;
+
+    // the bow: hold to aim, let go to shoot
+    const bowUp = inp.take("bowUp");
+    if (!paused && inp.bowHeld && me.swing <= 0) me.draw += dt;
+    if (bowUp && me.draw > 0) me.fire = true;
+    if (me.fire && !inp.bowHeld) me.draw += dt;
+    if (!inp.bowHeld && !me.fire) me.draw = 0;
+    const drawing = me.draw > 0;
+    const target = drawing ? this.aimTarget() : null;
+    if (target) wantYaw = Math.atan2(target.x - me.x, target.z - me.z);
+    if (me.fire && me.draw >= 0.22) {
+      if (target) me.yaw = wantYaw;
+      this.link?.send({ t: "move", x: me.x, z: me.z, yaw: me.yaw, anim: Anim.draw });
+      this.link?.send({ t: "shoot", x: me.x, z: me.z, yaw: me.yaw });
+      this.addShot(null, me.x, me.z, me.yaw);
+      this.audio.play("bow");
+      me.fire = false;
+      me.draw = 0;
+    }
+
+    if (!paused && inp.take("swing") && me.swing <= 0 && !drawing) {
+      // turn to the nearest Murk if one is close: a child's thumb is not a mouse
+      let near: Foe | null = null;
+      let nd = 4.2;
+      for (const f of this.foes.values()) {
+        const d = Math.hypot(f.x - me.x, f.z - me.z);
+        if (f.view.st !== 5 && d < nd) {
+          nd = d;
+          near = f;
+        }
+      }
+      if (near) me.yaw = wantYaw = Math.atan2(near.x - me.x, near.z - me.z);
+      me.swing = 0.3;
+      this.link?.send({ t: "move", x: me.x, z: me.z, yaw: me.yaw, anim: Anim.swing });
+      this.link?.send({ t: "swing", x: me.x, z: me.z, yaw: me.yaw });
+      this.fx.slash(me.x, me.y, me.z, me.yaw, me.brush.length ? 0xffffff : 0xffffff);
+      this.audio.play("swing");
+    }
+    if (!paused && inp.take("dash") && me.dashCd <= 0 && !drawing) {
+      me.dash = 0.28;
+      me.dashCd = 0.85;
+      const dx = pushing > 0.12 ? mx / pushing : Math.sin(me.yaw);
+      const dz = pushing > 0.12 ? mz / pushing : Math.cos(me.yaw);
+      me.dashX = dx;
+      me.dashZ = dz;
+    }
+    if (!paused && inp.take("act")) this.act?.();
+    if (paused) inp.clear();
+
+    const wet = me.y < 0.05;
+    let vx = 0;
+    let vz = 0;
+    if (me.dash > 0) {
+      me.dash -= dt;
+      vx = me.dashX * 16;
+      vz = me.dashZ * 16;
+    } else if (pushing > 0.12) {
+      const speed = 6.8 * (drawing ? 0.3 : 1) * (me.swing > 0 ? 0.5 : 1) * (wet ? 0.62 : 1);
+      vx = mx * speed;
+      vz = mz * speed;
+    }
+    me.yaw = lerpAngle(me.yaw, wantYaw, dt * 16);
+    let p = moveOnWorld(w, me.x, me.z, vx * dt, vz * dt, 0.45);
+    for (const s of this.solid) {
+      const ox = p.x - s.x;
+      const oz = p.z - s.z;
+      const min = s.r + 0.45;
+      const d2 = ox * ox + oz * oz;
+      if (d2 < min * min && d2 > 1e-6) {
+        const d = Math.sqrt(d2);
+        p = { x: s.x + (ox / d) * min, z: s.z + (oz / d) * min };
+      }
+    }
+    me.moving += ((Math.hypot(p.x - me.x, p.z - me.z) > 0.002 ? 1 : 0) - me.moving) * Math.min(1, dt * 12);
+    me.x = p.x;
+    me.z = p.z;
+    const ground = Math.max(heightAt(w, me.x, me.z), -0.35);
+    me.y += (ground - me.y) * Math.min(1, dt * 18);
+    me.anim = drawing ? Anim.draw : me.swing > 0 ? Anim.swing : me.dash > 0.05 ? Anim.roll : me.moving > 0.4 ? Anim.run : Anim.idle;
+
+    this.moveIn -= dt;
+    if (this.moveIn <= 0) {
+      this.moveIn = 0.075;
+      this.link?.send({ t: "move", x: Math.round(me.x * 100) / 100, z: Math.round(me.z * 100) / 100, yaw: Math.round(me.yaw * 100) / 100, anim: me.anim });
+    }
+
+    this.hero.root.position.set(me.x, me.y, me.z);
+    this.hero.root.rotation.y = me.yaw;
+    this.hero.setBrush(me.brush);
+    const action = me.anim === Anim.swing ? 1 - me.swing / 0.3 : me.anim === Anim.draw ? me.draw / 0.3 : me.anim === Anim.roll ? 1 - me.dash / 0.28 : 0;
+    this.hero.pose(me.anim, this.t, me.moving, action);
+
+    // the aiming line
+    const holder = this.aim.parent!;
+    this.aim.visible = drawing;
+    if (drawing) {
+      const len = target ? Math.hypot(target.x - me.x, target.z - me.z) : 16;
+      holder.position.set(me.x, me.y + 0.25, me.z);
+      holder.rotation.y = me.yaw;
+      this.aim.scale.set(1, len, 1);
+      this.aim.position.z = len / 2;
+      (this.aim.material as THREE.MeshBasicMaterial).color.setHex(target ? 0xfff1a0 : 0xffffff);
+    }
+  }
+
+  private context(): void {
+    const me = this.me;
+    const w = this.world!;
+    this.act = null;
+    let label: string | null = null;
+    const site = siteAt(w, me.x, me.z, 2);
+    const place = site ? this.sites[site.index] : null;
+    const v = place?.view;
+    if (place && v && v.spec.kind === "echo" && !v.solved && Math.hypot(place.def.x + ECHO.x - me.x, place.def.z + ECHO.z - me.z) < ECHO.talk) {
+      label = "Talk";
+      this.act = () => this.startTalk(place);
+    } else if (Math.hypot(w.spawn.x + 3.2 - me.x, w.spawn.z - 1.5 - me.z) < 3.4) {
+      label = "Talk to Quill";
+      this.act = () => this.keeperTalk();
+    } else if (Math.hypot(w.gate.x - me.x, w.gate.z - me.z) < 3.6) {
+      const open = (this.profile?.unlocked ?? 0) > 0;
+      label = open ? "Use the gate" : "The gate is shut";
+      this.act = open
+        ? () => this.gateTalk()
+        : () => this.hud.say(`The gate opens when you have found ${w.pagesToLeave} pages on this island. You have ${this.pagesHere()}.`, false);
+    }
+    this.hud.setAction(this.hud.busy ? null : label);
+
+    // the banner: what this place is asking
+    if (place && v) {
+      this.hud.setBanner(v.solved ? (place.collected ? "This place remembers. Come back later for something new." : null) : banner(v.spec, v.state));
+    } else this.hud.setBanner(null);
+  }
+
+  // ---- one frame ----
+
+  private frame(now: number): void {
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    this.t += dt;
+    const t = this.t;
+    this.input.update();
+    if (!this.world || !this.profile) {
+      this.gfx.render();
+      return;
+    }
+    const w = this.world;
+    this.control(dt, this.hud.busy);
+    this.link?.tick(dt);
+    this.context();
+
+    const k = 1 - Math.exp(-dt * 12);
+    for (const o of this.others.values()) {
+      const dist = Math.hypot(o.view.x - o.x, o.view.z - o.z);
+      if (dist > 15) {
+        o.x = o.view.x;
+        o.z = o.view.z;
+      }
+      o.x += (o.view.x - o.x) * k;
+      o.z += (o.view.z - o.z) * k;
+      o.yaw = lerpAngle(o.yaw, o.view.yaw, dt * 12);
+      o.swing = Math.max(0, o.swing - dt);
+      o.hero.root.position.set(o.x, Math.max(heightAt(w, o.x, o.z), -0.35), o.z);
+      o.hero.root.rotation.y = o.yaw;
+      const anim = o.swing > 0 ? Anim.swing : o.view.anim === Anim.swing ? Anim.idle : o.view.anim;
+      o.hero.pose(anim, t + o.x, dist > 0.04 ? 1 : 0, anim === Anim.swing ? 1 - o.swing / 0.3 : 0.8);
+      if (o.bubble && (o.bubbleFor -= dt) <= 0) {
+        disposeTree(o.bubble);
+        o.bubble = null;
+      }
+      // a friend's camera rides above their head
+      const video = this.media?.videoOf(o.view.id) ?? null;
+      if (video && !o.face) {
+        const tex = new THREE.VideoTexture(video);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        o.face = new THREE.Mesh(new THREE.CircleGeometry(0.62, 28), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+        o.face.position.y = 3.3;
+        o.hero.root.add(o.face);
+      } else if (!video && o.face) {
+        disposeTree(o.face);
+        o.face = null;
+      }
+      if (o.face) o.face.quaternion.copy(o.hero.root.quaternion).invert().multiply(this.gfx.camera.quaternion);
+      this.media?.setDistance(o.view.id, Math.hypot(o.x - this.me.x, o.z - this.me.z));
+    }
+    for (const f of this.foes.values()) {
+      f.x += (f.view.x - f.x) * k;
+      f.z += (f.view.z - f.z) * k;
+      f.yaw = lerpAngle(f.yaw, f.view.yaw, dt * 10);
+      f.model.root.position.set(f.x, heightAt(w, f.x, f.z), f.z);
+      f.model.root.rotation.y = f.yaw;
+      f.model.pose(f.view.st, t + f.view.id, dt);
+    }
+    for (const mesh of this.drops.values()) {
+      mesh.rotation.z += dt * 3;
+      mesh.rotation.y += dt * 2;
+    }
+    for (const s of this.shots) {
+      const step = 30 * dt;
+      s.x += s.dx * step;
+      s.z += s.dz * step;
+      s.left -= step;
+      s.mesh.position.set(s.x, heightAt(w, s.x, s.z) + 1.15, s.z);
+      if (s.left <= 0) disposeTree(s.mesh);
+    }
+    this.shots = this.shots.filter((s) => s.left > 0);
+    for (const s of this.sites) s.tick(t, dt, Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z));
+    this.fx.tick(dt);
+    this.water?.tick(t);
+    this.sky?.tick(dt);
+    this.grass?.tick(t);
+    this.village?.tick(t);
+    this.keeper?.tick(t, true);
+    this.audio.music(dt);
+
+    // the camera stands to the south and looks north, higher when there is a puzzle to read
+    const here = siteAt(w, this.me.x, this.me.z, 1);
+    const inSite = !!here;
+    const tall = innerHeight > innerWidth;
+    // In a site the camera frames the whole puzzle, not just the player.
+    const cx = here ? this.me.x + (here.x - this.me.x) * 0.62 : this.me.x;
+    const cz = here ? this.me.z + (here.z - this.me.z) * 0.62 : this.me.z;
+    const high = (inSite ? 23 : 11.5) * (tall ? 1.25 : 1);
+    const back = (inSite ? 17 : 17) * (tall ? 1.25 : 1);
+    const want = new THREE.Vector3(cx, this.me.y + high, cz + back);
+    const lookAt = new THREE.Vector3(cx, this.me.y + (inSite ? 0 : 1.1), cz - (inSite ? 1 : 0));
+    if (this.cam.lengthSq() === 0) {
+      this.cam.copy(want);
+      this.look.copy(lookAt);
+    }
+    this.cam.lerp(want, 1 - Math.exp(-dt * 5));
+    this.look.lerp(lookAt, 1 - Math.exp(-dt * 8));
+    this.gfx.camera.position.copy(this.cam);
+    this.gfx.camera.lookAt(this.look);
+    this.gfx.follow(this.me.x, this.me.y, this.me.z);
+    if (this.props) {
+      const buf = this.gfx.renderer.getDrawingBufferSize(new THREE.Vector2());
+      const at = new THREE.Vector3(this.me.x, this.me.y + 1, this.me.z);
+      this.props.hole.depth.value = this.gfx.camera.position.distanceTo(at);
+      at.project(this.gfx.camera);
+      this.props.hole.at.set((at.x * 0.5 + 0.5) * buf.x, (at.y * 0.5 + 0.5) * buf.y);
+      this.props.hole.radius.value = buf.y * 0.14;
+    }
+
+    // the top of the screen
+    this.hud.setStats(this.me.hp, this.profile.coins, this.pagesHere(), w.sites.length, this.me.brush);
+    const next = this.nearestBlank();
+    if (next && !inSite) {
+      const dx = next.x - this.me.x;
+      const dz = next.z - this.me.z;
+      this.hud.setCompass(Math.atan2(dx, -dz), `${SUBJECT_NAME[next.subject]} · ${Math.round(Math.hypot(dx, dz))} steps`);
+    } else this.hud.setCompass(null, "");
+    this.mapIn -= dt;
+    if (this.mapIn <= 0) {
+      this.mapIn = 0.2;
+      this.hud.drawMap(document.getElementById("minimap") as HTMLCanvasElement, w, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })), false);
+    }
+    this.hud.tick(dt);
+    this.gfx.render();
+  }
+
+  /** For proofs: where things are, so a test can play the game like a person would. */
+  debug() {
+    return {
+      me: { ...this.me },
+      world: this.world ? { realm: this.world.realm, name: this.world.name, spawn: this.world.spawn, gate: this.world.gate } : null,
+      sites: this.sites.map((s) => ({ ...s.def, view: s.view, collected: s.collected })),
+      foes: [...this.foes.values()].map((f) => ({ ...f.view })),
+      others: [...this.others.values()].map((o) => ({ ...o.view, hasFace: !!o.face })),
+      profile: this.profile,
+      talking: this.hud.talking,
+    };
+  }
+}

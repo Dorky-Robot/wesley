@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>The Lost Atlas</title>
+  <meta name="description" content="An adventure across islands the world has forgotten.">
+  <meta name="theme-color" content="#16233a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lost Atlas">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <div id="stats">
+      <div id="hearts" aria-label="hearts"></div>
+      <div class="chip" id="coins" title="coins"><i class="dot gold"></i><b>0</b></div>
+      <div class="chip" id="pages" title="pages found on this island"><i class="dot page"></i><b>0/8</b></div>
+      <div class="chip" id="blade" hidden></div>
+    </div>
+
+    <div id="banner" hidden></div>
+
+    <div id="topright">
+      <canvas id="minimap" width="168" height="168" title="Open the Atlas"></canvas>
+      <div id="compass" hidden><i id="needle"></i><span id="compass-text"></span></div>
+      <div id="tools">
+        <button id="tool-atlas" title="Atlas (M)"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500z"/><path d="M4 20.500A2.500 2.500 0 0 0 6.500 21H20v-3"/></svg></button>
+        <button id="tool-chat" title="Chat (Enter)"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button>
+        <button id="tool-cam" title="Camera"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/></svg></button>
+        <button id="tool-mic" title="Microphone"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button id="tool-sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h4l5 4v-13l-5 4z"/><path d="M16.500 9a4.500 4.500 0 0 1 0 6"/></svg></button>
+      </div>
+      <div id="faces"></div>
+    </div>
+
+    <div id="net" hidden></div>
+    <div id="say" hidden></div>
+    <div id="chatlog"></div>
+    <form id="chatform" hidden autocomplete="off"><input id="chatinput" maxlength="200" placeholder="Say something…" enterkeyhint="send"></form>
+
+    <button id="act" hidden></button>
+
+    <div id="touch">
+      <div id="stick"><div id="nub"></div></div>
+      <button id="btn-bow" class="pad"><svg viewBox="0 0 24 24"><path d="M5 3c9 1 15 7 16 16"/><path d="M5 3l16 16"/><path d="M3 21l10-10"/><path d="M13 11h-4M13 11v4"/></svg></button>
+      <button id="btn-dash" class="pad"><svg viewBox="0 0 24 24"><path d="M4 12h10M10 7l5 5-5 5M19 6v12"/></svg></button>
+      <button id="btn-sword" class="pad big"><svg viewBox="0 0 24 24"><path d="M20 3l1 1-1 4-9.500 9.500-3-3L17 4z"/><path d="M5.500 13l5.500 5.500M4 20l3.500-3.500"/></svg></button>
+    </div>
+
+    <div id="floaters"></div>
+    <div id="flash"></div>
+  </div>
+
+  <div id="dialog" class="sheet" hidden>
+    <div class="card talk">
+      <div class="who"><i id="dialog-face"></i><div><b id="dialog-who"></b><span id="dialog-where"></span></div></div>
+      <p id="dialog-text"></p>
+      <div id="dialog-choices"></div>
+    </div>
+  </div>
+
+  <div id="pagecard" class="sheet" hidden>
+    <div class="card page">
+      <span class="tag" id="pagecard-tag"></span>
+      <h2 id="pagecard-title"></h2>
+      <p id="pagecard-fact"></p>
+      <p class="small" id="pagecard-more"></p>
+      <button id="pagecard-ok" class="primary">Keep exploring</button>
+    </div>
+  </div>
+
+  <div id="atlas" class="sheet" hidden>
+    <div class="card book">
+      <header><h2 id="atlas-title">The Lost Atlas</h2><button id="atlas-close" aria-label="Close">×</button></header>
+      <div class="spread">
+        <div class="left">
+          <canvas id="atlas-map" width="560" height="560"></canvas>
+          <div id="atlas-legend"></div>
+        </div>
+        <div class="right">
+          <h3>Pages you have found</h3>
+          <div id="atlas-pages"></div>
+          <h3>What you are getting good at</h3>
+          <div id="atlas-skills"></div>
+          <h3>You</h3>
+          <div id="atlas-me">
+            <input id="me-name" maxlength="16" aria-label="Your name">
+            <div id="me-hues"></div>
+            <button id="me-install" hidden>Install as an app</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="cover">
+    <div class="title">
+      <h1>The Lost Atlas</h1>
+      <p id="cover-text">Opening the map…</p>
+      <button id="cover-play" class="primary" hidden>Play</button>
+    </div>
+  </div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
