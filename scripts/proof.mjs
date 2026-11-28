@@ -115,21 +115,71 @@ try {
   // ---- the story has voices, made ahead of time ----
   const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
   const key = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0") + text.length.toString(16); };
-  const heard = await Promise.all([story.chapters[0].arrive[0], story.chapters[0].beats[0], story.chapters[0].warden.taunt].map((t) => fetch(`${s.url}/voice/${key(t)}.mp3`).then((r) => r.status === 200 && r.headers.get("content-type") === "audio/mpeg")));
+  // a line with his name in it has a voice for him, and one for a guest the story does not know
+  const hello = story.chapters[0].arrive[0];
+  const heard = await Promise.all([hello.replaceAll("{name}", "Wesley"), hello.replaceAll("{name}", story.friend), story.garage.bought, story.chapters[0].beats[0], story.chapters[0].warden.taunt].map((t) => fetch(`${s.url}/voice/${key(t)}.mp3`).then((r) => r.status === 200 && r.headers.get("content-type") === "audio/mpeg")));
   const music = await fetch(`${s.url}/music/explore.mp3`).then((r) => r.status);
   check("the keeper, the spark and the voice in the fog each have a voice, and there is music", heard.every(Boolean) && music === 200);
 
   // ---- Wesley signs in and meets Quill ----
   const wes = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1 });
-  const page = await enter(wes, s.invite("Wesley"));
+  const wesLink = s.invite("Wesley");
+  // seven coins in his pocket: one for the minivan and six for the Tesla, the prices he asked for
+  const fs = await import("node:fs");
+  for (const f of fs.readdirSync(`${s.data}/players`)) {
+    const file = `${s.data}/players/${f}`;
+    const p = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (p.name === "Wesley") fs.writeFileSync(file, JSON.stringify({ ...p, coins: 7 }));
+  }
+  const page = await enter(wes, wesLink);
+  check("the cover is his: it carries his name", (await page.textContent("#cover h1")) === "Wesley's Lost Atlas");
   check("an invite link signs a device in and the first level of the Deep appears", (await dbg(page)).world.name === "The Gray Cellars");
   check("Bento tells the story on a first visit", await until(page, () => window.__wesley.debug().talking));
+  check("and calls him by his name", /^There you are, Wesley\./.test(await page.textContent("#dialog-text")));
   await sleep(600);
   await shot(page, "1-quill");
   for (let i = 0; i < 5; i++) { await page.keyboard.press("Enter"); await sleep(180); }
   check("the story closes after its last line", !(await dbg(page)).talking);
   await sleep(3400);
   await shot(page, "2-village");
+
+  // ---- the garage: the cars he asked for, at the prices he asked for ----
+  {
+    const g = (await dbg(page)).garage;
+    await walk(page, g.x + 1.5, g.z);
+    check("the garage by the camp fire offers itself", await until(page, () => document.getElementById("act").dataset.label === "Open the garage" && !document.getElementById("act").hidden));
+    await page.keyboard.press("e");
+    await until(page, () => window.__wesley.debug().talking);
+    const menu = await page.$$eval("#dialog-choices button", (bs) => bs.map((b) => b.textContent));
+    check("it sells a blue minivan for 1 coin, a red Tesla for 6, a Cybertruck for 100 and a racer for 1,000", /Blue Minivan · 1 coin /.test(menu[0]) && /Red Tesla · 6 coins/.test(menu[1]) && /Cybertruck · 100 coins/.test(menu[2]) && /Golden Racer · 1,000 coins/.test(menu[3]), menu.join(" | "));
+    await page.keyboard.press("3");
+    await sleep(500);
+    check("a car he cannot pay for stays in the garage, and he is told how much more it takes", (await dbg(page)).profile.cars.length === 0 && /You need 93 more/.test(await page.textContent("#say")));
+    await page.keyboard.press("1");
+    await until(page, () => window.__wesley.debug().profile.cars.length === 1);
+    await sleep(300);
+    await shot(page, "2b-bought");
+    await page.keyboard.press("e");
+    await until(page, () => window.__wesley.debug().talking);
+    await page.keyboard.press("2");
+    check("seven coins buy the minivan and the Tesla", await until(page, () => { const p = window.__wesley.debug().profile; return p.cars.join() === "minivan,tesla" && p.coins === 0 && p.car === "tesla"; }));
+    await sleep(300);
+    await page.keyboard.press("c");
+    check("the car button puts him in the driver's seat", await until(page, () => window.__wesley.debug().me.car === "tesla"));
+    const from = (await dbg(page)).me;
+    await page.keyboard.down("d");
+    await sleep(900);
+    const to = (await dbg(page)).me;
+    await page.keyboard.up("d");
+    const went = Math.hypot(to.x - from.x, to.z - from.z);
+    await shot(page, "2c-driving");
+    check("the Tesla is faster than walking, and driving uses the battery", went > 6.8 * 0.9 * 1.05 && to.charge < 1, `${went.toFixed(1)} in 0.9s, battery ${to.charge}`);
+    await page.keyboard.press("c");
+    check("the same button lets him out", await until(page, () => window.__wesley.debug().me.car === ""));
+    // back to where the road starts, so the rest of the walk is the one a new player takes
+    const home = (await dbg(page)).world.spawn;
+    await walk(page, home.x + 1, home.z + 4.5);
+  }
 
   // A room is fought clear before its lock is worked: nobody can think with Murks on them.
   const clearRoom = async (c) => {
@@ -241,6 +291,8 @@ try {
   await shot(page, "5-the-cart");
   await stepIn(rc, rc.x, rc.z + 6.2);
   check("walking up to the cart and pressing the button steps into the race", await until(page, () => !document.getElementById("mini").hidden && window.__mini?.debug()?.next, null, 5000));
+  const lineup = await page.evaluate(() => window.__mini.debug());
+  check("he races in his own car, against one of his crew by name", lineup.car === "tesla" && ["Avery", "Sara", "Emma", "Jacob", "Art", "Carol"].includes(lineup.against), `${lineup.car} against ${lineup.against}`);
   rc = await site(page, "race");
   let wrongOnce = false;
   let shotRace = false;

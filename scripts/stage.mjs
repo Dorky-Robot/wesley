@@ -39,6 +39,7 @@ export async function stage() {
   const admin = (...args) => execFileSync(process.execPath, ["dist/admin.mjs", ...args], { env, encoding: "utf8" }).trim();
   return {
     url: `http://127.0.0.1:${port}`,
+    data,
     invite: (name) => admin("invite", name).replace(/^[^:]*: /, ""),
     admin,
     log: () => log,
