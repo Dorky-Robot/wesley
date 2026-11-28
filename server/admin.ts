@@ -5,6 +5,8 @@ import { Store } from "./store";
 //   wesley-admin invite "Cousin Max"     make a link for one person
 //   wesley-admin list                    who has a link
 //   wesley-admin revoke "Cousin Max"     turn a link off and sign its devices out
+//   wesley-admin admin "Dad"             let Dad invite people from inside the game, by QR code
+//   wesley-admin admin "Dad" off         and stop letting him
 
 const store = new Store(resolve(process.env.WESLEY_DATA ?? ".data"));
 const base = (process.env.WESLEY_URL ?? "https://wesley.felixflor.es").replace(/\/$/, "");
@@ -17,11 +19,15 @@ if (cmd === "invite" && arg) {
 } else if (cmd === "list") {
   for (const i of store.invites()) {
     const p = store.profile(i.player);
-    console.log(`${i.revoked ? "off" : "on "}  ${i.name.padEnd(16)} ${i.made.slice(0, 10)}  pages ${p ? Object.keys(p.pages).length : 0}  link ${i.token.slice(0, 6)}…`);
+    console.log(`${i.revoked ? "off" : "on "}  ${(i.name + (i.admin ? " (admin)" : "")).padEnd(16)} ${i.made.slice(0, 10)}  pages ${p ? Object.keys(p.pages).length : 0}  link ${i.token.slice(0, 6)}…`);
   }
 } else if (cmd === "revoke" && arg) {
   const hit = store.revoke(arg);
   console.log(hit.length ? `turned off: ${hit.map((i) => i.name).join(", ")}` : "no link matches");
+} else if (cmd === "admin" && arg) {
+  const off = / off$/i.test(arg);
+  const hit = store.setAdmin(arg.replace(/ off$/i, "").trim(), !off);
+  console.log(hit.length ? `${hit.map((i) => i.name).join(", ")}: ${off ? "may no longer invite people" : "may now invite people from inside the game"}` : "no link by that name");
 } else if (cmd === "progress" && arg) {
   const inv = store.invites().find((i) => i.name.toLowerCase() === arg.toLowerCase());
   const p = inv && store.profile(inv.player);
@@ -31,6 +37,6 @@ if (cmd === "invite" && arg) {
     for (const [skill, r] of Object.entries(p.mastery).sort()) console.log(`  ${skill.padEnd(20)} right ${r.right}  wrong ${r.wrong}  streak ${r.streak}`);
   }
 } else {
-  console.log('usage: wesley-admin invite "<name>" | list | revoke "<name or link start>" | progress "<name>"');
+  console.log('usage: wesley-admin invite "<name>" | list | revoke "<name or link start>" | admin "<name>" [off] | progress "<name>"');
   process.exitCode = 2;
 }

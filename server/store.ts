@@ -12,7 +12,15 @@ export interface Invite {
   player: string;
   made: string;
   revoked: boolean;
+  /**
+   * May this person invite others from inside the game? It lives on the link, on the box, and never in
+   * the profile: a profile comes back from the browser, and nobody may make themself a grown-up.
+   */
+  admin?: boolean;
 }
+
+/** how many links may be live at once: a family and its friends, not a crowd */
+export const MAX_INVITES = 40;
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const id = (bytes: number) => randomBytes(bytes).toString("base64url");
@@ -64,6 +72,20 @@ export class Store {
   findInvite(token: string): Invite | null {
     const inv = this.read<Invite>("invites", token);
     return inv && !inv.revoked ? inv : null;
+  }
+
+  /** Let someone invite others from inside the game, or stop letting them. */
+  setAdmin(name: string, on: boolean): Invite[] {
+    const hit = this.invites().filter((i) => !i.revoked && i.name.toLowerCase() === name.toLowerCase());
+    for (const inv of hit) this.write("invites", inv.token, { ...inv, admin: on });
+    return hit;
+  }
+
+  /** The link a signed-in device came in by. */
+  inviteFor(secret: string | undefined): Invite | null {
+    if (!secret || secret.length > 100) return null;
+    const s = this.read<{ invite: string }>("sessions", sha(secret));
+    return s ? this.findInvite(s.invite) : null;
   }
 
   /** Revoking a link also signs out every device that used it. */

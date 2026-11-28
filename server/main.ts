@@ -5,7 +5,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { Hub } from "../shared/hub";
 import { type Pack, mergePacks, validatePack } from "../shared/content";
 import { type ClientMsg, type Profile, type ServerMsg, mergeProfiles } from "../shared/protocol";
-import { Store } from "./store";
+import { MAX_INVITES, Store } from "./store";
 
 // The game's one server: it serves the built client, turns an invite link
 // into a signed-in device, and runs the rooms. It listens on loopback only;
@@ -175,7 +175,27 @@ const server = createServer(async (req, res) => {
     if (path === "/api/me") {
       const profile = store.playerFor(cookieOf(req));
       if (!profile) return send(res, 401, JSON.stringify({ error: "invite needed" }), "application/json");
-      return send(res, 200, JSON.stringify({ profile, seed: SEED, version: VERSION }), "application/json");
+      return send(res, 200, JSON.stringify({ profile, seed: SEED, version: VERSION, admin: !!store.inviteFor(cookieOf(req))?.admin }), "application/json");
+    }
+
+    // A grown-up with admin rights invites people from inside the game: the link is shown as a code to
+    // scan (Felix, 2026-11-28). Only a link marked admin on this box may ask, and only from our own page.
+    if (path === "/api/invites") {
+      const asker = store.inviteFor(cookieOf(req));
+      if (!asker) return send(res, 401, "{}", "application/json");
+      if (!asker.admin || !ownOrigin(req)) return send(res, 403, "{}", "application/json");
+      const live = () => store.invites().filter((i) => !i.revoked);
+      if (req.method === "POST") {
+        const body = (await readJson(req, 2000)) as { name?: unknown };
+        const name = typeof body?.name === "string" ? body.name.replace(/[^\p{L}\p{N} '\-]/gu, "").trim().slice(0, 16) : "";
+        if (!name) return send(res, 400, JSON.stringify({ error: "Type the name of the person you are inviting." }), "application/json");
+        if (live().length >= MAX_INVITES) return send(res, 409, JSON.stringify({ error: `There are already ${MAX_INVITES} links. Turn one off first.` }), "application/json");
+        const inv = store.invite(name);
+        console.log(`invite: ${asker.name} invited ${inv.name}`);
+        return send(res, 200, JSON.stringify({ name: inv.name, token: inv.token }), "application/json");
+      }
+      if (req.method !== "GET") return send(res, 405, "{}", "application/json");
+      return send(res, 200, JSON.stringify({ people: live().map((i) => ({ name: i.name, token: i.token, admin: !!i.admin })) }), "application/json");
     }
 
     // Progress made with no connection comes home here and is merged, never overwritten.
