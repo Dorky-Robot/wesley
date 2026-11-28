@@ -454,3 +454,91 @@ describe("the hub", () => {
     expect(MAX_HP).toBe(6);
   });
 });
+
+describe("his cars", () => {
+  const inner = (room: Room) => room as unknown as { enemies: Array<Record<string, unknown>>; players: Map<string, { charge: number; car: string; x: number; z: number; hp: number }> };
+
+  it("are bought at the garage by the camp fire, for the prices he asked for", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    inner(room).enemies = [];
+    const w = seat(room, "wes");
+    w.send({ t: "buy", car: "minivan" });
+    expect(w.profile.cars).toEqual([]);
+    expect(w.seen.some((m) => m.t === "say" && /costs 1 coin\. You need 1 more/.test(m.text))).toBe(true);
+    w.profile.coins = 7;
+    w.send({ t: "buy", car: "minivan" });
+    w.send({ t: "buy", car: "tesla" });
+    w.send({ t: "buy", car: "tesla" }); // twice costs once
+    w.send({ t: "buy", car: "cybertruck" }); // 100 coins: not yet
+    expect(w.profile.cars).toEqual(["minivan", "tesla"]);
+    expect(w.profile.coins).toBe(0);
+    expect(w.profile.car).toBe("tesla");
+    // and nowhere else
+    w.profile.coins = 500;
+    const far = room.world.rooms.find((r) => r.kind === "side")!;
+    const p = inner(room).players.get("wes")!;
+    p.x = far.x;
+    p.z = far.z;
+    w.send({ t: "buy", car: "cybertruck" });
+    expect(w.profile.cars).toEqual(["minivan", "tesla"]);
+  });
+
+  it("ram what they run into, run out of battery, and fill up again on foot", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    const w = seat(room, "wes");
+    const here = w.where();
+    w.send({ t: "ride", car: "tesla" }); // not his yet
+    expect(inner(room).players.get("wes")!.car).toBe("");
+    w.profile.cars = ["tesla"];
+    w.send({ t: "ride", car: "tesla" });
+    expect(w.seen.some((m) => m.t === "ride" && m.why === "in")).toBe(true);
+    // a Murk parked in his way, well inside the camp so that nothing else joins in
+    const murk = { id: 9001, kind: "murk", x: here.x + 3, z: here.z, yaw: 0, st: 0, hp: 2, camp: 0, hx: here.x + 3, hz: here.z, timer: 9, target: "", vx: 0, vz: 0, deadFor: 0, homing: false, ramIn: 0 };
+    inner(room).enemies = [murk];
+    w.send({ t: "swing", x: here.x, z: here.z, yaw: Math.PI / 2 }); // no sword from the driver's seat
+    expect(murk.hp).toBe(2);
+    w.send({ t: "move", x: here.x + 1.5, z: here.z, yaw: Math.PI / 2, anim: 1 });
+    expect(murk.hp).toBe(1);
+    expect(w.seen.some((m) => m.t === "rammed")).toBe(true);
+    w.send({ t: "move", x: here.x + 2, z: here.z, yaw: Math.PI / 2, anim: 1 }); // too soon to ram the same one again
+    expect(murk.hp).toBe(1);
+    // standing still, a car hurts nothing
+    for (let i = 0; i < 30; i++) room.tick(0.05);
+    expect(murk.hp).toBe(1);
+    // the battery
+    inner(room).enemies = [];
+    for (let i = 0; i < 1000 && inner(room).players.get("wes")!.car; i++) room.tick(0.1);
+    w.pump();
+    expect(inner(room).players.get("wes")!.car).toBe("");
+    expect(w.seen.some((m) => m.t === "ride" && m.why === "empty")).toBe(true);
+    w.send({ t: "ride", car: "tesla" });
+    expect(inner(room).players.get("wes")!.car).toBe(""); // still empty
+    for (let i = 0; i < 60; i++) room.tick(0.1); // by the fire it fills quickly
+    w.send({ t: "ride", car: "tesla" });
+    expect(inner(room).players.get("wes")!.car).toBe("tesla");
+  });
+
+  it("wait at the door of a lock that is awake: a mechanism is worked by hand", () => {
+    const { room, def } = roomWith("stones");
+    const w = seat(room, "wes");
+    w.profile.cars = ["cybertruck"];
+    w.walkTo(def.x - 12, def.z + 12);
+    w.send({ t: "ride", car: "cybertruck" });
+    expect(w.seen.some((m) => m.t === "ride" && m.why === "lock")).toBe(true);
+    expect(inner(room).players.get("wes")!.car).toBe("");
+  });
+
+  it("the Cybertruck shrugs off a small hit", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    inner(room).enemies = [];
+    const w = seat(room, "wes");
+    w.profile.cars = ["cybertruck"];
+    w.send({ t: "ride", car: "cybertruck" });
+    const p = inner(room).players.get("wes")!;
+    const hurtBy = (room as unknown as { hurtBy(p: unknown, dmg: number, x: number, z: number): void }).hurtBy.bind(room);
+    hurtBy(p, 1, 0, 0);
+    expect(p.hp).toBe(MAX_HP);
+    hurtBy(p, 2, 0, 0);
+    expect(p.hp).toBe(MAX_HP - 1);
+  });
+});

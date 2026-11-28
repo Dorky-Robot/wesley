@@ -16,6 +16,10 @@ export interface Profile {
   unlocked: number; // the furthest realm they may travel to
   defeated: number;
   xp: number;
+  /** ids of the cars he has bought (`shared/cars.ts`) */
+  cars: string[];
+  /** the one he drives */
+  car: string;
   updated: number;
 }
 
@@ -53,6 +57,10 @@ export interface PlayerView {
   hp: number;
   max: number;
   level: number;
+  /** the car he is driving right now, or "" on foot */
+  car: string;
+  /** how full its battery is, 0 to 1 */
+  charge: number;
   brush: string[];
   cam: boolean;
   mic: boolean;
@@ -91,6 +99,9 @@ export type ClientMsg =
   | { t: "swing"; x: number; z: number; yaw: number }
   | { t: "shoot"; x: number; z: number; yaw: number }
   | { t: "mini"; site: number; result: unknown }
+  | { t: "buy"; car: string }
+  | { t: "ride"; car: string } // "" to get out
+  | { t: "honk" }
   | { t: "chat"; text: string }
   | { t: "rtc"; to: string; data: unknown }
   | { t: "media"; cam: boolean; mic: boolean }
@@ -117,16 +128,22 @@ export type ServerMsg =
   | { t: "chat"; from: string; name: string; text: string }
   | { t: "rtc"; from: string; data: unknown }
   | { t: "level"; level: number }
+  | { t: "ride"; car: string; why: "in" | "out" | "empty" | "lock" | "down" }
+  | { t: "bought"; car: string }
+  | { t: "honk"; by: string }
+  | { t: "rammed"; x: number; z: number }
   | { t: "full" }
   | { t: "bye"; why: "elsewhere" | "revoked" };
 
 export function newProfile(id: string, name: string): Profile {
-  return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, xp: 0, updated: Date.now() };
+  return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, xp: 0, cars: [], car: "", updated: Date.now() };
 }
 
 export function cleanName(name: unknown): string {
   return String(name ?? "").replace(/[^\p{L}\p{N} '\-]/gu, "").trim().slice(0, 16) || "Traveler";
 }
+
+const carsOf = (p: Profile): string[] => (Array.isArray(p.cars) ? p.cars.filter((c) => typeof c === "string").slice(0, 16) : []);
 
 /** Two copies of one player's progress (this device's and the server's): keep everything either one has. */
 export function mergeProfiles(a: Profile, b: Profile): Profile {
@@ -146,5 +163,8 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     unlocked: Math.max(a.unlocked, b.unlocked),
     defeated: Math.max(a.defeated, b.defeated),
     xp: Math.max(a.xp ?? 0, b.xp ?? 0),
+    // a car bought on either copy is his; coins take the larger pile, so a car is never paid for twice
+    cars: [...new Set([...carsOf(a), ...carsOf(b)])],
+    car: [newer.car, a.car, b.car].find((c) => typeof c === "string" && c) ?? "",
   };
 }

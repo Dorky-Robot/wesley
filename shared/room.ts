@@ -1,11 +1,12 @@
 import { Rng } from "./rng";
 import { type WorldDef, type SiteDef, ROOM_HALF, SITE_RADIUS, generateWorld, moveOnWorld, walkable } from "./world";
+import { CAR, carOf } from "./cars";
 import { type Pick, mathAsk, mathPick, record } from "./curriculum";
 import type { Pack } from "./content";
 import {
   type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
   type Spec, type State, type StonesSpec, type StonesState,
-  FLOW, MIRRORS, RACE, STONES, TARGETS,
+  FLOW, MIRRORS, RACE, STONES, TARGETS, isMini,
   type FlowSpec, type FlowState, type RaceSpec, flowFault, flowPos, generate, mixName, pageFor, stoneAt, takeStep, targetPos, traceBeam,
 } from "./challenges";
 import {
@@ -36,6 +37,9 @@ interface Player {
   shotAt: number;
   tile: string;
   tried: Set<string>; // answers already counted once, so a retry is not counted twice
+  car: string; // the car he is in, or ""
+  charge: number; // its battery, 0 to 1
+  rolling: number; // seconds since he was last seen moving fast enough to ram
 }
 
 interface Enemy extends EnemyView {
@@ -48,6 +52,7 @@ interface Enemy extends EnemyView {
   vz: number;
   deadFor: number;
   homing: boolean; // walked too far from camp: goes home before it will chase again
+  ramIn: number; // seconds until a car can ram it again
 }
 
 interface Boss {
@@ -124,7 +129,7 @@ export class Room {
         const hz = c.z + Math.sin(a) * 2.6;
         this.enemies.push({
           id: this.ids++, kind, x: hx, z: hz, yaw: a, st: 0, hp: this.toughness(kind),
-          camp: ci, hx, hz, timer: this.rng.range(0, 2), target: "", vx: 0, vz: 0, deadFor: 0, homing: false,
+          camp: ci, hx, hz, timer: this.rng.range(0, 2), target: "", vx: 0, vz: 0, deadFor: 0, homing: false, ramIn: 0,
         });
       }
     });
@@ -146,9 +151,11 @@ export class Room {
     const p: Player = {
       id: profile.id, profile, send,
       x: w.spawn.x + this.rng.range(-2, 2), z: w.spawn.z + 4 + this.rng.range(-1, 1), yaw: Math.PI, anim: 0,
-      hp: maxHpAt(levelOf(profile.xp ?? 0)), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(),
+      hp: maxHpAt(levelOf(profile.xp ?? 0)), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(), car: "", charge: 1, rolling: 0,
     };
     profile.realm = this.realm;
+    profile.cars ??= [];
+    profile.car ??= "";
     this.players.set(p.id, p);
     this.wakeSites(p);
     send({
@@ -198,6 +205,8 @@ export class Room {
           p.send({ t: "zap", x: p.x, z: p.z, why: "fell" });
           return;
         }
+        // a car rams only while it is really rolling
+        if (p.car && Math.hypot(msg.x - p.x, msg.z - p.z) > 0.22) p.rolling = 0.3;
         p.x = msg.x;
         p.z = msg.z;
         p.yaw = msg.yaw;
@@ -205,11 +214,19 @@ export class Room {
         return;
       }
       case "swing":
+        if (p.car) return; // no sword from the driver's seat
         if (Number.isFinite(msg.yaw)) p.yaw = msg.yaw;
         return this.swing(p);
+      case "buy":
+        return this.buy(p, String(msg.car));
+      case "ride":
+        return this.ride(p, String(msg.car ?? ""));
+      case "honk":
+        if (p.car) this.broadcast({ t: "honk", by: p.id }, p.id);
+        return;
       case "shoot": {
         const now = Date.now();
-        if (now - p.shotAt < SHOT_GAP * 1000 || !Number.isFinite(msg.yaw)) return;
+        if (p.car || now - p.shotAt < SHOT_GAP * 1000 || !Number.isFinite(msg.yaw)) return;
         p.shotAt = now;
         // from level 3 he looses three at once, fanned out
         const n = volleyAt(this.level(p));
@@ -527,6 +544,75 @@ export class Room {
     }
   }
 
+  // ---- his cars ----
+
+  /** The garage is by the camp fire, and that is the only place a car changes hands. */
+  private buy(p: Player, id: string): void {
+    const car = carOf(id);
+    if (!car || p.profile.cars.includes(car.id)) return;
+    if (!this.calm(p.x, p.z)) return void p.send({ t: "say", site: -1, text: "The garage is back by the camp fire.", good: false });
+    if (p.profile.coins < car.price) {
+      const short = car.price - p.profile.coins;
+      return void p.send({ t: "say", site: -1, text: `The ${car.name} costs ${car.price.toLocaleString("en-US")} ${car.price === 1 ? "coin" : "coins"}. You need ${short.toLocaleString("en-US")} more.`, good: false });
+    }
+    p.profile.coins -= car.price;
+    p.profile.cars.push(car.id);
+    p.profile.car = car.id;
+    p.charge = 1;
+    this.touch(p);
+    this.hooks.save(p.profile);
+    p.send({ t: "bought", car: car.id });
+  }
+
+  /** A lock he has to work on foot, awake, in the room he is standing in. */
+  private lockAfoot(p: Player): boolean {
+    return this.sites.some((s) => !!s.spec && !s.solved && !isMini(s.spec.kind) && inLockRoom(s.def, p.x, p.z) && !this.asleep(s));
+  }
+
+  private ride(p: Player, id: string): void {
+    if (!id) return void (p.car && this.out(p, "out"));
+    const car = carOf(id);
+    if (!car || !p.profile.cars.includes(car.id) || p.hp <= 0) return;
+    if (this.lockAfoot(p)) return void p.send({ t: "ride", car: "", why: "lock" });
+    if (p.charge < CAR.start) return void p.send({ t: "ride", car: "", why: "empty" });
+    if (p.profile.car !== car.id) {
+      p.profile.car = car.id;
+      this.touch(p);
+    }
+    p.car = car.id;
+    p.rolling = 0;
+    p.send({ t: "ride", car: car.id, why: "in" });
+  }
+
+  private out(p: Player, why: "out" | "empty" | "lock" | "down"): void {
+    p.car = "";
+    p.send({ t: "ride", car: "", why });
+  }
+
+  /** The battery, and what the car runs into. */
+  private stepCar(p: Player, dt: number): void {
+    const car = carOf(p.car);
+    if (!car) {
+      p.charge = Math.min(1, p.charge + dt / (this.calm(p.x, p.z) ? CAR.refillAtCamp : CAR.refill));
+      return;
+    }
+    p.rolling = Math.max(0, p.rolling - dt);
+    p.charge = Math.max(0, p.charge - dt / car.range);
+    if (p.charge <= 0) return this.out(p, "empty");
+    // a mechanism is worked by hand: the car waits while he does
+    if (this.lockAfoot(p)) return this.out(p, "lock");
+    if (p.rolling <= 0) return;
+    const fx = Math.sin(p.yaw);
+    const fz = Math.cos(p.yaw);
+    for (const e of this.enemies) {
+      if (e.st === 5 || e.ramIn > 0) continue;
+      if (Math.hypot(e.x - p.x, e.z - p.z) > CAR.reach + KIND[e.kind].body) continue;
+      e.ramIn = CAR.again;
+      this.strike(e, p, car.ram, fx, fz);
+      p.send({ t: "rammed", x: round2(e.x), z: round2(e.z) });
+    }
+  }
+
   // ---- growing stronger ----
 
   private level(p: Player): number {
@@ -743,6 +829,8 @@ export class Room {
       e.st = 5;
       e.deadFor = 0;
       p.profile.defeated++;
+      // fighting on foot is what fills the battery
+      if (!p.car) p.charge = Math.min(1, p.charge + CAR.perKill);
       this.earn(p, KIND[e.kind].xp);
       const roll = this.rng.float();
       if (roll < 0.22 && [...this.players.values()].some((q) => q.hp < this.maxHp(q))) this.drop("heart", e.x, e.z, 2);
@@ -882,9 +970,13 @@ export class Room {
   }
 
   private hurtBy(p: Player, dmg: number, fx: number, fz: number): void {
-    p.hp = Math.max(0, p.hp - dmg);
+    // steel takes the small hits for him
+    dmg -= carOf(p.car)?.tough ?? 0;
     p.safe = 1.1;
+    if (dmg <= 0) return;
+    p.hp = Math.max(0, p.hp - dmg);
     if (p.hp <= 0) {
+      if (p.car) this.out(p, "down");
       // Fainting costs nothing but the walk back: this is a game for learning.
       // He wakes at the nearest place he has already put right, or at the camp fire.
       const w = this.world;
@@ -988,9 +1080,11 @@ export class Room {
     if (this.players.size === 0) return;
     for (const p of this.players.values()) {
       p.safe = Math.max(0, p.safe - dt);
+      this.stepCar(p, dt);
       this.stepSites(p);
+      const pull = carOf(p.car)?.pull ?? 1.5;
       for (const d of this.drops) {
-        if (d.ttl > 0 && Math.hypot(d.x - p.x, d.z - p.z) < 1.5) {
+        if (d.ttl > 0 && Math.hypot(d.x - p.x, d.z - p.z) < pull) {
           d.ttl = 0;
           if (d.kind === "coin") p.profile.coins += d.value;
           else p.hp = Math.min(this.maxHp(p), p.hp + d.value);
@@ -1000,7 +1094,10 @@ export class Room {
       }
     }
     for (const s of this.sites) if (s.solved) s.solvedFor += dt;
-    for (const e of this.enemies) this.stepEnemy(e, dt);
+    for (const e of this.enemies) {
+      e.ramIn = Math.max(0, e.ramIn - dt);
+      this.stepEnemy(e, dt);
+    }
     this.stepBoss(dt);
     this.stepArrows(dt);
     for (const d of this.drops) d.ttl -= dt;
@@ -1034,7 +1131,7 @@ export class Room {
 function view(p: Player): PlayerView {
   return {
     id: p.id, name: p.profile.name, hue: p.profile.hue, x: round2(p.x), z: round2(p.z), yaw: round2(p.yaw),
-    anim: p.anim, hp: p.hp, max: maxHpAt(levelOf(p.profile.xp ?? 0)), level: levelOf(p.profile.xp ?? 0), brush: p.brush, cam: p.cam, mic: p.mic,
+    anim: p.anim, hp: p.hp, max: maxHpAt(levelOf(p.profile.xp ?? 0)), level: levelOf(p.profile.xp ?? 0), car: p.car, charge: round2(p.charge), brush: p.brush, cam: p.cam, mic: p.mic,
   };
 }
 function enemyView(e: Enemy): EnemyView {
