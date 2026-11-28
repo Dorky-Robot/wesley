@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { type Story, beatFor, chapterFor, spokenLines, storySoFar, validateStory } from "../shared/story";
+import { type Story, beatFor, chapterFor, crewFor, lineFor, spokenLines, storySoFar, validateStory } from "../shared/story";
 import { generateWorld } from "../shared/world";
 import story from "../content/story.json";
 
@@ -27,4 +27,18 @@ it("the story unfolds by how many pages he has found, not by where he went", () 
   expect(lines.filter((l) => l.who === "The Gray Keeper").length).toBe(10);
   expect(lines.filter((l) => l.who === "Bento").length).toBeGreaterThan(30);
   expect(new Set(lines.map((l) => l.text)).size).toBe(lines.length);
+});
+
+it("calls whoever is playing by their own name, and has a voice ready for each of them", () => {
+  expect(s.names).toEqual(["Wesley", "Avery", "Sara", "Emma", "Jacob", "Art", "Carol"]);
+  const hello = chapterFor(s, 0).arrive[0]!;
+  expect(lineFor(s, hello, "Wesley")).toMatch(/^There you are, Wesley\./);
+  expect(lineFor(s, hello, "carol b")).toMatch(/^There you are, Carol\./);
+  expect(lineFor(s, hello, "Dad")).toMatch(/^There you are, Mapkeeper\./);
+  // nobody races themself
+  expect(crewFor(s, "Wesley")).toEqual(["Avery", "Sara", "Emma", "Jacob", "Art", "Carol"]);
+  expect(crewFor(s, "Dad").length).toBe(7);
+  const spoken = new Set(spokenLines(s).map((l) => l.text));
+  for (const who of [...s.names, "Dad"]) expect(spoken.has(lineFor(s, hello, who))).toBe(true);
+  expect([...spoken].some((t) => t.includes("{"))).toBe(false);
 });

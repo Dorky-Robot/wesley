@@ -1,14 +1,32 @@
 {
-  "id": "story-3",
+  "id": "story-4",
   "title": "The Lost Atlas",
   "keeper": "Bento",
   "spark": "Ember",
   "shadow": "The Gray Keeper",
+  "names": [
+    "Wesley",
+    "Avery",
+    "Sara",
+    "Emma",
+    "Jacob",
+    "Art",
+    "Carol"
+  ],
+  "friend": "Mapkeeper",
+  "garage": {
+    "keeper": "I fix more than lenses. Every car in here runs on lightning, and lightning runs out, so watch the battery. It fills again while you walk and fight.",
+    "hint": "Coins! Do you know what coins are for? There is a garage back by the camp fire. The blue minivan costs one coin. One!",
+    "bought": "You bought a car! In a dungeon! Okay. I love it. Tap the wheel to drive, and run right into the Murks.",
+    "empty": "Battery's empty! It fills back up while you fight on foot.",
+    "lock": "The car waits here. A lock has to be worked by hand.",
+    "rival": "Somebody from your crew is waiting at the Lantern Run. Bring your fastest car."
+  },
   "chapters": [
     {
       "title": "The Lens Grinder",
       "arrive": [
-        "There you are, Mapkeeper. I am Bento. I grind lenses: glass that bends light, so you can see what was too small or too far away. I also keep this fire.",
+        "There you are, {name}. I am Bento. I grind lenses: glass that bends light, so you can see what was too small or too far away. I also keep this fire.",
         "The Atlas held everything anyone ever figured out. Then the Hush rose out of the Deep: a gray fog. Where it settles, the world forgets. It tore out the pages and dragged them down below.",
         "The way down is locked, room after room. Each lock is a small piece of how the world works. Understand it, and it opens. Take this lantern. The spark inside is named Ember. She talks. A lot.",
         "One more thing. The Murks down there will come at you, and you will have to fight. But try not to hate them. I have a rule. Do not laugh at a thing, do not cry over it, do not hate it. Understand it."
@@ -28,7 +46,7 @@
         "title": "Warden of the Gray Cellars",
         "taunt": "Little Mapkeeper. Turn around. Tally was made to guard these stairs, and it has never once lost count.",
         "fall": "No matter. The fog is deeper where you are going.",
-        "after": "You beat a WARDEN! The stairs are open! Did you hear that voice, though? I know I've heard it somewhere before.",
+        "after": "{name}, you beat a WARDEN! The stairs are open! Did you hear that voice, though? I know I've heard it somewhere before.",
         "ponder": {
           "ask": "Before you go down, tell me something. Tally hurt you, and Tally blocked your way. Was Tally bad?",
           "choices": [
@@ -51,7 +69,7 @@
     {
       "title": "The Voice in the Fog",
       "arrive": [
-        "The Ember Vaults. Warm, at least. I got here before you. Lens grinders travel light.",
+        "The Ember Vaults, {name}. Warm, at least. I got here before you. Lens grinders travel light.",
         "That voice you heard came this way. Whoever is making the Murks, the trail leads down through these halls.",
         "Here is something to chew on while you fight. Music is good for someone who is sad. It is bad for someone who badly needs quiet. And to someone who cannot hear, it is nothing at all. Same music."
       ],
@@ -94,7 +112,7 @@
       "title": "Wren's Secret",
       "arrive": [
         "The Sunken Sands. People have been leaving their secrets in this sand for thousands of years.",
-        "Careful now. The fog is thick here, and that voice is close.",
+        "Careful now, {name}. The fog is thick here, and that voice is close.",
         "A thought for the road. When something frightens you, look at it until you understand it. A fear you understand gets smaller. I have tested this on thunder, on dentists, and on angry neighbors."
       ],
       "beats": [
@@ -136,7 +154,7 @@
       "title": "The First Question",
       "arrive": [
         "The Frozen Stair. This is where the Hush began. See how gray the ice is?",
-        "She is here. Go gently, Mapkeeper, and keep that lantern high.",
+        "She is here. Go gently, {name}, and keep that lantern high.",
         "A last thought. I think joy is what it feels like to grow stronger, and sadness is what it feels like to shrink. Wren has been shrinking for a long time. Go and remind her how to grow."
       ],
       "beats": [
@@ -145,7 +163,7 @@
         "That's the first page of the Atlas! It was never a fact. It was a question. Everything anyone ever learned started with somebody asking 'Why?'",
         "And she's the one who forgot it. The best Mapkeeper there ever was forgot how to ask.",
         "Five pages. She's waiting by the gate, wrapped in all the fog there is. We're not here to beat her. We're here to remind her.",
-        "Wren is drawing a map again. She asked me to tell you that yours is better than her first one.",
+        "Wren is drawing a map again. She asked me to tell you, {name}, that yours is better than her first one.",
         "She wants to hear everything you learned on the way down. Start with your favorite.",
         "The Frozen Stair is whole and Wren is home. Bento says there is always further down. Shall we?"
       ],
@@ -178,7 +196,7 @@
   "beyond": {
     "title": "The Unfinished Map",
     "arrive": [
-      "A new level, on no map but yours.",
+      "A new level, {name}, on no map but yours.",
       "Wren says hello. She is copying your pages into the Atlas as fast as you find them."
     ],
     "beats": [

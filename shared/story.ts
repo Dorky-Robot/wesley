@@ -40,6 +40,16 @@ export interface Story {
   keeper: string;
   spark: string;
   shadow: string;
+  /**
+   * The people this game is for (Felix, 2026-11-28: "wesley, avery, sara, emma, jacob, art, carol are
+   * the names you want ot use"). A line may say {name}: whoever is playing hears their own, and every
+   * such line is voiced once for each of them. The others are the crew he races.
+   */
+  names: string[];
+  /** what {name} becomes for a player who is not one of them */
+  friend: string;
+  /** what is said around the garage and his cars */
+  garage: { keeper: string; hint: string; bought: string; empty: string; lock: string; rival: string };
   chapters: Chapter[]; // one per island, from the first
   beyond: Chapter; // every island after the written ones
 }
@@ -63,9 +73,38 @@ export function storySoFar(story: Story, pagesByRealm: Map<number, number>): Arr
   return out;
 }
 
+/** The name the story knows a player by, if they are one of its people: "wesley f" is Wesley. */
+export function knownName(story: Story, player: string): string | null {
+  const first = player.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  return story.names.find((n) => n.toLowerCase() === first) ?? null;
+}
+
+/** A line as this player hears it. */
+export function lineFor(story: Story, text: string, player: string): string {
+  return text.replaceAll("{name}", knownName(story, player) ?? story.friend);
+}
+
+/** Who he races: everyone the story knows, but never himself. */
+export function crewFor(story: Story, player: string): string[] {
+  const me = knownName(story, player);
+  return story.names.filter((n) => n !== me);
+}
+
 /** Every line that is spoken, with who speaks it: what gets a voice ahead of time. */
 export function spokenLines(story: Story): Array<{ who: string; text: string }> {
+  const lines = writtenLines(story);
   const out: Array<{ who: string; text: string }> = [];
+  for (const l of lines) {
+    if (!l.text.includes("{name}")) out.push(l);
+    else for (const n of [...story.names, story.friend]) out.push({ who: l.who, text: l.text.replaceAll("{name}", n) });
+  }
+  return out;
+}
+
+function writtenLines(story: Story): Array<{ who: string; text: string }> {
+  const out: Array<{ who: string; text: string }> = [];
+  out.push({ who: story.keeper, text: story.garage.keeper });
+  for (const text of [story.garage.hint, story.garage.bought, story.garage.empty, story.garage.lock, story.garage.rival]) out.push({ who: story.spark, text });
   for (const ch of [...story.chapters, story.beyond]) {
     for (const text of ch.arrive) out.push({ who: story.keeper, text });
     for (const text of ch.beats) out.push({ who: story.spark, text });
@@ -95,6 +134,11 @@ export function validateStory(story: Story, pagesPerIsland: number, pagesToLeave
     if (ch.beats?.[pagesToLeave - 1] && !/gate/i.test(ch.beats[pagesToLeave - 1]!)) errs.push(`${at}: beat ${pagesToLeave} must send him to the gate`);
   };
   if (!story.keeper || !story.spark || !story.shadow) errs.push("the three voices need names");
+  if (!Array.isArray(story.names) || story.names.length < 1 || story.names.some((n) => !/^\p{L}{2,12}$/u.test(n)) || !story.friend) errs.push("names: one plain word each, and a word for everyone else");
+  const g = story.garage;
+  for (const k of ["keeper", "hint", "bought", "empty", "lock", "rival"] as const) if (typeof g?.[k] !== "string" || !g[k].trim() || g[k].length > 280) errs.push(`garage: ${k}`);
+  // the only blank a line may leave is {name}
+  for (const l of writtenLines(story)) if (/[{}]/.test(l.text.replaceAll("{name}", ""))) errs.push(`a line has a blank that is not {name}: ${l.text.slice(0, 40)}`);
   story.chapters.forEach((ch, i) => check(ch, `chapter ${i + 1}`));
   check(story.beyond, "beyond");
   return errs;
