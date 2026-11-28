@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Rng, noise2 } from "../../shared/rng";
 import { type WorldDef, SITE_RADIUS, heightAt, moistureAt } from "../../shared/world";
-import { rgb } from "./gfx";
+import { grit, pixelTexture, rgb } from "./gfx";
 
-// Everything that makes an island look like a place: the ground, the sea,
-// the sky, the trees and grass, and the village in the middle. All of it is
+// Everything that makes an island look like a place at night: the ground, the
+// sea, the trees and grass, fireflies, and the village in the middle. All of it is
 // built in code from the world definition; there are no model files.
 
 const smoothstep = (a: number, b: number, x: number) => {
@@ -79,9 +79,25 @@ export function buildGround(world: WorldDef): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const uv = new Float32Array(res * res * 2);
+  for (let k = 0; k < res * res; k++) {
+    uv[k * 2] = pos[k * 3]! / 6;
+    uv[k * 2 + 1] = pos[k * 3 + 2]! / 6;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
+  // hard little pixels of light and dark over the painted colors, so the ground has grain
+  const speckle = pixelTexture(64, (g, n) => {
+    g.fillStyle = "#d8d8d8";
+    g.fillRect(0, 0, n, n);
+    grit(g, n, 0.3, world.seed % 97);
+    g.fillStyle = "rgba(255,255,255,0.35)";
+    for (let i = 0; i < 26; i++) g.fillRect((i * 37) % n, (i * 53) % n, 1, 1);
+    g.fillStyle = "rgba(0,0,0,0.25)";
+    for (let i = 0; i < 30; i++) g.fillRect((i * 29) % n, (i * 41) % n, 2, 1);
+  });
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: speckle, roughness: 1, metalness: 0 }));
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -135,7 +151,9 @@ export function buildWater(world: WorldDef): { mesh: THREE.Mesh; tick(t: number)
         float alpha = mix(0.5, 0.94, smoothstep(0.0, 1.6, depth));
         alpha = max(alpha, foam);
         if (depth < -0.02) discard;
-        col = mix(col, uFog, smoothstep(110.0, 430.0, vDist));
+        // night water: dark, with the moon caught on the ripples
+        col = col * 0.42 + vec3(0.55, 0.65, 0.9) * pow(ripple, 14.0) * 0.5;
+        col = mix(col, vec3(0.75, 0.85, 1.0), clamp(foam + foam2, 0.0, 0.9) * 0.8);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -145,60 +163,6 @@ export function buildWater(world: WorldDef): { mesh: THREE.Mesh; tick(t: number)
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0;
   return { mesh, tick: (t) => (mat.uniforms.uTime!.value = t) };
-}
-
-export function buildSky(world: WorldDef, sunDir: THREE.Vector3): { group: THREE.Group; tick(dt: number): void } {
-  const p = world.palette;
-  const group = new THREE.Group();
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(900, 24, 16),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uTop: { value: rgb(p.skyTop) }, uHorizon: { value: rgb(p.skyHorizon) }, uSun: { value: sunDir.clone() }, uSunCol: { value: rgb(p.sun) } },
-      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunCol; varying vec3 vDir;
-        void main(){
-          float t = pow(clamp(vDir.y, 0.0, 1.0), 0.55);
-          vec3 col = mix(uHorizon, uTop, t);
-          float s = max(dot(normalize(vDir), uSun), 0.0);
-          col += uSunCol * (pow(s, 350.0) * 1.6 + pow(s, 12.0) * 0.22);
-          gl_FragColor = vec4(col, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    }),
-  );
-  dome.renderOrder = -10;
-  group.add(dome);
-
-  const rng = new Rng(world.seed + world.realm * 7 + 5);
-  const puff = new THREE.IcosahedronGeometry(1, 2);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.93, fog: false });
-  const clouds: THREE.Group[] = [];
-  for (let n = 0; n < 16; n++) {
-    const c = new THREE.Group();
-    const parts = rng.int(3, 6);
-    for (let i = 0; i < parts; i++) {
-      const m = new THREE.Mesh(puff, cloudMat);
-      const s = rng.range(9, 20);
-      m.scale.set(s * 1.5, s * 0.55, s);
-      m.position.set((i - parts / 2) * rng.range(9, 14), rng.range(-2, 3), rng.range(-6, 6));
-      c.add(m);
-    }
-    c.position.set(rng.range(-520, 520), rng.range(95, 170), rng.range(-520, 520));
-    clouds.push(c);
-    group.add(c);
-  }
-  return {
-    group,
-    tick(dt) {
-      for (const c of clouds) {
-        c.position.x += dt * 2.2;
-        if (c.position.x > 560) c.position.x = -560;
-      }
-    },
-  };
 }
 
 // ---- trees, rocks, bushes ----
@@ -461,7 +425,10 @@ export function buildVillage(world: WorldDef): Village {
     roof.position.y = 3.55;
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.2), wood);
     door.position.set(0, 0.75, 2.2);
-    hut.add(body, roof, door);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.12), new THREE.MeshBasicMaterial({ color: 0xffc46b }));
+    pane.position.set(1.25, 1.45, 1.86);
+    pane.rotation.y = 0.6;
+    hut.add(body, roof, door, pane);
     hut.scale.setScalar(s);
     hut.position.set(x, spawn.y, z);
     solid.push({ x, z, r: 2.4 * s });
@@ -486,9 +453,7 @@ export function buildVillage(world: WorldDef): Village {
   flame.position.y = 0.75;
   const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.7, 6), new THREE.MeshBasicMaterial({ color: 0xfff1a8 }));
   flame2.position.y = 0.65;
-  const glow = new THREE.PointLight(0xff9a3c, 5, 12, 1.8);
-  glow.position.y = 1.4;
-  fire.add(flame, flame2, glow);
+  fire.add(flame, flame2);
   fire.position.set(spawn.x, spawn.y, spawn.z);
   group.add(fire);
 
@@ -504,7 +469,7 @@ export function buildVillage(world: WorldDef): Village {
   const arch = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.45, 6, 14, Math.PI), stone);
   arch.position.y = 4.2;
   arch.castShadow = true;
-  const discMat = new THREE.MeshBasicMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+  const discMat = new THREE.MeshBasicMaterial({ color: 0x565c68, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1.95, 28), discMat);
   disc.position.y = 2.5;
   disc.scale.y = 1.35;
@@ -520,12 +485,42 @@ export function buildVillage(world: WorldDef): Village {
       const k = 1 + Math.sin(t * 11) * 0.12 + Math.sin(t * 23) * 0.06;
       flame.scale.set(k, 1 + Math.sin(t * 9) * 0.18, k);
       flame2.scale.set(1, 1 + Math.sin(t * 13 + 1) * 0.25, 1);
-      glow.intensity = 4.5 + Math.sin(t * 17) * 1.2;
       disc.rotation.z = t * 0.6;
     },
     setGateOpen(open) {
-      discMat.color.setHex(open ? 0x7fe8ff : 0x9aa0a8);
+      discMat.color.setHex(open ? 0x7fe8ff : 0x565c68);
       discMat.opacity = open ? 0.85 : 0.3;
     },
   };
+}
+
+/** Fireflies: specks of warm light drifting over the grass. They cost almost nothing and make the night feel alive. */
+export function buildFireflies(world: WorldDef): { mesh: THREE.Points; tick(t: number): void } {
+  const rng = new Rng(world.seed + 4242);
+  const half = world.size / 2;
+  const pts: number[] = [];
+  const phase: number[] = [];
+  for (let tries = 0; pts.length < 900 * 3 && tries < 9000; tries++) {
+    const x = rng.range(-half, half);
+    const z = rng.range(-half, half);
+    const h = heightAt(world, x, z);
+    if (h < 1.1) continue;
+    pts.push(x, h + rng.range(0.6, 2.6), z);
+    phase.push(rng.range(0, 6.28));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  geo.setAttribute("phase", new THREE.Float32BufferAttribute(phase, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `attribute float phase; uniform float uTime; varying float vOn;
+      void main(){ vec3 p = position; p.x += sin(uTime * 0.6 + phase) * 0.9; p.y += sin(uTime * 0.9 + phase * 2.0) * 0.4; p.z += cos(uTime * 0.5 + phase) * 0.9;
+        vOn = smoothstep(0.2, 1.0, sin(uTime * 1.3 + phase * 3.0));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); gl_PointSize = 1.0; }`,
+    fragmentShader: `varying float vOn; void main(){ gl_FragColor = vec4(vec3(1.0, 0.86, 0.4) * (0.15 + vOn * 1.1), 1.0); }`,
+  });
+  const mesh = new THREE.Points(geo, mat);
+  mesh.frustumCulled = false;
+  return { mesh, tick: (t) => (mat.uniforms.uTime!.value = t) };
 }

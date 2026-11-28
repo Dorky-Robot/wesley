@@ -8,8 +8,8 @@ import { type DropView, type EnemyView, type PlayerView, type Profile, type Serv
 import type { PageInfo } from "../../shared/challenges";
 import { type Story, beatFor, chapterFor, storySoFar } from "../../shared/story";
 import storyJson from "../../content/story.json";
-import { type Gfx, disposeTree, makeSprite } from "../engine/gfx";
-import { type Props, type Village, buildGrass, buildGround, buildProps, buildSky, buildVillage, buildWater } from "../engine/land";
+import { type Gfx, SCREEN_RIGHT, SCREEN_UP, disposeTree } from "../engine/gfx";
+import { type Props, type Village, buildFireflies, buildGrass, buildGround, buildProps, buildVillage, buildWater } from "../engine/land";
 import { type EchoModel, type Hero, type Murk, makeArrow, makeEcho, makeHero, makeMurk } from "../engine/models";
 import type { Audio } from "../audio";
 import type { Link } from "../net";
@@ -23,7 +23,7 @@ import { SUBJECT_HEX, SUBJECT_NAME, SitePlace } from "./sites";
 // The game as the player sees it: it draws what the room says is true, moves
 // the player's own body, and turns taps and keys into messages for the room.
 
-interface Other { view: PlayerView; hero: Hero; x: number; z: number; yaw: number; tag: THREE.Sprite; swing: number; bubble: THREE.Sprite | null; bubbleFor: number; face: THREE.Mesh | null }
+interface Other { view: PlayerView; hero: Hero; x: number; z: number; yaw: number; swing: number; bubble: string; bubbleFor: number; face: THREE.Mesh | null }
 interface Foe { view: EnemyView; model: Murk; x: number; z: number; yaw: number }
 interface Shot { id: number | null; mesh: THREE.Group; x: number; z: number; dx: number; dz: number; left: number }
 
@@ -44,7 +44,8 @@ export class Game {
   private things = new THREE.Group();
   private fx = new Fx();
   private water: ReturnType<typeof buildWater> | null = null;
-  private sky: ReturnType<typeof buildSky> | null = null;
+  private flies: ReturnType<typeof buildFireflies> | null = null;
+  private freeze = 0;
   private grass: ReturnType<typeof buildGrass> | null = null;
   private village: Village | null = null;
   private props: Props | null = null;
@@ -62,8 +63,6 @@ export class Game {
   private last = 0;
   private moveIn = 0;
   private mapIn = 0;
-  private cam = new THREE.Vector3();
-  private look = new THREE.Vector3();
   private talk: { site: number; stage: "intro" | "ask" | "wait" | "reply"; line: number } | null = null;
   private pendingPage: (() => void) | null = null;
   private act: (() => void) | null = null;
@@ -108,11 +107,11 @@ export class Game {
     this.world = world;
     this.gfx.setPalette(world.palette);
     this.water = buildWater(world);
-    this.sky = buildSky(world, this.gfx.sunDir);
+    this.flies = buildFireflies(world);
     this.grass = buildGrass(world, this.gfx.high);
     this.village = buildVillage(world);
     this.props = buildProps(world);
-    this.land.add(buildGround(world), this.water.mesh, this.sky.group, this.props.group, this.grass.mesh, this.village.group);
+    this.land.add(buildGround(world), this.water.mesh, this.flies.mesh, this.props.group, this.grass.mesh, this.village.group);
     this.sites = world.sites.map((def) => new SitePlace(def));
     for (const s of this.sites) this.land.add(s.group);
     // the keeper of the village fire, who knows where to go next
@@ -172,7 +171,7 @@ export class Game {
         const mine = m.players.find((p) => p.id === m.you)!;
         Object.assign(this.me, { x: mine.x, z: mine.z, yaw: mine.yaw, hp: mine.hp, brush: mine.brush, swing: 0, draw: 0, dash: 0 });
         this.me.y = heightAt(this.world!, mine.x, mine.z);
-        this.cam.set(0, 0, 0);
+        this.gfx.snapTo(mine.x, this.me.y, mine.z);
         for (const s of m.sites) this.siteChanged(s);
         this.syncPlayers(m.players);
         // Whoever was on the last island is not here: their calls end, and ours are announced afresh.
@@ -206,13 +205,15 @@ export class Game {
         this.me.z = m.z;
         this.me.draw = 0;
         this.me.brush = [];
-        this.hud.flash(true);
+        this.gfx.flash = 1;
+        this.gfx.snapTo(m.x, this.me.y, m.z);
         this.audio.play("zap");
         if (m.why === "fainted") this.hud.say("You fainted. The village fire brought you back.", false);
         return;
       case "hurt": {
         this.me.hp = m.hp;
         this.hud.flash();
+        this.gfx.jolt(0.9);
         this.audio.play("hurt");
         const d = Math.hypot(this.me.x - m.x, this.me.z - m.z) || 1;
         this.me.dash = 0.12;
@@ -222,8 +223,14 @@ export class Game {
       }
       case "struck": {
         const y = heightAt(this.world!, m.x, m.z) + 0.8;
-        this.fx.burst(m.x, y, m.z, m.dead ? 0x6b5a8a : 0xffffff, m.dead ? 18 : 7);
+        this.fx.burst(m.x, y, m.z, m.dead ? 0xb9a6ff : 0xffffff, m.dead ? 26 : 9);
+        if (m.dead) this.fx.ring(m.x, y - 0.8, m.z, 0xb9a6ff, 5);
         this.audio.play(m.dead ? "poof" : "hit");
+        if (m.by === this.me.id) {
+          // a hit should be felt: the world holds its breath for an instant, then jolts
+          this.freeze = m.dead ? 0.09 : 0.055;
+          this.gfx.jolt(m.dead ? 0.7 : 0.35);
+        }
         return;
       }
       case "arrow": {
@@ -286,10 +293,7 @@ export class Game {
         this.audio.play("talk");
         const o = this.others.get(m.from);
         if (o) {
-          if (o.bubble) disposeTree(o.bubble);
-          o.bubble = makeSprite(m.text.length > 42 ? `${m.text.slice(0, 40)}…` : m.text, 0.55, { color: "#33261a", bg: "rgba(255,255,255,0.96)" });
-          o.bubble.position.y = 3.1;
-          o.hero.root.add(o.bubble);
+          o.bubble = m.text.length > 42 ? `${m.text.slice(0, 40)}…` : m.text;
           o.bubbleFor = 5;
         }
         return;
@@ -370,19 +374,12 @@ export class Game {
       if (!o) {
         const hero = makeHero(v.hue);
         hero.setHue(v.hue);
-        const tag = makeSprite(v.name, 0.5, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
-        tag.position.y = 2.35;
-        hero.root.add(tag);
         this.things.add(hero.root);
-        o = { view: v, hero, x: v.x, z: v.z, yaw: v.yaw, tag, swing: 0, bubble: null, bubbleFor: 0, face: null };
+        o = { view: v, hero, x: v.x, z: v.z, yaw: v.yaw, swing: 0, bubble: "", bubbleFor: 0, face: null };
         this.others.set(v.id, o);
         changed = true;
       } else if (o.view.name !== v.name || o.view.hue !== v.hue) {
         o.hero.setHue(v.hue);
-        disposeTree(o.tag);
-        o.tag = makeSprite(v.name, 0.5, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
-        o.tag.position.y = 2.35;
-        o.hero.root.add(o.tag);
         changed = true;
       }
       o.view = v;
@@ -447,8 +444,8 @@ export class Game {
 
   private floatAt(text: string, x: number, z: number, color: string): void {
     if (!this.world) return;
-    const v = new THREE.Vector3(x, heightAt(this.world, x, z) + 1.6, z).project(this.gfx.camera);
-    this.hud.floater(text, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, color);
+    const at = this.gfx.toScreen(x, heightAt(this.world, x, z) + 1.6, z);
+    this.hud.floater(text, at.x, at.y, color);
   }
 
   // ---- talking ----
@@ -485,18 +482,13 @@ export class Game {
     const w = this.world!;
     const left = w.pagesToLeave - this.pagesHere();
     const next = this.nearestBlank();
-    const where = next ? `${this.direction(next.x - this.me.x, next.z - this.me.z)}, where the ${SUBJECT_NAME[next.subject].toLowerCase()} light rises` : "";
+    const where = next ? `where the ${SUBJECT_NAME[next.subject].toLowerCase()} light rises. Follow the red needle` : "";
     const text = !next
       ? "You have found every page on this island. I did not think I would live to see it whole again."
       : left > 0
-        ? `${left} more ${left === 1 ? "page" : "pages"} and the gate will open. The nearest blank place is to the ${where}.`
-        : `The gate is open, Mapkeeper. Step through whenever you like. There is still a blank place to the ${where}.`;
+        ? `${left} more ${left === 1 ? "page" : "pages"} and the gate will open. The nearest blank place is ${where}.`
+        : `The gate is open, Mapkeeper. Step through whenever you like. There is still a blank place ${where}.`;
     this.hud.dialog("Quill", "Keeper of the village fire", 0.12, text, [{ label: "Thanks, Quill", next: true, pick: () => this.hud.closeDialog() }]);
-  }
-
-  private direction(dx: number, dz: number): string {
-    const a = Math.atan2(dx, -dz);
-    return ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]!;
   }
 
   private gateTalk(): void {
@@ -505,7 +497,7 @@ export class Game {
     const choices = [];
     for (let r = 0; r <= p.unlocked; r++) {
       if (r === w.realm) continue;
-      choices.push({ label: `Travel to ${realmName(w.seed, r)}`, pick: () => { this.hud.closeDialog(); this.hud.flash(true); this.link?.send({ t: "travel", realm: r }); } });
+      choices.push({ label: `Travel to ${realmName(w.seed, r)}`, pick: () => { this.hud.closeDialog(); this.gfx.flash = 1; this.link?.send({ t: "travel", realm: r }); } });
     }
     choices.push({ label: "Stay here", next: true, pick: () => this.hud.closeDialog() });
     this.hud.dialog("The Gate", w.name, 0.5, choices.length > 1 ? "Where to, Mapkeeper?" : "", choices);
@@ -651,8 +643,11 @@ export class Game {
     const inp = this.input;
     me.swing = Math.max(0, me.swing - dt);
     me.dashCd = Math.max(0, me.dashCd - dt);
-    const mx = paused ? 0 : inp.moveX;
-    const mz = paused ? 0 : inp.moveZ;
+    // The stick speaks in screen directions; the camera looks across the world at an angle.
+    const sx = paused ? 0 : inp.moveX;
+    const sy = paused ? 0 : -inp.moveZ;
+    const mx = sx * SCREEN_RIGHT.x + sy * SCREEN_UP.x;
+    const mz = sx * SCREEN_RIGHT.z + sy * SCREEN_UP.z;
     const pushing = Math.hypot(mx, mz);
     let wantYaw = pushing > 0.12 ? Math.atan2(mx, mz) : me.yaw;
 
@@ -794,15 +789,18 @@ export class Game {
   // ---- one frame ----
 
   private frame(now: number): void {
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    const real = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
+    // hit-stop: for a few hundredths of a second after a hit lands, time nearly stands still
+    this.freeze = Math.max(0, this.freeze - real);
+    const dt = this.freeze > 0 ? real * 0.06 : real;
     this.t += dt;
     const t = this.t;
     this.input.update();
     // A room in this browser only speaks when ticked, so tick before anything waits on it.
-    this.link?.tick(dt);
+    this.link?.tick(real);
     if (!this.world || !this.profile) {
-      this.gfx.render();
+      this.gfx.render(t, real);
       return;
     }
     const w = this.world;
@@ -824,10 +822,9 @@ export class Game {
       o.hero.root.rotation.y = o.yaw;
       const anim = o.swing > 0 ? Anim.swing : o.view.anim === Anim.swing ? Anim.idle : o.view.anim;
       o.hero.pose(anim, t + o.x, dist > 0.04 ? 1 : 0, anim === Anim.swing ? 1 - o.swing / 0.3 : 0.8);
-      if (o.bubble && (o.bubbleFor -= dt) <= 0) {
-        disposeTree(o.bubble);
-        o.bubble = null;
-      }
+      const oy = o.hero.root.position.y;
+      this.gfx.label(o.view.name, o.x, oy + 2.5, o.z, { size: 0.55, color: "#ffe2b0" });
+      if (o.bubble && (o.bubbleFor -= dt) > 0) this.gfx.label(o.bubble, o.x, oy + 3.4, o.z, { size: 0.6, color: "#fff", bg: "rgba(8,12,24,0.88)" });
       // a friend's camera rides above their head
       const video = this.media?.videoOf(o.view.id) ?? null;
       if (video && !o.face) {
@@ -864,42 +861,45 @@ export class Game {
       if (s.left <= 0) disposeTree(s.mesh);
     }
     this.shots = this.shots.filter((s) => s.left > 0);
-    for (const s of this.sites) s.tick(t, dt, Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z));
+    for (const s of this.sites) s.tick(t, dt, Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z), this.gfx);
     this.fx.tick(dt);
     this.water?.tick(t);
-    this.sky?.tick(dt);
+    this.flies?.tick(t);
     this.grass?.tick(t);
     this.village?.tick(t);
     this.keeper?.tick(t, true);
     this.audio.music(dt);
 
-    // the camera stands to the south and looks north, higher when there is a puzzle to read
+    // In a site the camera pulls back and frames the whole puzzle, not just the player.
     const here = siteAt(w, this.me.x, this.me.z, 1);
     const inSite = !!here;
     const tall = innerHeight > innerWidth;
-    // In a site the camera frames the whole puzzle, not just the player.
-    const cx = here ? this.me.x + (here.x - this.me.x) * 0.62 : this.me.x;
-    const cz = here ? this.me.z + (here.z - this.me.z) * 0.62 : this.me.z;
-    const high = (inSite ? 23 : 11.5) * (tall ? 1.25 : 1);
-    const back = (inSite ? 17 : 17) * (tall ? 1.25 : 1);
-    const want = new THREE.Vector3(cx, this.me.y + high, cz + back);
-    const lookAt = new THREE.Vector3(cx, this.me.y + (inSite ? 0 : 1.1), cz - (inSite ? 1 : 0));
-    if (this.cam.lengthSq() === 0) {
-      this.cam.copy(want);
-      this.look.copy(lookAt);
-    }
-    this.cam.lerp(want, 1 - Math.exp(-dt * 5));
-    this.look.lerp(lookAt, 1 - Math.exp(-dt * 8));
-    this.gfx.camera.position.copy(this.cam);
-    this.gfx.camera.lookAt(this.look);
-    this.gfx.follow(this.me.x, this.me.y, this.me.z);
+    const cx = here ? this.me.x + (here.x - this.me.x) * 0.6 : this.me.x;
+    const cz = here ? this.me.z + (here.z - this.me.z) * 0.6 : this.me.z;
+    this.gfx.look(cx, this.me.y + 1, cz, (inSite ? 30 : 18) * (tall ? 1.3 : 1), real);
     if (this.props) {
       const buf = this.gfx.renderer.getDrawingBufferSize(new THREE.Vector2());
       const at = new THREE.Vector3(this.me.x, this.me.y + 1, this.me.z);
-      this.props.hole.depth.value = this.gfx.camera.position.distanceTo(at);
+      this.props.hole.depth.value = -at.clone().applyMatrix4(this.gfx.camera.matrixWorldInverse).z;
       at.project(this.gfx.camera);
       this.props.hole.at.set((at.x * 0.5 + 0.5) * buf.x, (at.y * 0.5 + 0.5) * buf.y);
-      this.props.hole.radius.value = buf.y * 0.14;
+      this.props.hole.radius.value = buf.y * 0.13;
+    }
+
+    // light: his lantern, the fire, the gate. And where the Hush has been pushed back.
+    const flick = 1 + Math.sin(t * 13) * 0.05 + Math.sin(t * 7.3) * 0.04;
+    this.gfx.glow({ x: this.me.x, y: this.me.y + 2.4, z: this.me.z, color: 0xffb060, power: 7 * flick, reach: 20 });
+    this.gfx.glow({ x: w.spawn.x, y: w.spawn.y + 1.6, z: w.spawn.z, color: 0xff8a3c, power: 9 * flick, reach: 26 });
+    const gateOpen = this.profile.unlocked > w.realm;
+    if (gateOpen) this.gfx.glow({ x: w.gate.x, y: w.gate.y + 2.5, z: w.gate.z, color: 0x7fe8ff, power: 6, reach: 16 });
+    for (const o of this.others.values()) this.gfx.glow({ x: o.x, y: this.me.y + 2.4, z: o.z, color: 0xffb060, power: 6, reach: 18 });
+    this.gfx.clearing({ x: this.me.x, z: this.me.z, r: 11, k: 0.92 });
+    for (const o of this.others.values()) this.gfx.clearing({ x: o.x, z: o.z, r: 10, k: 0.9 });
+    this.gfx.clearing({ x: w.spawn.x, z: w.spawn.z, r: 27, k: 1 });
+    for (const s of this.sites) {
+      const d = Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z);
+      if (s.collected) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 38, k: 1 });
+      else if (d < SITE_RADIUS + 6) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 17, k: 0.95 });
     }
 
     // the top of the screen
@@ -908,15 +908,18 @@ export class Game {
     if (next && !inSite) {
       const dx = next.x - this.me.x;
       const dz = next.z - this.me.z;
-      this.hud.setCompass(Math.atan2(dx, -dz), `${SUBJECT_NAME[next.subject]} · ${Math.round(Math.hypot(dx, dz))} steps`);
+      // which way that is on the screen, not on the map: the camera is turned
+      const sx = dx * SCREEN_RIGHT.x + dz * SCREEN_RIGHT.z;
+      const sy = dx * SCREEN_UP.x + dz * SCREEN_UP.z;
+      this.hud.setCompass(Math.atan2(sx, sy), `${SUBJECT_NAME[next.subject]} · ${Math.round(Math.hypot(dx, dz))} steps`);
     } else this.hud.setCompass(null, "");
     this.mapIn -= dt;
     if (this.mapIn <= 0) {
       this.mapIn = 0.2;
       this.hud.drawMap(document.getElementById("minimap") as HTMLCanvasElement, w, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })), false);
     }
-    this.hud.tick(dt);
-    this.gfx.render();
+    this.hud.tick(real);
+    this.gfx.render(t, real);
   }
 
   /** For proofs: where things are, so a test can play the game like a person would. */

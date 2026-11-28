@@ -319,7 +319,7 @@ export class Hud {
       let r: number, gg: number, b: number;
       if (h < SEA_LEVEL) {
         const t = Math.min(1, -h / 2.5);
-        [r, gg, b] = [p.water[0] + (p.waterDeep[0] - p.water[0]) * t, p.water[1] + (p.waterDeep[1] - p.water[1]) * t, p.water[2] + (p.waterDeep[2] - p.water[2]) * t];
+        [r, gg, b] = [0.03 + p.waterDeep[0] * 0.25 * (1 - t), 0.06 + p.waterDeep[1] * 0.3 * (1 - t), 0.14 + p.waterDeep[2] * 0.3 * (1 - t)];
       } else if (h < 1) [r, gg, b] = p.sand;
       else {
         const m = world.moisture[k]! > 0.55 ? p.forest : p.grass;
@@ -339,7 +339,15 @@ export class Hud {
     if (!this.mapImage) return;
     const g = canvas.getContext("2d")!;
     const S = canvas.width;
-    g.imageSmoothingEnabled = true;
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = "#0a1226";
+    g.fillRect(0, 0, S, S);
+    // turned the way the screen is turned, so "up" on the map is "up" in the game
+    g.save();
+    g.translate(S / 2, S / 2);
+    g.rotate(Math.PI / 4);
+    g.scale(0.72, 0.72);
+    g.translate(-S / 2, -S / 2);
     g.drawImage(this.mapImage, 0, 0, S, S);
     const to = (x: number, z: number): [number, number] => [((x + world.size / 2) / world.size) * S, ((z + world.size / 2) / world.size) * S];
     const dot = (x: number, z: number, r: number, fill: string, ring = "#fff") => {
@@ -361,7 +369,11 @@ export class Hud {
         g.font = "900 15px ui-rounded, system-ui, sans-serif";
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillText(got ? "✓" : "?", px, py + 1);
+        g.save();
+        g.translate(px, py);
+        g.rotate(-Math.PI / 4);
+        g.fillText(got ? "✓" : "?", 0, 1);
+        g.restore();
       }
     }
     const [gx, gy] = to(world.gate.x, world.gate.z);
@@ -389,6 +401,7 @@ export class Hud {
     g.lineWidth = big ? 3 : 2;
     g.fill();
     g.stroke();
+    g.restore();
     g.restore();
   }
 

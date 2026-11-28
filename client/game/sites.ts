@@ -7,7 +7,7 @@ import {
   ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, cellPos, fountainPos, stoneCenter, targetPos, traceBeam,
 } from "../../shared/challenges";
 import { mathAsk } from "../../shared/curriculum";
-import { disposeTree, makeFloorText, makeSprite, setSprite } from "../engine/gfx";
+import { type Gfx, disposeTree, grit, pixelTexture } from "../engine/gfx";
 import { type EchoModel, makeEcho } from "../engine/models";
 
 // Each site is a round stone floor with one challenge standing on it. The
@@ -17,13 +17,33 @@ import { type EchoModel, makeEcho } from "../engine/models";
 export const SUBJECT_HEX: Record<Subject, number> = { math: 0x4d8dff, science: 0x35c46b, history: 0xf0a93a, art: 0xe35bb8 };
 export const SUBJECT_NAME: Record<Subject, string> = { math: "Math", science: "Science", history: "History", art: "Art" };
 
-const PARCH = { color: "#33261a", bg: "rgba(250,240,214,0.96)" };
+const SIGN = { color: "#ffe2b0", bg: "rgba(8,12,24,0.88)" };
 const flat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...extra });
 
 interface Inner {
   group: THREE.Group;
   update(view: SiteView): void;
   tick(t: number, dt: number): void;
+  /** the words of this place, said to the label canvas each frame; (ox, oy, oz) is the site's center */
+  words(gfx: Gfx, ox: number, oy: number, oz: number): void;
+}
+
+let floorTex: THREE.CanvasTexture | null = null;
+/** Worn flagstones, drawn once in code. */
+function flagstones(): THREE.CanvasTexture {
+  if (floorTex) return floorTex;
+  floorTex = pixelTexture(64, (g, n) => {
+    g.fillStyle = "#8f8a80";
+    g.fillRect(0, 0, n, n);
+    const shades = ["#a39d92", "#979186", "#8a8479", "#9d978b"];
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      g.fillStyle = shades[(i * 3 + j * 5) % 4]!;
+      g.fillRect(i * 16 + (j % 2 ? 8 : 0) - 8, j * 16, 15, 15);
+      g.fillRect(i * 16 + (j % 2 ? 8 : 0) + 56, j * 16, 15, 15);
+    }
+    grit(g, n, 0.22, 7);
+  }, 7);
+  return floorTex;
 }
 
 export class SitePlace {
@@ -39,10 +59,10 @@ export class SitePlace {
   constructor(readonly def: SiteDef) {
     this.group.position.set(def.x, def.y, def.z);
     const hex = SUBJECT_HEX[def.subject];
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(SITE_RADIUS, SITE_RADIUS + 0.7, 0.5, 56), flat(0xcfc8b8, { flatShading: false }));
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(SITE_RADIUS, SITE_RADIUS + 0.7, 0.5, 56), new THREE.MeshStandardMaterial({ map: flagstones(), roughness: 0.95 }));
     floor.position.y = -0.2;
     floor.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(SITE_RADIUS - 0.25, 0.14, 6, 64), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(SITE_RADIUS - 0.25, 0.14, 6, 64), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.8, roughness: 0.5 }));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.08;
     this.group.add(floor, rim);
@@ -58,8 +78,8 @@ export class SitePlace {
     }
     // a beam of light you can see from across the island
     this.beaconMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 90, 12, 1, true), this.beaconMat);
-    this.beacon.position.y = 45;
+    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 1.2, 22, 10, 1, true), this.beaconMat);
+    this.beacon.position.y = 11;
     this.group.add(this.beacon);
   }
 
@@ -75,18 +95,23 @@ export class SitePlace {
     this.inner!.update(view);
   }
 
-  tick(t: number, dt: number, distance: number): void {
+  tick(t: number, dt: number, distance: number, gfx: Gfx): void {
     const done = this.collected;
+    const hex = done ? 0xffd27a : SUBJECT_HEX[this.def.subject];
     // From afar a site is its beacon; up close the beacon steps aside for the puzzle.
     this.beacon.visible = distance > SITE_RADIUS + 6;
-    if (this.inner) this.inner.group.visible = distance < 75;
-    this.beaconMat.color.setHex(done ? 0xffe08a : SUBJECT_HEX[this.def.subject]);
-    this.beaconMat.opacity = done ? 0.07 : 0.16 + Math.sin(t * 2 + this.def.index) * 0.06;
+    this.beaconMat.color.setHex(hex);
+    this.beaconMat.opacity = done ? 0.16 : 0.3 + Math.sin(t * 2 + this.def.index) * 0.1;
     for (const g of this.crystals) {
       g.rotation.y = t * 0.8;
-      (g.material as THREE.MeshStandardMaterial).emissiveIntensity = done ? 1.1 : 0.25;
+      (g.material as THREE.MeshStandardMaterial).emissiveIntensity = done ? 2.2 : 0.9 + Math.sin(t * 3 + g.position.x) * 0.3;
     }
-    this.inner?.tick(t, dt);
+    if (distance < 90) gfx.glow({ x: this.def.x, y: this.def.y + 4.5, z: this.def.z, color: hex, power: done ? 9 : 5, reach: 30 });
+    if (this.inner) {
+      this.inner.group.visible = distance < 75;
+      this.inner.tick(t, dt);
+      if (distance < SITE_RADIUS + 7) this.inner.words(gfx, this.def.x, this.def.y, this.def.z);
+    }
   }
 
   dispose(): void {
@@ -108,7 +133,7 @@ function build(view: SiteView, def: SiteDef): Inner {
 
 function stones(spec: StonesSpec): Inner {
   const group = new THREE.Group();
-  const pit = new THREE.Mesh(new THREE.PlaneGeometry(STONES.cols * STONES.tile + 0.7, STONES.rows * STONES.tile + 0.7), new THREE.MeshBasicMaterial({ color: 0x1a1230 }));
+  const pit = new THREE.Mesh(new THREE.PlaneGeometry(STONES.cols * STONES.tile + 0.7, STONES.rows * STONES.tile + 0.7), new THREE.MeshBasicMaterial({ color: 0x05030c }));
   pit.rotation.x = -Math.PI / 2;
   pit.position.y = 0.07;
   group.add(pit);
@@ -116,25 +141,18 @@ function stones(spec: StonesSpec): Inner {
   start.position.set(0, 0.1, STONES.startZ);
   group.add(start);
 
-  const tiles: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; text: THREE.Mesh; fall: number }> = [];
-  const prompts: THREE.Sprite[] = [];
+  const tiles: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; text: string; x: number; z: number; fall: number }> = [];
   spec.rows.forEach((row, r) => {
     row.options.forEach((opt, c) => {
       const p = stoneCenter(c, r);
-      const m = flat(0xf1ecdf, { flatShading: false });
+      const m = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.8, emissive: 0x1a2a55, emissiveIntensity: 0.6 });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(STONES.tile - 0.24, 0.3, STONES.tile - 0.24), m);
       mesh.position.set(p.x, 0.2, p.z);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      const text = makeFloorText(opt, opt.length > 4 ? 0.95 : 1.35, { color: "#1d1730" });
-      text.position.set(p.x, 0.37, p.z);
-      group.add(mesh, text);
-      tiles.push({ mesh, mat: m, text, fall: 0 });
+      group.add(mesh);
+      tiles.push({ mesh, mat: m, text: opt, x: p.x, z: p.z, fall: 0 });
     });
-    const s = makeSprite(mathAsk(row), 1.0, PARCH);
-    s.position.set(-(STONES.cols * STONES.tile) / 2 - 3.6, 1.4, stoneCenter(0, r).z);
-    prompts.push(s);
-    group.add(s);
   });
 
   let state: StonesState = { lit: [], broken: [] };
@@ -146,14 +164,21 @@ function stones(spec: StonesSpec): Inner {
         const r = Math.floor(i / STONES.cols);
         const c = i % STONES.cols;
         const lit = !!state.lit[r] && c === spec.rows[r]!.correct;
-        t.mat.color.setHex(lit ? 0x8be28f : 0xf1ecdf);
-        t.mat.emissive.setHex(lit ? 0x2f8f3a : 0x000000);
+        t.mat.color.setHex(lit ? 0x55d06a : 0x6f7690);
+        t.mat.emissive.setHex(lit ? 0x2fd04a : 0x1a2a55);
+        t.mat.emissiveIntensity = lit ? 1.6 : 0.6;
+      });
+    },
+    words(gfx, ox, oy, oz) {
+      tiles.forEach((t, i) => {
+        if (t.fall > 0.3) return;
+        const lit = !!state.lit[Math.floor(i / STONES.cols)] && (i % STONES.cols) === spec.rows[Math.floor(i / STONES.cols)]!.correct;
+        gfx.label(t.text, ox + t.x, oy + 0.45, oz + t.z, { size: t.text.length > 4 ? 0.8 : 1.1, color: lit ? "#d6ffd9" : "#fff" });
       });
       const next = state.lit.findIndex((l) => !l);
-      prompts.forEach((p, r) => {
-        p.material.opacity = state.lit[r] ? 0.35 : 1;
-        const big = r === next ? 1.45 : 0.95;
-        p.scale.set((p.scale.x / p.scale.y) * big, big, 1);
+      spec.rows.forEach((row, r) => {
+        const z = stoneCenter(0, r).z;
+        gfx.label(mathAsk(row), ox - (STONES.cols * STONES.tile) / 2 - 3.4, oy + 0.6, oz + z, { size: r === next ? 1.0 : 0.72, ...SIGN, alpha: state.lit[r] ? 0.3 : r === next ? 1 : 0.7 });
       });
     },
     tick(_t, dt) {
@@ -163,7 +188,6 @@ function stones(spec: StonesSpec): Inner {
         t.mesh.position.y = 0.2 - t.fall * 1.6;
         t.mesh.rotation.z = t.fall * 0.6;
         t.mesh.visible = t.fall < 0.97;
-        t.text.visible = t.fall < 0.3;
       });
     },
   };
@@ -194,11 +218,8 @@ function targets(spec: TargetsSpec): Inner {
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.14, 20), flat(0xf3ecd9));
   pad.position.set(0, 0.1, TARGETS.standZ);
   group.add(pad);
-  const sign = makeSprite("…", 1.25, PARCH);
-  sign.position.set(0, 6.6, TARGETS.z);
-  group.add(sign);
-
-  const totems: Array<{ g: THREE.Group; face: THREE.MeshStandardMaterial; label: THREE.Sprite; shake: number }> = [];
+  const totems: Array<{ g: THREE.Group; face: THREE.MeshStandardMaterial; x: number; z: number; shake: number }> = [];
+  let st: TargetsState = { round: 0, out: [] };
   for (let i = 0; i < count; i++) {
     const p = targetPos(i, count);
     const g = new THREE.Group();
@@ -210,12 +231,10 @@ function targets(spec: TargetsSpec): Inner {
     disc.rotation.x = Math.PI / 2;
     disc.position.y = 2.5;
     disc.castShadow = true;
-    const label = makeSprite("?", 1.3, { color: "#2b2440", bg: "rgba(255,255,255,0.97)" });
-    label.position.y = 4.5;
-    g.add(post, disc, label);
+    g.add(post, disc);
     g.position.set(p.x, 0, p.z);
     group.add(g);
-    totems.push({ g, face, label, shake: 0 });
+    totems.push({ g, face, x: p.x, z: p.z, shake: 0 });
   }
 
   let last = "";
@@ -223,20 +242,23 @@ function targets(spec: TargetsSpec): Inner {
   return {
     group,
     update(view) {
-      const st = view.state as TargetsState;
-      const round = spec.rounds[Math.min(st.round, spec.rounds.length - 1)]!;
-      const done = st.round >= spec.rounds.length;
-      setSprite(sign, done ? "Well shot!" : spec.math ? mathAsk(round) : round.prompt, 1.25, PARCH);
+      st = view.state as TargetsState;
       const key = `${st.round}`;
       totems.forEach((t, i) => {
         const out = st.out.includes(i);
-        setSprite(t.label, round.options[i]!, 1.3, { color: "#2b2440", bg: "rgba(255,255,255,0.97)" });
-        t.label.material.opacity = out || done ? 0.25 : 1;
-        t.face.color.setHex(out ? 0x777777 : 0xffffff);
+        t.face.color.setHex(out ? 0x555555 : 0xffffff);
         if (key !== last || st.out.length > outSeen) t.shake = out || key !== last ? 1 : t.shake;
       });
       last = key;
       outSeen = st.out.length;
+    },
+    words(gfx, ox, oy, oz) {
+      const round = spec.rounds[Math.min(st.round, spec.rounds.length - 1)]!;
+      const done = st.round >= spec.rounds.length;
+      gfx.label(done ? "Well shot!" : spec.math ? mathAsk(round) : round.prompt, ox, oy + 7.2, oz + TARGETS.z, { size: 1.05, ...SIGN });
+      totems.forEach((t, i) => {
+        gfx.label(round.options[i]!, ox + t.x, oy + 4.3, oz + t.z, { size: 0.95, color: "#fff", bg: "rgba(20,26,48,0.9)", alpha: st.out.includes(i) || done ? 0.3 : 1 });
+      });
     },
     tick(t, dt) {
       totems.forEach((tt, i) => {
@@ -326,6 +348,7 @@ function mirrors(spec: MirrorsSpec): Inner {
         beam.add(seg);
       }
     },
+    words() {},
     tick(t, dt) {
       frames.forEach((g, i) => {
         const want = orient[i] === 0 ? Math.PI / 4 : -Math.PI / 4;
@@ -345,10 +368,7 @@ function echo(spec: EchoSpec): Inner {
   const model: EchoModel = makeEcho(spec.echo.hue);
   model.root.position.set(ECHO.x, 0, ECHO.z);
   group.add(model.root);
-  const name = makeSprite(spec.echo.who, 0.85, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
-  name.position.set(ECHO.x, 3.9, ECHO.z);
   model.root.scale.setScalar(1.3);
-  group.add(name);
   // standing stones, half sunk, like something being forgotten
   for (let i = 0; i < 5; i++) {
     const a = Math.PI * (0.15 + i * 0.175);
@@ -366,6 +386,9 @@ function echo(spec: EchoSpec): Inner {
     },
     tick(t) {
       model.tick(t, restored);
+    },
+    words(gfx, ox, oy, oz) {
+      gfx.label(spec.echo.who, ox + ECHO.x, oy + 4.1, oz + ECHO.z, { size: 0.7, color: "#ffe2b0" });
     },
   };
 }
@@ -385,11 +408,10 @@ function mixing(spec: MixingSpec): Inner {
     const pool = new THREE.Mesh(new THREE.CircleGeometry(1.25, 20), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.2, emissive: hex, emissiveIntensity: 0.25 }));
     pool.rotation.x = -Math.PI / 2;
     pool.position.y = 0.52;
+    (pool.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.9;
     const jet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.5, roughness: 0.3 }));
     jets.push(jet);
-    const label = makeSprite(paint, 0.95, { color: "#fff", stroke: "rgba(20,16,40,0.85)" });
-    label.position.y = 2.7;
-    g.add(basin, pool, jet, label);
+    g.add(basin, pool, jet);
     g.position.set(p.x, 0, p.z);
     group.add(g);
   });
@@ -410,9 +432,7 @@ function mixing(spec: MixingSpec): Inner {
   statue.add(plinth, body, head, arms);
   group.add(statue);
   const parts: THREE.Object3D[] = [body, head, arms];
-  const ask = makeSprite("?", 1.15, PARCH);
-  ask.position.y = 4.9;
-  group.add(ask);
+  let asking = "";
 
   const setColor = (o: THREE.Object3D, hex: number) =>
     o.traverse((n) => {
@@ -430,7 +450,14 @@ function mixing(spec: MixingSpec): Inner {
       parts.forEach((p, i) => setColor(p, i < st.round ? PAINT_HEX[spec.rounds[i]!.want]! : gray));
       const r = spec.rounds[st.round];
       const short = r ? r.ask.replace("Paint me ", "").replace(" on the color wheel", "").replace("the ", "") : "Thank you!";
-      setSprite(ask, short, 1.15, PARCH);
+      asking = short;
+    },
+    words(gfx, ox, oy, oz) {
+      spec.paints.forEach((paint, i) => {
+        const p = fountainPos(i, spec.paints.length);
+        gfx.label(paint, ox + p.x, oy + 2.9, oz + p.z, { size: 0.75 });
+      });
+      gfx.label(asking, ox, oy + 5.2, oz, { size: 0.95, ...SIGN });
     },
     tick(t, dt) {
       jets.forEach((j, i) => (j.position.y = 1.1 + Math.abs(Math.sin(t * 2.4 + i)) * 0.7));

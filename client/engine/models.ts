@@ -61,7 +61,10 @@ export function makeHero(hue: number): Hero {
   const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.7, 8), mat(0xf4e6c2));
   scroll.rotation.z = 0.9;
   scroll.position.set(0, 1.0, -0.36);
-  body.add(torso, skirt, head, hair, scarf, tail, scroll);
+  // the lantern on his belt: the light that pushes the Hush back
+  const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.2), new THREE.MeshBasicMaterial({ color: 0xffc46b }));
+  lantern.position.set(0.36, 0.72, 0.18);
+  body.add(torso, skirt, head, hair, scarf, tail, scroll, lantern);
 
   const armL = limb(0.34, 0.09, cloak);
   const armR = limb(0.34, 0.09, cloak);

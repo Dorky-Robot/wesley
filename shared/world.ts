@@ -266,8 +266,8 @@ export function generateWorld(seed: number, realm: number): WorldDef {
     const roll = rng.float();
     const scale = rng.range(0.8, 1.35);
     const rot = rng.range(0, Math.PI * 2);
-    // Keep the ground south of each site open: the camera looks from the south.
-    if (world.sites.some((s) => z > s.z && z - s.z < SITE_RADIUS + 15 && Math.abs(x - s.x) < 15)) {
+    // Keep the ground on the camera's side of each site open: it looks from the south-east.
+    if (world.sites.some((s) => x - s.x + (z - s.z) > 0 && Math.hypot(x - s.x, z - s.z) < SITE_RADIUS + 14)) {
       if (roll < 0.25) addProp({ kind: "bush", x, z, y: h, r: 0, scale, rot });
       continue;
     }
