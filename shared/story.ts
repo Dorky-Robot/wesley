@@ -123,7 +123,7 @@ function writtenLines(story: Story): Array<{ who: string; text: string }> {
   const out: Array<{ who: string; text: string }> = [];
   out.push({ who: story.keeper, text: story.garage.keeper });
   for (const text of [story.garage.hint, story.garage.bought, story.garage.empty, story.garage.lock, story.garage.rival]) out.push({ who: story.spark, text });
-  for (const l of Object.values(story.lessons)) for (const text of [...l.lines, l.turn, l.done]) out.push({ who: story.keeper, text });
+  for (const l of Object.values(story.lessons ?? {})) for (const text of [...l.lines, l.turn, l.done]) out.push({ who: story.keeper, text });
   for (const ch of [...story.chapters, story.beyond]) {
     for (const text of ch.arrive) out.push({ who: story.keeper, text });
     for (const text of ch.beats) out.push({ who: story.spark, text });

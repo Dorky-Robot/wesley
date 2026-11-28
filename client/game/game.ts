@@ -51,6 +51,7 @@ export class Game {
   private freeze = 0;
   private mini: MiniHost;
   private lessons: LessonHost;
+  private lessonSeen = "";
   private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
@@ -256,8 +257,12 @@ export class Game {
         if (m.why === "fainted") this.hud.say("You fainted. The village fire brought you back.", false);
         return;
       case "hurt": {
-        // a lesson gives way to a fight; the page it was holding comes up when the fight is over
-        if (this.lessons.active) this.lessons.close();
+        // A lesson gives way to a fight: it closes, the page it was holding comes up, and because he
+        // did not get to finish it, it is told again the next time that kind of lock opens.
+        if (this.lessons.active) {
+          localStorage.removeItem(this.lessonSeen);
+          this.lessons.close();
+        }
         if (this.mini.active) {
           // something found him while he was busy: back to the room, sword out
           this.mini.close(false);
@@ -333,11 +338,12 @@ export class Game {
         // The first time a kind of lock opens, Bento says what the idea behind it is, and gives him a
         // turn of his own; the page comes after. Once for each kind: a lecture heard twice is a chore.
         const kind = site?.def.kind ?? "";
-        const lesson = story.lessons[kind];
+        const lesson = story.lessons?.[kind];
         const seen = `wesley.lesson.${this.profile?.id}.${kind}`;
         const go = () => {
           if (!m.first || !lesson || !LessonHost.has(kind) || localStorage.getItem(seen)) return show();
           localStorage.setItem(seen, "1");
+          this.lessonSeen = seen;
           this.audio.hush();
           this.lessons.open(kind, lesson, show);
         };
