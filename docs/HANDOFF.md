@@ -81,17 +81,35 @@ may not connect a call (the game itself still works).
 runs inside the browser, progress is kept in localStorage, and it is merged at home (never
 overwritten) the next time the game opens with a connection.
 
+## The storyline
+
+`content/story.json` is the whole tale, written once: a chapter for each of the first four
+islands and one for every island after. Felix, 2026-11-28: "pregenerate entire quests
+instead..let him explore freely but shape the narrative to follow our predetermined
+storyline loosely". He may visit an island's places in any order. The story does not care
+which place, only how many pages he has brought back: the first page tells the chapter's
+first beat, the fifth opens the gate and turns the plot, the eighth closes the chapter. The
+Atlas keeps "the story so far". `validateStory` (in a test) holds it to one beat per page.
+
+## What it costs to run
+
+Nothing, while he plays: no model is called by the server or the client, ever. The same
+Felix message: "Lets make sure we're not blowing our budget with this game". The only model
+use is `scripts/write-quests.ts`, run by a person, on Sonnet, a few calls per pack. Do not
+run it on a timer and do not generate per player.
+
 ## Production
 
-dorkyrobot1, `~/Projects/humOS/wesley`: `releases/<sha>/`, `current` (a link), `data/`
+mac2019 (Felix, 2026-11-28, after the first release had gone to dorkyrobot1: "host this in
+mac2019"), `~/Projects/humOS/wesley`: `releases/<sha>/`, `current` (a link), `data/`
 (players, invites, sessions: one small file each), `backups/`. One launchd job,
-`com.dorkyrobot.wesley`, runs `~/.local/bin/wesley` (Node's own build, signed, named for the
-service) on `127.0.0.1:3440`. The tunnel sends wesley.felixflor.es there. Log:
-`~/Library/Logs/wesley.log`.
+`com.dorkyrobot.wesley`, runs `~/.local/bin/wesley` (Node's own build, named for the
+service) on `127.0.0.1:3440`. The tunnel `mac2019-felixflor` sends wesley.felixflor.es
+there. Log: `~/Library/Logs/wesley.log`.
 
-`sh ship.sh` from main is the only way it changes: tests, build, the browser proof, copy the
-release, back up the data, switch, ask the new server who it is, switch back if the answer
-is wrong, then check from outside.
+`sh ship.sh` from main, on mac2019, is the only way it changes: tests, build, the browser
+proof, copy the release, back up the data, switch, ask the new server who it is, switch
+back if the answer is wrong, then check from outside.
 
 ## Traps
 
@@ -102,7 +120,13 @@ is wrong, then check from outside.
   passed straight to three.js as linear looks washed out.
 - **A room in the browser only speaks when ticked.** `Game.frame` ticks the link before it
   checks for a world, or an offline game waits forever for its own welcome.
-- **Over Tailscale SSH a remote exit status always reads 0.** `ship.sh` reads the last line
+- **mac2019 is a laptop on Wi-Fi.** When its lid closes or it runs out of battery the game
+  is unreachable from outside; an installed copy still opens and plays offline, and progress
+  comes home later. It has no signing certificate, so the program is signed ad hoc: keep the
+  server on loopback there.
+- **Under `set -o pipefail`, `codesign … | grep -q` reads as a failure** when grep closes
+  the pipe early. `program.sh` reads the whole answer into a variable first.
+- **Over Tailscale SSH a remote exit status always reads 0.** `ship.sh` (when given another box with WESLEY_BOX) reads the last line
   `on-box.sh` prints (`__ship=ok <sha>`), never the status.
 - **Playwright is pinned to 1.57.0**, whose browsers are already on mac2019. A newer one
   wants a download.

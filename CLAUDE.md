@@ -13,6 +13,9 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   ahead by `scripts/write-quests.ts` and let in only through `validatePack`, a second
   fact-checking pass, and a person reading the file. Never call a model from the server or
   the client.
+- **The story is decided ahead.** `content/story.json` is the plot; it advances by pages
+  found, not by which place he visits. New story is new lines in that file, never text
+  generated while he plays. Playing must cost nothing.
 - **Only invited people.** There are no public rooms and no way in without a link made with
   `wesley-admin invite`. Camera and microphone start off. Do not add anything that lets a
   stranger reach him.
@@ -22,6 +25,6 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
 - **Every script opens its browser through `scripts/browser.mjs`**, which mutes it. A test
   fails otherwise.
 - **Ship with `sh ship.sh` from main.** It proves the build, backs up the data and rolls back
-  by itself. Nothing is built or edited on dr1.
+  by itself. Production is mac2019; run it there.
 
 Commit in micro-commits: one idea each, and the message says why.

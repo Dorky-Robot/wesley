@@ -13,7 +13,7 @@ family invites join him with video, voice and text.
     npm test           # the rules: world, questions, every challenge played through a room
     npm run build
     npm run proof      # a throwaway copy, played start to finish in a muted browser
-    sh ship.sh         # from main: test, build, prove, release to dr1, check from outside
+    sh ship.sh         # from main, on mac2019: test, build, prove, release, check from outside
 
 Who may play is decided on the box that serves it:
 
