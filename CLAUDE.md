@@ -49,8 +49,8 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   and commit the new files. Playing must cost nothing.
 - **Only invited people.** There are no public rooms and no way in without a link. A link is
   made on the box with `wesley-admin invite`, or inside the game by someone whose own link
-  was marked `wesley-admin admin "<name>"`: their Atlas lists who can play and shows any link
-  as a QR code to scan. That mark lives on the link on the box, never in the profile, which
+  was marked `wesley-admin admin "<name>"`: a gold button in their tool row lists who can play
+  and shows any link as a QR code to scan. That mark lives on the link on the box, never in the profile, which
   comes back from the browser. Camera and microphone start off. Do not add anything that
   lets a stranger reach him, and do not give a child admin rights.
 - **The rules live once, in `shared/`.** The server and an offline browser run the same room.

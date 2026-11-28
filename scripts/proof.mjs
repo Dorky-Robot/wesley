@@ -635,19 +635,20 @@ try {
   {
     await page.click("#cover-play");
     await page.waitForFunction(() => window.__wesley?.debug().world, null, { timeout: 20000 });
-    await page.keyboard.press("m");
-    await sleep(400);
     const kid = await page.evaluate(() => fetch("/api/invites").then((r) => r.status));
-    check("a player without admin rights is offered no way to invite, and is refused if he asks anyway", kid === 403 && (await page.isHidden("#people")), `status ${kid}`);
-    await page.keyboard.press("m");
+    check("a player without admin rights is offered no way to invite, and is refused if he asks anyway", kid === 403 && (await page.isHidden("#tool-invite")), `status ${kid}`);
 
     const dadLink = s.invite("Dad");
     s.admin("admin", "Dad");
-    const dadCtx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+    // a phone held upright: the narrowest screen anyone will invite from (Felix, on his: "I don't see how to invite")
+    const dadCtx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true });
     const dad = await enter(dadCtx, dadLink);
     for (let i = 0; i < 6; i++) { await sleep(250); await dad.locator("#dialog-choices button").first().tap({ timeout: 800 }).catch(() => {}); }
-    await dad.tap("#tool-atlas");
-    check("someone with admin rights sees who can play", await until(dad, () => !document.getElementById("people").hidden && /Wesley/.test(document.getElementById("people-list").textContent) && /Dad · can invite/.test(document.getElementById("people-list").textContent), null, 5000));
+    const btn = await dad.locator("#tool-invite").boundingBox();
+    check("someone with admin rights has an invite button on screen, big enough for a thumb", !!btn && btn.width >= 40 && btn.x >= 0 && btn.x + btn.width <= 412 && btn.y >= 0);
+    await shot(dad, "16a-invite-button");
+    await dad.tap("#tool-invite");
+    check("it opens the list of who can play", await until(dad, () => !document.getElementById("invite").hidden && /Wesley/.test(document.getElementById("people-list").textContent) && /Dad · can invite/.test(document.getElementById("people-list").textContent), null, 5000));
     await dad.fill("#people-name", "Avery");
     await dad.tap("#people-new button");
     check("inviting someone shows their link as a code", await until(dad, () => !document.getElementById("qr").hidden && /\/join\//.test(document.getElementById("qr-link").textContent), null, 5000));
@@ -671,6 +672,8 @@ try {
     const avery = await enter(averyCtx, scanned || shown);
     const who = await avery.evaluate(() => fetch("/api/me").then((r) => r.json()));
     check("whoever scans it is signed in as the person invited, and the story knows her name", who.profile.name === "Avery" && !who.admin && /^There you are, Avery\./.test(await avery.textContent("#dialog-text")), who.profile.name);
+    const fits = await dad.evaluate(() => { const r = document.querySelector("#qr .card").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; });
+    check("the whole code fits on a phone held upright", fits);
     await dad.tap("#qr-close");
     check("and she is on the list from then on", await until(dad, () => /Avery/.test(document.getElementById("people-list").textContent), null, 5000));
     const empty = await dad.evaluate(() => fetch("/api/invites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "  " }) }).then((r) => r.status));
