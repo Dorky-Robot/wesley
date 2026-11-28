@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { PAINT_HEX, mixName } from "../../shared/challenges";
 import { Anim } from "../../shared/protocol";
 import type { CarDef } from "../../shared/cars";
@@ -163,43 +164,84 @@ export interface Murk {
 
 /** A Murk: a blob of the Hush's gray fog with two pale eyes. */
 export function makeMurk(kind: "mote" | "murk" | "brute"): Murk {
+  // Three kinds, three outlines, and each one lit from inside so it reads against the dark and the
+  // Hush: a mote is a spark with a tail, a Murk a hooded shade with horns, a brute a horned hulk
+  // with a furnace in its chest. (They were three sizes of the same dim ball.)
   const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
   const big = kind === "brute";
   const small = kind === "mote";
-  const bodyM = new THREE.MeshStandardMaterial({ color: big ? 0x3b2f52 : small ? 0x6a6f8c : 0x55476e, roughness: 0.4, emissive: 0x150b25 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 14), bodyM);
-  body.position.y = 0.62;
-  body.castShadow = true;
+  const glowHex = small ? 0x8fd8ff : big ? 0xff7a3a : 0xb98cff;
+  const bodyM = new THREE.MeshStandardMaterial({ color: small ? 0xbfe8ff : big ? 0x2c2238 : 0x4a3a72, roughness: 0.45, emissive: glowHex, emissiveIntensity: small ? 1.1 : 0.28 });
   const eyeM = new THREE.MeshBasicMaterial({ color: 0xfff6c9 });
-  for (const sx of [-0.24, 0.24]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), eyeM);
-    eye.position.set(sx, 0.82, 0.58);
-    root.add(eye);
-  }
+  const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(glowHex).multiplyScalar(1.7) });
+  const dark = new THREE.MeshBasicMaterial({ color: small ? 0x16203a : 0x0c0714 });
+  // Everything that does not move by itself is welded into one mesh for each material: a room holds
+  // dozens of these, and a mesh for every horn and tatter was a thousand draws a frame.
+  const still = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const weld = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.deleteAttribute("uv");
+    still.set(m, [...(still.get(m) ?? []), g.translate(x, y, z)]);
+  };
+  const loose = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z);
+    body.add(mesh);
+    return mesh;
+  };
   const wisps: THREE.Mesh[] = [];
-  for (let i = 0; i < (big ? 5 : 3); i++) {
-    const w = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6, 5), bodyM);
-    const a = (i / (big ? 5 : 3)) * Math.PI * 2;
-    w.position.set(Math.cos(a) * 0.38, 1.25, Math.sin(a) * 0.38 - 0.05);
-    w.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
-    wisps.push(w);
-    root.add(w);
+  if (small) {
+    // a spark: a bright bead, dark eyes, and a tail that trails behind it
+    weld(new THREE.SphereGeometry(0.5, 12, 10), bodyM, 0, 0.75, 0);
+    for (const sx of [-0.17, 0.17]) weld(new THREE.SphereGeometry(0.1, 6, 5), dark, sx, 0.82, 0.42);
+    for (let i = 0; i < 3; i++) wisps.push(loose(new THREE.ConeGeometry(0.3 - i * 0.07, 0.6, 5).rotateX(-Math.PI / 2), bodyM, 0, 0.72 - i * 0.05, -0.5 - i * 0.42));
+  } else {
+    // a hooded shade: a cloak that tapers to tatters, a hood, horns, and eyes that burn in it
+    bodyM.side = THREE.DoubleSide;
+    weld(new THREE.CylinderGeometry(0.34, 0.74, 1.25, 10, 1, true), bodyM, 0, 0.72, 0);
+    weld(new THREE.SphereGeometry(0.5, 14, 10), bodyM, 0, 1.42, 0);
+    weld(new THREE.SphereGeometry(0.34, 10, 8), dark, 0, 1.4, 0.24);
+    for (const sx of [-0.15, 0.15]) weld(new THREE.SphereGeometry(0.085, 8, 6), eyeM, sx, 1.44, 0.5);
+    for (const sx of [-1, 1]) {
+      weld(new THREE.ConeGeometry(big ? 0.17 : 0.1, big ? 0.75 : 0.42, 5).rotateZ(-sx * (big ? 0.75 : 0.5)), bodyM, sx * 0.36, big ? 1.95 : 1.86, 0);
+      // hands that float beside it and open as it winds up
+      wisps.push(loose(new THREE.SphereGeometry(big ? 0.26 : 0.17, 8, 6), bodyM, sx * (big ? 0.95 : 0.72), 0.95, 0.2));
+    }
+    // the tatters at its hem
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      weld(new THREE.ConeGeometry(0.2, 0.42, 4).rotateX(Math.PI), bodyM, Math.cos(a) * 0.56, 0.1, Math.sin(a) * 0.56);
+    }
+    if (big) {
+      // the furnace in its chest, and shoulders to carry it
+      weld(new THREE.SphereGeometry(0.3, 10, 8), coreM, 0, 0.95, 0.5);
+      for (const sx of [-1, 1]) weld(new THREE.SphereGeometry(0.36, 10, 8), bodyM, sx * 0.62, 1.2, 0);
+    } else weld(new THREE.SphereGeometry(0.1, 6, 5), coreM, 0, 0.88, 0.56);
   }
-  root.add(body);
-  const baseScale = big ? 1.65 : small ? 0.58 : 1;
+  for (const [m, geos] of still) {
+    const mesh = new THREE.Mesh(mergeGeometries(geos), m);
+    mesh.castShadow = m === bodyM;
+    body.add(mesh);
+  }
+  const baseScale = big ? 1.5 : small ? 0.8 : 1;
   root.scale.setScalar(baseScale);
   let fade = 1;
   return {
     root,
     pose(st, t, dt) {
-      const wob = Math.sin(t * (st === 1 ? 9 : 4));
-      body.scale.set(1 + wob * 0.07, 1 - wob * 0.09, 1 + wob * 0.07);
-      wisps.forEach((w, i) => (w.position.y = 1.25 + Math.sin(t * 5 + i * 2) * 0.07));
+      const quick = st === 1 ? 9 : 4;
+      const wob = Math.sin(t * quick);
+      body.position.y = (small ? 0.25 : 0.12) + wob * (small ? 0.14 : 0.06);
+      body.rotation.z = small ? 0 : Math.sin(t * quick * 0.5) * 0.06;
+      body.scale.setScalar(st === 2 ? 1.16 : 1);
+      if (small) wisps.forEach((w, i) => (w.position.x = Math.sin(t * 9 - i * 1.1) * 0.12 * (i + 1)));
+      else wisps.forEach((w, i) => w.position.set((i ? 1 : -1) * (big ? 0.95 : 0.72) * (st === 2 ? 1.25 : 1), 0.95 + Math.sin(t * 5 + i * 2) * 0.09 + (st === 2 ? 0.45 : 0), st === 3 ? 0.75 : 0.2));
       eyeM.color.setHex(st === 2 ? 0xff5b4a : 0xfff6c9);
-      bodyM.emissive.setHex(st === 4 ? 0xffffff : st === 2 ? 0x5a1020 : 0x150b25);
-      if (st === 2) body.scale.multiplyScalar(1.18);
-      if (st === 3) body.position.z = 0.35;
-      else body.position.z = 0;
+      bodyM.emissive.setHex(st === 4 ? 0xffffff : st === 2 ? 0xff3a2a : glowHex);
+      bodyM.emissiveIntensity = st === 4 ? 1.6 : st === 2 ? 0.9 : small ? 1.1 + wob * 0.25 : 0.28;
+      body.position.z = st === 3 ? 0.35 : 0;
       fade += ((st === 5 ? 0 : 1) - fade) * Math.min(1, dt * 7);
       root.visible = fade > 0.03;
       root.scale.setScalar(baseScale * Math.max(0.05, fade));
