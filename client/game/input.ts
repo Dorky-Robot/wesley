@@ -55,6 +55,23 @@ export class Input {
       }
     });
 
+    // An iPhone keeps a touch for itself (to scroll, to swipe back, to zoom, to select) unless the page
+    // claims it, touch by touch: `touch-action` in the styles is not enough for Safari. Without this the
+    // stick and the held bow were taken from under the thumb (Felix, 2026-11-28: on an iPhone 17 Pro
+    // Max "it doesn't work for the controls"). Things that are tapped once and use `click` are left alone.
+    const claim = (el: Element | null) => {
+      for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) el?.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+    };
+    for (const id of ["stick", "btn-sword", "btn-bow", "btn-dash", "act", "view", "labels", "mini-canvas", "lesson-canvas"]) claim(document.getElementById(id));
+    // a drag anywhere that is not a list to scroll or a box to type in must not move the page
+    document.addEventListener("touchmove", (e) => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.(".card, #atlas, #skills, #invite, input, textarea")) e.preventDefault();
+    }, { passive: false });
+    // Safari's own pinch (its double-tap zoom is turned off in the styles, button by button: stopping
+    // it here would also swallow the second of two quick taps on Next)
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+
     // the left thumb: a stick that appears where the thumb lands
     const zone = document.getElementById("stick")!;
     const nub = document.getElementById("nub")!;
