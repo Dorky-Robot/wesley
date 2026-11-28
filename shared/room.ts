@@ -3,10 +3,10 @@ import { type WorldDef, type SiteDef, SITE_RADIUS, generateWorld, heightAt, move
 import { record } from "./curriculum";
 import type { Pack } from "./content";
 import {
-  type EchoSpec, type EchoState, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState,
-  type Spec, type State, type StonesSpec, type StonesState, type TargetsSpec, type TargetsState,
-  ECHO, MIRRORS, MIXING, STONES, TARGETS,
-  cellPos, dip, fountainPos, generate, mixName, pageFor, recipe, stoneAt, targetPos, traceBeam,
+  type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
+  type ScaleSpec, type ScaleState, type Spec, type State, type StonesSpec, type StonesState,
+  ECHO, MIRRORS, MIXING, SCALE, STONES, TARGETS,
+  cellPos, dip, fountainPos, generate, memoryPos, mixName, pageFor, platePos, recipe, scaleSum, stoneAt, takeStep, targetPos, traceBeam,
 } from "./challenges";
 import {
   type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
@@ -35,7 +35,6 @@ interface Player {
   swingAt: number;
   shotAt: number;
   tile: string;
-  fountain: number;
   tried: Set<string>; // answers already counted once, so a retry is not counted twice
 }
 
@@ -106,7 +105,7 @@ export class Room {
     const p: Player = {
       id: profile.id, profile, send,
       x: w.spawn.x + this.rng.range(-2, 2), z: w.spawn.z + 4 + this.rng.range(-1, 1), yaw: Math.PI, anim: 0,
-      hp: MAX_HP, brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", fountain: -1, tried: new Set(),
+      hp: MAX_HP, brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(),
     };
     profile.realm = this.realm;
     this.players.set(p.id, p);
@@ -175,8 +174,6 @@ export class Room {
         this.broadcast({ t: "arrow", id: a.id, by: p.id, x: round2(a.x), z: round2(a.z), yaw: msg.yaw });
         return;
       }
-      case "answer":
-        return this.answer(p, msg.site, msg.q, msg.choice);
       case "chat": {
         const text = String(msg.text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
         if (text) this.broadcast({ t: "chat", from: p.id, name: p.profile.name, text });
@@ -279,51 +276,90 @@ export class Room {
       if (!s.spec || !s.state || s.solved) continue;
       if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS) continue;
       const l = this.local(s, p.x, p.z);
+      // which stone, plate or fountain is he standing on? Things happen on stepping on, not on standing.
+      const on = (key: string): boolean => {
+        const full = key ? `${s.def.index}:${key}` : "";
+        if (full === p.tile) return false;
+        p.tile = full;
+        return !!key;
+      };
+      const nearest = (count: number, pos: (i: number) => { x: number; z: number }, reach: number): number => {
+        for (let i = 0; i < count; i++) {
+          const q = pos(i);
+          if (Math.hypot(q.x - l.x, q.z - l.z) < reach) return i;
+        }
+        return -1;
+      };
       if (s.spec.kind === "stones") {
         const spec = s.spec as StonesSpec;
         const st = s.state as StonesState;
         const t = stoneAt(l.x, l.z);
-        const key = t ? `${s.def.index}:${t.c},${t.r}` : "";
-        if (key === p.tile) continue;
-        p.tile = key;
-        if (!t) continue;
+        if (!on(t ? `${t.c},${t.r}` : "") || !t) continue;
         const idx = t.r * STONES.cols + t.c;
-        const row = spec.rows[t.r]!;
-        const back = () => p.send({ t: "zap", x: s.def.x, z: s.def.z + STONES.startZ, why: "fell" });
-        if (st.broken.includes(idx)) {
+        const cell = spec.cells[idx]!;
+        const back = () => {
           p.x = s.def.x;
           p.z = s.def.z + STONES.startZ;
           p.tile = "";
-          back();
-        } else if (t.c === row.correct) {
-          this.count(p, s, `row${t.r}`, row.skill, true);
-          if (!st.lit[t.r]) {
-            st.lit[t.r] = true;
+          p.send({ t: "zap", x: p.x, z: p.z, why: "fell" });
+        };
+        if (st.broken.includes(idx)) back();
+        else if (cell.ok) {
+          if (!st.lit.includes(idx)) {
+            st.lit.push(idx);
             this.changed(s);
-            if (st.lit.every(Boolean)) this.solve(s);
+          }
+          if (t.r === STONES.rows - 1) {
+            this.count(p, s, "maze", spec.skill, true);
+            this.solve(s);
           }
         } else {
-          this.count(p, s, `row${t.r}`, row.skill, false);
+          this.count(p, s, "maze", spec.skill, false);
           st.broken.push(idx);
           this.changed(s);
-          p.send({ t: "say", site: s.def.index, text: row.why, good: false });
-          p.x = s.def.x;
-          p.z = s.def.z + STONES.startZ;
-          p.tile = "";
+          p.send({ t: "say", site: s.def.index, text: cell.note, good: false });
           back();
         }
+      } else if (s.spec.kind === "scale") {
+        const spec = s.spec as ScaleSpec;
+        const st = s.state as ScaleState;
+        const i = nearest(spec.plates.length, (k) => platePos(k, spec.plates.length), SCALE.touch);
+        if (!on(i >= 0 ? `plate${i}` : "")) continue;
+        st.on = st.on.includes(i) ? st.on.filter((k) => k !== i) : [...st.on, i];
+        this.changed(s);
+        const sum = scaleSum(spec, st);
+        if (sum === spec.target) {
+          this.count(p, s, "sum", spec.skill, true);
+          this.solve(s);
+        } else if (sum > spec.target) {
+          this.count(p, s, "sum", spec.skill, false);
+          p.send({ t: "say", site: s.def.index, text: `That makes ${sum}, which is ${sum - spec.target} too many. Step on a lit stone again to put it out.`, good: false });
+        }
+      } else if (s.spec.kind === "echo") {
+        const spec = s.spec as EchoSpec;
+        const i = nearest(spec.shown.length, memoryPos, ECHO.touch);
+        if (!on(i >= 0 ? `memory${i}` : "")) continue;
+        this.order(s, spec.shown, i, p, spec.echo.skill, spec.echo.memory.why, spec.echo.who);
       } else if (s.spec.kind === "mixing") {
         const spec = s.spec as MixingSpec;
-        let at = -1;
-        spec.paints.forEach((_, i) => {
-          const f = fountainPos(i, spec.paints.length);
-          if (Math.hypot(f.x - l.x, f.z - l.z) < MIXING.touch) at = i;
-        });
-        if (at !== p.fountain) {
-          p.fountain = at;
-          if (at >= 0) p.brush = dip(p.brush, spec.paints[at]!);
-        }
+        const i = nearest(spec.paints.length, (k) => fountainPos(k, spec.paints.length), MIXING.touch);
+        if (on(i >= 0 ? `paint${i}` : "")) p.brush = dip(p.brush, spec.paints[i]!);
       }
+    }
+  }
+
+  /** One step in putting four things in order, by arrow or by foot. */
+  private order(s: SiteRt, shown: number[], i: number, p: Player, skill: string, why: string, who?: string): void {
+    const st = s.state as OrderState;
+    const got = takeStep(shown, st, i);
+    if (got === "ignored") return;
+    this.changed(s);
+    if (got === "wrong") {
+      this.count(p, s, "order", skill, false);
+      p.send({ t: "say", site: s.def.index, text: `Not that one yet. ${why}`, good: false, who });
+    } else if (got === "done") {
+      this.count(p, s, "order", skill, true);
+      this.solve(s);
     }
   }
 
@@ -356,12 +392,11 @@ export class Room {
         });
         if (i >= 0) this.flipMirror(s, i, p);
       } else if (s.spec.kind === "targets") {
-        const spec = s.spec as TargetsSpec;
-        const count = spec.rounds[0]!.options.length;
-        for (let i = 0; i < count; i++) {
-          const t = targetPos(i, count);
+        const spec = s.spec as OrderSpec;
+        for (let i = 0; i < spec.shown.length; i++) {
+          const t = targetPos(i, spec.shown.length);
           if (hit(t.x, t.z, 2.6)) {
-            this.hitTarget(s, i, p);
+            this.order(s, spec.shown, i, p, spec.skill, spec.why);
             break;
           }
         }
@@ -379,25 +414,6 @@ export class Room {
     if (traceBeam(spec, st).hit) {
       this.count(p, s, "solve", "sci.light", true);
       this.solve(s);
-    }
-  }
-
-  private hitTarget(s: SiteRt, i: number, p: Player): void {
-    const spec = s.spec as TargetsSpec;
-    const st = s.state as TargetsState;
-    const pick = spec.rounds[st.round];
-    if (!pick || st.out.includes(i)) return;
-    if (i === pick.correct) {
-      this.count(p, s, `round${st.round}`, pick.skill, true);
-      st.round++;
-      st.out = [];
-      this.changed(s);
-      if (st.round >= spec.rounds.length) this.solve(s);
-    } else {
-      this.count(p, s, `round${st.round}`, pick.skill, false);
-      st.out.push(i);
-      this.changed(s);
-      p.send({ t: "say", site: s.def.index, text: pick.why, good: false });
     }
   }
 
@@ -428,23 +444,6 @@ export class Room {
       });
       p.brush = [];
     }
-  }
-
-  private answer(p: Player, index: number, q: number, choice: number): void {
-    const s = this.sites[index];
-    if (!s || !s.spec || s.spec.kind !== "echo" || s.solved) return;
-    if (Math.hypot(s.def.x + ECHO.x - p.x, s.def.z + ECHO.z - p.z) > ECHO.talk + 3) return;
-    const spec = s.spec as EchoSpec;
-    const st = s.state as EchoState;
-    const question = spec.echo.questions[q];
-    if (!question || q !== st.q || !Number.isInteger(choice) || choice < 0 || choice >= question.choices.length) return;
-    const right = choice === question.correct;
-    this.count(p, s, `q${q}`, spec.echo.skill, right);
-    p.send({ t: "say", site: index, text: question.replies[choice]!, good: right, who: spec.echo.who });
-    if (!right) return;
-    st.q++;
-    this.changed(s);
-    if (st.q >= spec.echo.questions.length) this.solve(s);
   }
 
   // ---- fighting ----
@@ -627,11 +626,11 @@ export class Room {
           const lx = a.x - s.def.x;
           const lz = a.z - s.def.z;
           if (s.spec.kind === "targets") {
-            const count = s.spec.rounds[0]!.options.length;
-            for (let i = 0; i < count; i++) {
-              const t = targetPos(i, count);
+            const spec = s.spec;
+            for (let i = 0; i < spec.shown.length; i++) {
+              const t = targetPos(i, spec.shown.length);
               if (Math.hypot(t.x - lx, t.z - lz) < TARGETS.radius) {
-                this.hitTarget(s, i, p);
+                this.order(s, spec.shown, i, p, spec.skill, spec.why);
                 hit = true;
                 break;
               }

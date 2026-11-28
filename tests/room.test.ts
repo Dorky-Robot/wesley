@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Hub } from "../shared/hub";
 import { Room } from "../shared/room";
 import { newProfile, type ClientMsg, type Profile, type ServerMsg, MAX_HP } from "../shared/protocol";
-import { STONES, stoneCenter, targetPos, cellPos, fountainPos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
+import { STONES, stoneCenter, targetPos, cellPos, fountainPos, memoryPos, platePos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
 import type { Pack } from "../shared/content";
 import type { SiteKind } from "../shared/world";
 import core from "../content/core-1.json";
@@ -54,47 +54,101 @@ function roomWith(kind: SiteKind, seed = 20261128) {
 }
 
 describe("a room", () => {
-  it("lets a player walk the rune path and earn the page", () => {
+  it("lets a player find the way across the number maze and earn the page", () => {
     const { room, def } = roomWith("stones");
     const p = seat(room, "wes");
     p.walkTo(def.x, def.z + STONES.startZ);
     const site = p.sites.get(def.index)!;
     if (site.spec.kind !== "stones") throw new Error("kind");
-    // step on a wrong stone first: it breaks, explains, and sends you back
-    const wrong = (site.spec.rows[0]!.correct + 1) % 3;
+    const cells = site.spec.cells;
+    const { cols, rows } = STONES;
+    // a wrong stone in the near row breaks, says why, and sends you back
+    const wrong = cells.findIndex((c, i) => i < cols && !c.ok);
     const w = stoneCenter(wrong, 0);
     p.walkTo(def.x + w.x, def.z + w.z);
-    expect(p.seen.some((m) => m.t === "say" && !m.good)).toBe(true);
+    expect(p.seen.some((m) => m.t === "say" && !m.good && m.text === cells[wrong]!.note)).toBe(true);
     expect(p.seen.some((m) => m.t === "zap")).toBe(true);
     expect((p.sites.get(def.index)!.state as { broken: number[] }).broken).toEqual([wrong]);
-    site.spec.rows.forEach((row, r) => {
-      const c = stoneCenter(row.correct, r);
+    // now walk a true path, found the way he would: stone to neighbouring stone
+    const prev = new Map<number, number>();
+    const queue = cells.map((c, i) => (i < cols && c.ok ? i : -1)).filter((i) => i >= 0);
+    for (const i of queue) prev.set(i, -1);
+    let end = -1;
+    while (queue.length && end < 0) {
+      const i = queue.shift()!;
+      if (Math.floor(i / cols) === rows - 1) end = i;
+      const c = i % cols;
+      for (const n of [i + cols, i - cols, c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1]) {
+        if (n >= 0 && n < cells.length && cells[n]!.ok && !prev.has(n)) {
+          prev.set(n, i);
+          queue.push(n);
+        }
+      }
+    }
+    const path: number[] = [];
+    for (let i = end; i >= 0; i = prev.get(i)!) path.unshift(i);
+    for (const i of path) {
+      const c = stoneCenter(i % cols, Math.floor(i / cols));
       p.walkTo(def.x + c.x, def.z + c.z);
-    });
+    }
     const page = p.seen.find((m) => m.t === "page");
     expect(page && page.t === "page" && page.first).toBe(true);
-    expect(p.profile.pages[def.key]).toBeTruthy();
-    expect(p.profile.coins).toBe(10);
-    const skill = site.spec.rows[0]!.skill;
-    expect(p.profile.mastery[skill]).toEqual({ right: 4, wrong: 1, streak: 4 });
+    expect(p.profile.pages[def.key]!.title).toBe("The Number Maze");
+    // he got one wrong first, so this visit does not count as knowing it yet
+    expect(p.profile.mastery[site.spec.skill]).toEqual({ right: 0, wrong: 1, streak: 0 });
   });
 
-  it("opens the totem range to arrows", () => {
+  it("opens when the lit stones add up to the target, and says so when they go over", () => {
+    const { room, def } = roomWith("scale");
+    const p = seat(room, "wes");
+    p.walkTo(def.x, def.z + 11);
+    const spec = p.sites.get(def.index)!.spec;
+    if (spec.kind !== "scale") throw new Error("kind");
+    const n = spec.plates.length;
+    const step = (i: number) => {
+      const q = platePos(i, n);
+      p.walkTo(def.x + q.x * 1.6, def.z + q.z * 1.6);
+      p.walkTo(def.x + q.x, def.z + q.z);
+      p.walkTo(def.x + q.x * 1.6, def.z + q.z * 1.6);
+    };
+    // come at the ring from outside, so no stone is crossed by accident on the way in
+    p.walkTo(def.x + 12, def.z);
+    // light everything: far too much
+    for (let i = 0; i < n; i++) step(i);
+    expect(p.seen.some((m) => m.t === "say" && /too many/.test(m.text))).toBe(true);
+    for (let i = 0; i < n; i++) step(i);
+    expect((p.sites.get(def.index)!.state as { on: number[] }).on).toEqual([]);
+    let answer: number[] = [];
+    for (let mask = 1; mask < 1 << n; mask++) {
+      const on = spec.plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
+      if (on.reduce((a, i) => a + spec.plates[i]!, 0) === spec.target) { answer = on; break; }
+    }
+    for (const i of answer) step(i);
+    expect(p.sites.get(def.index)!.solved).toBe(true);
+    expect(p.profile.pages[def.key]!.title).toBe("The Counting Stones");
+  });
+
+  it("opens the totem range to arrows shot in the right order, and resets on a wrong one", () => {
     const { room, def } = roomWith("targets");
     const p = seat(room, "wes");
     p.walkTo(def.x, def.z + 6);
     const spec = p.sites.get(def.index)!.spec;
     if (spec.kind !== "targets") throw new Error("kind");
-    for (let round = 0; round < 3; round++) {
-      const t = targetPos(spec.rounds[round]!.correct, 4);
+    const shootAt = (i: number) => {
+      const t = targetPos(i, 4);
       const here = p.where();
       p.send({ t: "shoot", x: here.x, z: here.z, yaw: Math.atan2(def.x + t.x - here.x, def.z + t.z - here.z) });
-      for (let i = 0; i < 20; i++) room.tick(0.05);
+      for (let k = 0; k < 20; k++) room.tick(0.05);
       p.pump();
-      // arrows have a cooldown measured on the wall clock
       const until = Date.now() + 400;
       while (Date.now() < until);
-    }
+    };
+    const order = [0, 1, 2, 3].map((step) => spec.shown.indexOf(step));
+    shootAt(order[0]!);
+    shootAt(order[2]!);
+    expect(p.seen.some((m) => m.t === "say" && !m.good)).toBe(true);
+    expect(p.sites.get(def.index)!.state).toEqual({ next: 0, done: [] });
+    for (const i of order) shootAt(i);
     expect(p.sites.get(def.index)!.solved).toBe(true);
     expect(p.profile.pages[def.key]!.title).toBe("The Totem Range");
   });
@@ -148,16 +202,23 @@ describe("a room", () => {
     expect(p.sites.get(def.index)!.solved).toBe(true);
   });
 
-  it("lets an Echo be helped by talking, and a wrong answer teaches", () => {
+  it("lets an Echo be helped by walking their memories into order, and a wrong step teaches", () => {
     const { room, def } = roomWith("echo");
     const p = seat(room, "wes");
-    p.walkTo(def.x, def.z);
+    p.walkTo(def.x, def.z + 9);
     const spec = p.sites.get(def.index)!.spec;
     if (spec.kind !== "echo") throw new Error("kind");
-    const q0 = spec.echo.questions[0]!;
-    p.send({ t: "answer", site: def.index, q: 0, choice: (q0.correct + 1) % q0.choices.length });
-    expect(p.seen.some((m) => m.t === "say" && !m.good)).toBe(true);
-    spec.echo.questions.forEach((q, i) => p.send({ t: "answer", site: def.index, q: i, choice: q.correct }));
+    const stepOn = (i: number) => {
+      const q = memoryPos(i);
+      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+      p.walkTo(def.x + q.x, def.z + q.z);
+      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+    };
+    const order = [0, 1, 2, 3].map((step) => spec.shown.indexOf(step));
+    stepOn(order[1]!);
+    const hint = p.seen.find((m) => m.t === "say" && !m.good);
+    expect(hint && hint.t === "say" && hint.who).toBe(spec.echo.who);
+    for (const i of order) stepOn(i);
     expect(p.sites.get(def.index)!.solved).toBe(true);
     expect(p.profile.echoes).toEqual([spec.echo.id]);
     expect(p.profile.pages[def.key]!.title).toBe(spec.echo.gift.name);

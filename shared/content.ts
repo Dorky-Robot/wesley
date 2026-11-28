@@ -1,8 +1,9 @@
 import type { Pick } from "./curriculum";
 import type { Subject } from "./world";
 
-// A content pack is what Claude writes ahead of time: questions and
-// characters for Wesley's grade, checked before they enter the game. Nothing
+// A content pack is what Claude writes ahead of time: things to put in order,
+// people to help, and the questions a Warden's shield is made of, for
+// Wesley's grade, checked before they enter the game. Nothing
 // is made up live in front of him (Felix, 2026-11-28: "Claude writes quests
 // ahead"). validatePack is the gate every pack passes, hand-written or not.
 
@@ -10,11 +11,19 @@ export interface PackPick extends Pick {
   subject: Subject;
 }
 
-export interface EchoQuestion {
-  ask: string;
-  choices: string[];
-  correct: number;
-  replies: string[]; // what the Echo says to each choice; a wrong one explains
+/** Four things that happen in a fixed order, for him to put right. */
+export interface PackOrder {
+  subject: Subject;
+  skill: string;
+  prompt: string; // "The life of a butterfly, first to last"
+  steps: string[]; // exactly four, in the right order
+  why: string;
+}
+
+export interface EchoMemory {
+  ask: string; // what the Echo wants walked back into order
+  steps: string[]; // exactly four, in the right order
+  why: string; // said when he gets it wrong: a hint, in the Echo's voice
 }
 
 export interface Echo {
@@ -25,19 +34,29 @@ export interface Echo {
   where: string; // "Egypt, about 4,500 years ago"
   hue: number; // 0..1, the Echo's glow
   intro: string[];
-  questions: EchoQuestion[];
+  memory: EchoMemory;
   gift: { name: string; fact: string }; // what lands in the Atlas
 }
 
 export interface Pack {
   id: string;
   grade: string;
-  picks: PackPick[];
+  picks: PackPick[]; // one right answer among four: what a Warden's shield is made of
+  orders: PackOrder[];
   echoes: Echo[];
 }
 
 const SUBJECTS = ["math", "science", "history", "art"];
 const str = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
+
+/** Four different steps, each short enough to be painted on a stone. */
+function steps(list: unknown, at: string): string[] {
+  if (!Array.isArray(list) || list.length !== 4) return [`${at}: needs exactly 4 steps`];
+  const errs: string[] = [];
+  if (list.some((x) => !str(x, 24))) errs.push(`${at}: a step is empty or over 24 characters`);
+  if (new Set(list.map((x) => String(x).toLowerCase())).size !== 4) errs.push(`${at}: steps repeat`);
+  return errs;
+}
 
 export function validatePack(pack: unknown): string[] {
   const errs: string[] = [];
@@ -46,6 +65,7 @@ export function validatePack(pack: unknown): string[] {
   if (!str(p.id, 60)) errs.push("pack.id missing");
   if (!Array.isArray(p.picks)) errs.push("pack.picks missing");
   if (!Array.isArray(p.echoes)) errs.push("pack.echoes missing");
+  if (!Array.isArray(p.orders)) errs.push("pack.orders missing");
   if (errs.length) return errs;
 
   p.picks.forEach((q, i) => {
@@ -62,6 +82,15 @@ export function validatePack(pack: unknown): string[] {
     if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct > 3) errs.push(`${at}: correct must be 0..3`);
   });
 
+  p.orders.forEach((o, i) => {
+    const at = `orders[${i}]`;
+    if (!SUBJECTS.includes(o.subject)) errs.push(`${at}: subject`);
+    if (!str(o.skill, 40) || !/^[a-z]+(\.[a-z0-9]+)+$/.test(o.skill)) errs.push(`${at}: skill must look like sci.life`);
+    if (!str(o.prompt, 60)) errs.push(`${at}: prompt missing or over 60 characters`);
+    if (!str(o.why, 220)) errs.push(`${at}: why missing or over 220 characters`);
+    errs.push(...steps(o.steps, at));
+  });
+
   const ids = new Set<string>();
   p.echoes.forEach((e, i) => {
     const at = `echoes[${i}]`;
@@ -75,21 +104,9 @@ export function validatePack(pack: unknown): string[] {
     if (!Array.isArray(e.intro) || e.intro.length < 1 || e.intro.length > 4 || e.intro.some((l) => !str(l, 220))) {
       errs.push(`${at}: intro needs 1 to 4 lines of at most 220 characters`);
     }
-    if (!Array.isArray(e.questions) || e.questions.length < 1 || e.questions.length > 3) errs.push(`${at}: needs 1 to 3 questions`);
-    else {
-      e.questions.forEach((q, k) => {
-        const qa = `${at}.questions[${k}]`;
-        if (!str(q.ask, 220)) errs.push(`${qa}: ask`);
-        if (!Array.isArray(q.choices) || q.choices.length < 2 || q.choices.length > 4 || q.choices.some((c) => !str(c, 80))) {
-          errs.push(`${qa}: needs 2 to 4 choices of at most 80 characters`);
-        } else {
-          if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct >= q.choices.length) errs.push(`${qa}: correct out of range`);
-          if (!Array.isArray(q.replies) || q.replies.length !== q.choices.length || q.replies.some((r) => !str(r, 260))) {
-            errs.push(`${qa}: needs one reply per choice`);
-          }
-        }
-      });
-    }
+    const m = e.memory;
+    if (!m || !str(m.ask, 120) || !str(m.why, 220)) errs.push(`${at}: memory needs an ask and a why`);
+    else errs.push(...steps(m.steps, `${at}.memory`));
     if (!e.gift || !str(e.gift.name, 50) || !str(e.gift.fact, 240)) errs.push(`${at}: gift`);
   });
   return errs;
@@ -97,9 +114,10 @@ export function validatePack(pack: unknown): string[] {
 
 export function mergePacks(packs: Pack[]): Pack {
   const seen = new Set<string>();
-  const out: Pack = { id: packs.map((p) => p.id).join("+"), grade: packs[0]?.grade ?? "", picks: [], echoes: [] };
+  const out: Pack = { id: packs.map((p) => p.id).join("+"), grade: packs[0]?.grade ?? "", picks: [], orders: [], echoes: [] };
   for (const p of packs) {
     out.picks.push(...p.picks);
+    out.orders.push(...p.orders);
     for (const e of p.echoes) {
       if (seen.has(e.id)) continue;
       seen.add(e.id);

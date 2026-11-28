@@ -4,7 +4,7 @@ import { Rng, fbm, noise2 } from "./rng";
 // each browser and an offline browser all call generateWorld and get the same
 // island, so nothing about the land ever travels over the network.
 
-export type SiteKind = "stones" | "targets" | "mirrors" | "echo" | "mixing";
+export type SiteKind = "stones" | "scale" | "targets" | "mirrors" | "echo" | "mixing";
 export type Subject = "math" | "science" | "history" | "art";
 
 export interface SiteDef {
@@ -122,7 +122,7 @@ const SITE_PLAN: Array<[SiteKind, Subject]> = [
   ["targets", "math"],
   ["echo", "history"],
   ["targets", "science"],
-  ["stones", "math"],
+  ["scale", "math"],
 ];
 
 /** An island's name, without building the island. */

@@ -224,6 +224,7 @@
       "why": "Repetition means a shape, line or color shows up again and again. It can make a pattern with a steady beat, like music."
     }
   ],
+  "orders": [],
   "echoes": [
     {
       "id": "inca-quipu-keeper",
@@ -236,36 +237,16 @@
         "Hello, bright traveler! I keep the knotted strings for our mountain town. At least I did, before the Hush.",
         "I hold a string full of knots and cannot remember what they say. Can you help me?"
       ],
-      "questions": [
-        {
-          "ask": "My strings have knots in rows. What do the knots tell me?",
-          "choices": [
-            "Jokes to tell at night",
-            "Numbers, like how many llamas or bags of corn",
-            "Which way is north"
-          ],
-          "correct": 1,
-          "replies": [
-            "Ha! I would love that, but I use these strings for keeping track of things. What does a town need to keep track of?",
-            "Yes! Where a knot sits and how it is tied gives a number. Colors on the string tell me what was counted.",
-            "North is found with the sun and the mountains. These strings are for counting. What do we have lots of to count?"
-          ]
-        },
-        {
-          "ask": "Our roads cross deep canyons. How do we get over?",
-          "choices": [
-            "On bridges woven from grass",
-            "On giant boats",
-            "In flying baskets"
-          ],
-          "correct": 0,
-          "replies": [
-            "Yes! We twist grass into ropes, then twist ropes into thick cables. Many hands weave a bridge that can hold people and llamas.",
-            "A boat in a dry canyon? Ha! Think of what grows all around us on the mountain and can be twisted.",
-            "Flying baskets would be wonderful! But we only have what the mountain gives us. What grows all around that we can twist?"
-          ]
-        }
-      ],
+      "memory": {
+        "ask": "How do we build a bridge of grass? Walk it in order.",
+        "steps": [
+          "Cut the tall grass",
+          "Twist it into rope",
+          "Braid ropes to cables",
+          "Hang the bridge"
+        ],
+        "why": "Thin things are twisted into thicker things. Start with a blade of grass."
+      },
       "gift": {
         "name": "Knotted Quipu",
         "fact": "The Inca Empire, about 550 years ago, kept counts on quipus. These were knotted strings where the place and kind of each knot stood for a number."
@@ -282,36 +263,16 @@
         "Bonjour! I am Monet. I paint my garden pond, with its water lilies and a little green bridge.",
         "But the Hush blew away my ideas. Can you help me remember how I paint what I see?"
       ],
-      "questions": [
-        {
-          "ask": "I paint one haystack in the morning, then again at sunset. Why paint it twice?",
-          "choices": [
-            "Haystacks grow very fast",
-            "The light changes, so the colors change",
-            "I keep forgetting I painted it"
-          ],
-          "correct": 1,
-          "replies": [
-            "Haystacks do not grow! Look at the sky instead. What changes from morning to night?",
-            "Yes! Same haystack, new light, new colors. I am really painting the light.",
-            "Ha! The Hush may do that. But look at the sky. What changes from morning to sunset?"
-          ]
-        },
-        {
-          "ask": "I paint in quick little dabs. Why does my pond look real from far away?",
-          "choices": [
-            "Your eyes blend the dabs into one picture",
-            "The paint melts together on the wall",
-            "The canvas gets bigger when you step back"
-          ],
-          "correct": 0,
-          "replies": [
-            "Yes! Up close it is dots and dashes. Step back and your eyes mix them into shimmering water.",
-            "My paint stays put once it dries! Try stepping back and think about your eyes.",
-            "A canvas never grows. It is your eyes that do the work."
-          ]
-        }
-      ],
+      "memory": {
+        "ask": "Help me remember how I paint. Walk it in order.",
+        "steps": [
+          "Carry the easel outside",
+          "Watch the light",
+          "Dab on quick colors",
+          "Step back and look"
+        ],
+        "why": "I paint outdoors, so first I must get there. And I always look before I dab."
+      },
       "gift": {
         "name": "Monet's Brush",
         "fact": "Claude Monet painted outdoors in quick dabs of color to catch how light changes. He painted the same haystacks and water lilies again and again in different light."
@@ -328,36 +289,16 @@
         "Hola! I am Frida. I live in a bright blue house with parrots, monkeys and a pet deer.",
         "The Hush made me forget what I paint most of all. Will you help me remember?"
       ],
-      "questions": [
-        {
-          "ask": "I have a mirror and an easel in my studio. What do I paint most?",
-          "choices": [
-            "Kings and queens",
-            "Far away mountains",
-            "Myself, in self-portraits"
-          ],
-          "correct": 2,
-          "replies": [
-            "Kings are not in my house! Think of who is in my studio every single day.",
-            "Mountains are lovely, but I paint what is close by. Who is always in my studio?",
-            "Yes! More than fifty of my paintings show me. I paint my face and what I feel inside."
-          ]
-        },
-        {
-          "ask": "A monkey or a parrot often sits beside me in my paintings. Why?",
-          "choices": [
-            "They show where I buy my food",
-            "They are my pets and friends, so they belong in my story",
-            "They count the animals of Mexico"
-          ],
-          "correct": 1,
-          "replies": [
-            "Not groceries! Think about who lives in my house with me.",
-            "Yes! My pets were like family. I also paint plants and bright colors from Mexican folk art.",
-            "I am not counting! A painting can tell about my life. Who lives with me?"
-          ]
-        }
-      ],
+      "memory": {
+        "ask": "How do I paint myself? Walk my memories in order.",
+        "steps": [
+          "Set up a mirror",
+          "Sketch your face",
+          "Paint in bright colors",
+          "Add your pets"
+        ],
+        "why": "I cannot draw my face until I can see it. What do I need first?"
+      },
       "gift": {
         "name": "Frida's Parrot",
         "fact": "Frida Kahlo painted more than 50 self-portraits, often with her pet monkeys, parrots and plants, using bright colors from Mexican folk art."

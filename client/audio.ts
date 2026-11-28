@@ -92,6 +92,9 @@ export class Audio {
     }
   }
 
+  /** A line voiced ahead of time (scripts/voice.mjs). Silent if that line was never voiced. */
+  speak(_who: string, _text: string): void {}
+
   /** A slow, wandering tune in a five-note scale; it never repeats and never ends. */
   music(dt: number): void {
     if (!this.ctx || !this.on || !this.musicGain) return;

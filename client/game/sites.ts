@@ -2,11 +2,10 @@ import * as THREE from "three";
 import { type SiteDef, type Subject, SITE_RADIUS } from "../../shared/world";
 import type { SiteView } from "../../shared/protocol";
 import {
-  type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState,
-  type StonesSpec, type StonesState, type TargetsSpec, type TargetsState,
-  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, cellPos, fountainPos, stoneCenter, targetPos, traceBeam,
+  type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
+  type ScaleSpec, type ScaleState, type StonesSpec, type StonesState,
+  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, cellPos, fountainPos, memoryPos, platePos, scaleSum, stoneCenter, targetPos, traceBeam,
 } from "../../shared/challenges";
-import { mathAsk } from "../../shared/curriculum";
 import { type Gfx, disposeTree, grit, pixelTexture } from "../engine/gfx";
 import { type EchoModel, makeEcho } from "../engine/models";
 
@@ -122,6 +121,7 @@ export class SitePlace {
 function build(view: SiteView, def: SiteDef): Inner {
   switch (view.spec.kind) {
     case "stones": return stones(view.spec);
+    case "scale": return scale(view.spec);
     case "targets": return targets(view.spec);
     case "mirrors": return mirrors(view.spec);
     case "echo": return echo(view.spec);
@@ -129,30 +129,31 @@ function build(view: SiteView, def: SiteDef): Inner {
   }
 }
 
-// ---- the rune path ----
+// ---- the number maze ----
 
 function stones(spec: StonesSpec): Inner {
   const group = new THREE.Group();
-  const pit = new THREE.Mesh(new THREE.PlaneGeometry(STONES.cols * STONES.tile + 0.7, STONES.rows * STONES.tile + 0.7), new THREE.MeshBasicMaterial({ color: 0x05030c }));
+  const { cols, rows, tile } = STONES;
+  const pit = new THREE.Mesh(new THREE.PlaneGeometry(cols * tile + 0.7, rows * tile + 0.7), new THREE.MeshBasicMaterial({ color: 0x05030c }));
   pit.rotation.x = -Math.PI / 2;
   pit.position.y = 0.07;
   group.add(pit);
-  const start = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 2), flat(0xf3ecd9));
+  const start = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.6), new THREE.MeshStandardMaterial({ color: 0xbfb7a4, emissive: 0xffb454, emissiveIntensity: 0.25 }));
   start.position.set(0, 0.1, STONES.startZ);
-  group.add(start);
+  // the far side: where the path has to arrive
+  const goal = new THREE.Mesh(new THREE.BoxGeometry(cols * tile, 0.16, 1.2), new THREE.MeshStandardMaterial({ color: 0x4d8dff, emissive: 0x4d8dff, emissiveIntensity: 0.9 }));
+  goal.position.set(0, 0.1, stoneCenter(0, rows - 1).z - tile / 2 - 0.9);
+  group.add(start, goal);
 
-  const tiles: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; text: string; x: number; z: number; fall: number }> = [];
-  spec.rows.forEach((row, r) => {
-    row.options.forEach((opt, c) => {
-      const p = stoneCenter(c, r);
-      const m = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.8, emissive: 0x1a2a55, emissiveIntensity: 0.6 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(STONES.tile - 0.24, 0.3, STONES.tile - 0.24), m);
-      mesh.position.set(p.x, 0.2, p.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-      tiles.push({ mesh, mat: m, text: opt, x: p.x, z: p.z, fall: 0 });
-    });
+  const tiles = spec.cells.map((cell, i) => {
+    const p = stoneCenter(i % cols, Math.floor(i / cols));
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.8, emissive: 0x1a2a55, emissiveIntensity: 0.6 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(tile - 0.22, 0.3, tile - 0.22), mat);
+    mesh.position.set(p.x, 0.2, p.z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return { mesh, mat, text: cell.label, x: p.x, z: p.z, fall: 0 };
   });
 
   let state: StonesState = { lit: [], broken: [] };
@@ -161,9 +162,7 @@ function stones(spec: StonesSpec): Inner {
     update(view) {
       state = view.state as StonesState;
       tiles.forEach((t, i) => {
-        const r = Math.floor(i / STONES.cols);
-        const c = i % STONES.cols;
-        const lit = !!state.lit[r] && c === spec.rows[r]!.correct;
+        const lit = state.lit.includes(i);
         t.mat.color.setHex(lit ? 0x55d06a : 0x6f7690);
         t.mat.emissive.setHex(lit ? 0x2fd04a : 0x1a2a55);
         t.mat.emissiveIntensity = lit ? 1.6 : 0.6;
@@ -172,14 +171,9 @@ function stones(spec: StonesSpec): Inner {
     words(gfx, ox, oy, oz) {
       tiles.forEach((t, i) => {
         if (t.fall > 0.3) return;
-        const lit = !!state.lit[Math.floor(i / STONES.cols)] && (i % STONES.cols) === spec.rows[Math.floor(i / STONES.cols)]!.correct;
-        gfx.label(t.text, ox + t.x, oy + 0.45, oz + t.z, { size: t.text.length > 4 ? 0.8 : 1.1, color: lit ? "#d6ffd9" : "#fff" });
+        gfx.label(t.text, ox + t.x, oy + 0.45, oz + t.z, { size: t.text.length > 4 ? 0.62 : t.text.length > 2 ? 0.78 : 1.0, color: state.lit.includes(i) ? "#d6ffd9" : "#fff" });
       });
-      const next = state.lit.findIndex((l) => !l);
-      spec.rows.forEach((row, r) => {
-        const z = stoneCenter(0, r).z;
-        gfx.label(mathAsk(row), ox - (STONES.cols * STONES.tile) / 2 - 3.4, oy + 0.6, oz + z, { size: r === next ? 1.0 : 0.72, ...SIGN, alpha: state.lit[r] ? 0.3 : r === next ? 1 : 0.7 });
-      });
+      gfx.label(spec.rule, ox, oy + 0.5, oz + STONES.startZ + 2.3, { size: 0.85, ...SIGN });
     },
     tick(_t, dt) {
       tiles.forEach((t, i) => {
@@ -193,71 +187,127 @@ function stones(spec: StonesSpec): Inner {
   };
 }
 
+// ---- the sum stones ----
+
+function scale(spec: ScaleSpec): Inner {
+  const group = new THREE.Group();
+  const n = spec.plates.length;
+  const plates = spec.plates.map((_, i) => {
+    const p = platePos(i, n);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: 0x1a2a55, emissiveIntensity: 0.6 });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.5, 0.3, 8), mat);
+    mesh.position.set(p.x, 0.18, p.z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return { mesh, mat, x: p.x, z: p.z, press: 0 };
+  });
+  // the heart of the place: a crystal that fills with light as the sum climbs to the target
+  const heartM = new THREE.MeshStandardMaterial({ color: 0xaecbff, emissive: 0x4d8dff, emissiveIntensity: 0.3, roughness: 0.2, flatShading: true });
+  const heart = new THREE.Mesh(new THREE.OctahedronGeometry(1.1), heartM);
+  heart.position.y = 2.2;
+  heart.castShadow = true;
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.1, 1.0, 8), flat(0x8d8f98));
+  plinth.position.y = 0.5;
+  group.add(heart, plinth);
+  let state: ScaleState = { on: [] };
+  let sum = 0;
+  return {
+    group,
+    update(view) {
+      state = view.state as ScaleState;
+      sum = scaleSum(spec, state);
+      plates.forEach((p, i) => {
+        const lit = state.on.includes(i);
+        p.mat.color.setHex(lit ? 0xffc46b : 0x6f7690);
+        p.mat.emissive.setHex(lit ? 0xff9a2e : 0x1a2a55);
+        p.mat.emissiveIntensity = lit ? 1.5 : 0.6;
+        p.press = 1;
+      });
+    },
+    words(gfx, ox, oy, oz) {
+      plates.forEach((p, i) => gfx.label(String(spec.plates[i]), ox + p.x, oy + 0.5, oz + p.z, { size: 1.05, color: state.on.includes(i) ? "#2b1d08" : "#fff" }));
+      const over = sum > spec.target;
+      gfx.label(`${sum} / ${spec.target}`, ox, oy + 4.3, oz, { size: 1.2, color: over ? "#ff8a7a" : sum === spec.target ? "#9dffb0" : "#ffe2b0", bg: "rgba(8,12,24,0.88)" });
+    },
+    tick(t, dt) {
+      heart.rotation.y = t * (0.5 + (sum / spec.target) * 2);
+      const want = sum === spec.target ? 2.6 : sum > spec.target ? 0.15 : 0.3 + (sum / spec.target) * 1.2;
+      heartM.emissiveIntensity += (want - heartM.emissiveIntensity) * Math.min(1, dt * 5);
+      heartM.emissive.setHex(sum > spec.target ? 0xff4a3a : 0x4d8dff);
+      for (const p of plates) {
+        p.press = Math.max(0, p.press - dt * 4);
+        p.mesh.position.y = 0.18 - Math.sin(p.press * Math.PI) * 0.08;
+      }
+    },
+  };
+}
+
 // ---- the totem range ----
 
 let ringTex: THREE.CanvasTexture | null = null;
 function rings(): THREE.CanvasTexture {
   if (ringTex) return ringTex;
   const c = document.createElement("canvas");
-  c.width = c.height = 128;
+  c.width = c.height = 64;
   const g = c.getContext("2d")!;
   ["#f4ecd8", "#d9483b", "#f4ecd8", "#d9483b", "#f7d21e"].forEach((col, i) => {
     g.fillStyle = col;
     g.beginPath();
-    g.arc(64, 64, 62 - i * 12.5, 0, Math.PI * 2);
+    g.arc(32, 32, 31 - i * 6.2, 0, Math.PI * 2);
     g.fill();
   });
   ringTex = new THREE.CanvasTexture(c);
   ringTex.colorSpace = THREE.SRGBColorSpace;
+  ringTex.magFilter = THREE.NearestFilter;
   return ringTex;
 }
 
-function targets(spec: TargetsSpec): Inner {
+function targets(spec: OrderSpec): Inner {
   const group = new THREE.Group();
-  const count = spec.rounds[0]!.options.length;
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.14, 20), flat(0xf3ecd9));
+  const count = spec.shown.length;
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.14, 20), new THREE.MeshStandardMaterial({ color: 0xbfb7a4, emissive: 0xffb454, emissiveIntensity: 0.25 }));
   pad.position.set(0, 0.1, TARGETS.standZ);
   group.add(pad);
-  const totems: Array<{ g: THREE.Group; face: THREE.MeshStandardMaterial; x: number; z: number; shake: number }> = [];
-  let st: TargetsState = { round: 0, out: [] };
-  for (let i = 0; i < count; i++) {
+  const totems = spec.shown.map((_, i) => {
     const p = targetPos(i, count);
     const g = new THREE.Group();
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 7), flat(0x7a5536));
     post.position.y = 1.1;
     post.castShadow = true;
-    const face = new THREE.MeshStandardMaterial({ map: rings(), roughness: 0.8 });
+    const face = new THREE.MeshStandardMaterial({ map: rings(), roughness: 0.8, emissive: 0x000000 });
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.2, 24), [flat(0x7a5536), face, face]);
     disc.rotation.x = Math.PI / 2;
+    // turned to face the camera, so the rings read as a target from where he stands
+    disc.rotation.z = -Math.PI / 4;
     disc.position.y = 2.5;
     disc.castShadow = true;
     g.add(post, disc);
     g.position.set(p.x, 0, p.z);
     group.add(g);
-    totems.push({ g, face, x: p.x, z: p.z, shake: 0 });
-  }
-
-  let last = "";
-  let outSeen = 0;
+    return { g, face, x: p.x, z: p.z, shake: 0 };
+  });
+  let st: OrderState = { next: 0, done: [] };
   return {
     group,
     update(view) {
-      st = view.state as TargetsState;
-      const key = `${st.round}`;
+      const was = st.done.length;
+      st = view.state as OrderState;
       totems.forEach((t, i) => {
-        const out = st.out.includes(i);
-        t.face.color.setHex(out ? 0x555555 : 0xffffff);
-        if (key !== last || st.out.length > outSeen) t.shake = out || key !== last ? 1 : t.shake;
+        const done = st.done.includes(i);
+        t.face.color.setHex(done ? 0x7dff9a : 0xffffff);
+        t.face.emissive.setHex(done ? 0x1f8f3a : 0x000000);
+        // everything shudders when the order is broken
+        if (st.done.length < was) t.shake = 1;
       });
-      last = key;
-      outSeen = st.out.length;
     },
     words(gfx, ox, oy, oz) {
-      const round = spec.rounds[Math.min(st.round, spec.rounds.length - 1)]!;
-      const done = st.round >= spec.rounds.length;
-      gfx.label(done ? "Well shot!" : spec.math ? mathAsk(round) : round.prompt, ox, oy + 7.2, oz + TARGETS.z, { size: 1.05, ...SIGN });
+      gfx.label(spec.prompt, ox, oy + 7.4, oz + TARGETS.z, { size: 0.95, ...SIGN });
       totems.forEach((t, i) => {
-        gfx.label(round.options[i]!, ox + t.x, oy + 4.3, oz + t.z, { size: 0.95, color: "#fff", bg: "rgba(20,26,48,0.9)", alpha: st.out.includes(i) || done ? 0.3 : 1 });
+        const place = st.done.indexOf(i);
+        gfx.label(place >= 0 ? `${place + 1}. ${spec.steps[spec.shown[i]!]}` : spec.steps[spec.shown[i]!]!, ox + t.x, oy + 4.4, oz + t.z, {
+          size: 0.72, color: place >= 0 ? "#9dffb0" : "#fff", bg: "rgba(20,26,48,0.92)",
+        });
       });
     },
     tick(t, dt) {
@@ -361,34 +411,54 @@ function mirrors(spec: MirrorsSpec): Inner {
   };
 }
 
-// ---- an Echo ----
+// ---- an Echo, and their scattered memories ----
 
 function echo(spec: EchoSpec): Inner {
   const group = new THREE.Group();
   const model: EchoModel = makeEcho(spec.echo.hue);
   model.root.position.set(ECHO.x, 0, ECHO.z);
-  group.add(model.root);
   model.root.scale.setScalar(1.3);
+  group.add(model.root);
   // standing stones, half sunk, like something being forgotten
   for (let i = 0; i < 5; i++) {
     const a = Math.PI * (0.15 + i * 0.175);
     const st = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.4 + (i % 2) * 0.8, 0.5), flat(0x9c988f));
-    st.position.set(Math.cos(a) * 6.5, 0.9, ECHO.z - Math.sin(a) * 5);
+    st.position.set(Math.cos(a) * 7.5, 0.9, ECHO.z - Math.sin(a) * 4.5);
     st.rotation.set(0.08 * (i - 2), -a + Math.PI / 2, 0.06 * (2 - i));
     st.castShadow = true;
     group.add(st);
   }
+  const glow = new THREE.Color().setHSL(spec.echo.hue, 0.8, 0.6);
+  const stones = spec.shown.map((_, i) => {
+    const p = memoryPos(i);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: glow, emissiveIntensity: 0.35 });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.3, 6), mat);
+    mesh.position.set(p.x, 0.18, p.z);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return { mat, x: p.x, z: p.z };
+  });
   let restored = false;
+  let st: OrderState = { next: 0, done: [] };
   return {
     group,
     update(view) {
       restored = view.solved;
+      st = view.state as OrderState;
+      stones.forEach((s, i) => (s.mat.emissiveIntensity = st.done.includes(i) || restored ? 2.0 : 0.35));
     },
     tick(t) {
       model.tick(t, restored);
     },
     words(gfx, ox, oy, oz) {
       gfx.label(spec.echo.who, ox + ECHO.x, oy + 4.1, oz + ECHO.z, { size: 0.7, color: "#ffe2b0" });
+      stones.forEach((s, i) => {
+        const place = st.done.indexOf(i);
+        const text = spec.echo.memory.steps[spec.shown[i]!]!;
+        gfx.label(place >= 0 || restored ? `${(place >= 0 ? place : spec.shown[i]!) + 1}. ${text}` : text, ox + s.x, oy + 1.5, oz + s.z, {
+          size: 0.62, color: place >= 0 || restored ? "#9dffb0" : "#fff", bg: "rgba(20,26,48,0.92)",
+        });
+      });
     },
   };
 }

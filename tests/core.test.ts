@@ -3,7 +3,7 @@ import { Rng } from "../shared/rng";
 import { generateWorld, heightAt, walkable, SITE_RADIUS } from "../shared/world";
 import { MATH_SKILLS, mathPick, record, level, type Mastery } from "../shared/curriculum";
 import { validatePack, type Pack } from "../shared/content";
-import { generate, traceBeam, mixName, dip, recipe, stoneAt, stoneCenter, type MirrorsSpec, type MirrorsState } from "../shared/challenges";
+import { generate, traceBeam, mixName, dip, recipe, stoneAt, stoneCenter, mazeSolvable, scaleSum, takeStep, STONES, type MirrorsSpec, type MirrorsState } from "../shared/challenges";
 import core from "../content/core-1.json";
 
 const pack = core as Pack;
@@ -119,11 +119,14 @@ describe("the content pack", () => {
   it("is refused when a question is broken", () => {
     const bad = structuredClone(pack);
     bad.picks[0]!.options = ["a", "a", "b", "c"];
-    bad.echoes[0]!.questions[0]!.correct = 9;
+    bad.echoes[0]!.memory.steps = ["one", "two", "three"];
     expect(validatePack(bad).length).toBe(2);
   });
-  it("covers science, art and history for the totems and has Echoes to meet", () => {
-    for (const subject of ["science", "art", "history"]) expect(pack.picks.filter((p) => p.subject === subject).length).toBeGreaterThanOrEqual(9);
+  it("has things to put in order for science, art and history, and Echoes to meet", () => {
+    for (const subject of ["science", "art", "history"]) {
+      expect(pack.picks.filter((p) => p.subject === subject).length).toBeGreaterThanOrEqual(9);
+      expect(pack.orders.filter((o) => o.subject === subject).length).toBeGreaterThanOrEqual(3);
+    }
     expect(pack.echoes.length).toBeGreaterThanOrEqual(12);
   });
 });
@@ -147,17 +150,75 @@ describe("challenges", () => {
     }
   });
 
-  it("rune paths ask five different questions on one skill", () => {
-    for (let seed = 1; seed < 100; seed++) {
+  it("every number maze has a way across, and its stones tell the truth", () => {
+    const value = (label: string): number => {
+      const m = label.match(/^(\d+)([×÷+−])(\d+)$/);
+      if (!m) return Number(label);
+      const [a, b] = [Number(m[1]), Number(m[3])];
+      return m[2] === "×" ? a * b : m[2] === "÷" ? a / b : m[2] === "+" ? a + b : a - b;
+    };
+    for (let seed = 1; seed < 400; seed++) {
       const { spec } = generate({ kind: "stones", subject: "math" }, ctx(seed));
       if (spec.kind !== "stones") throw new Error("kind");
-      expect(spec.rows.length).toBe(5);
-      expect(new Set(spec.rows.map((r) => r.prompt + r.options.join())).size).toBe(5);
+      expect(spec.cells.length).toBe(STONES.cols * STONES.rows);
+      expect(mazeSolvable(spec), `seed ${seed}: ${spec.rule}`).toBe(true);
+      const multiple = spec.rule.match(/multiples of (\d+)/);
+      const makes = spec.rule.match(/make (\d+)/);
+      for (const cell of spec.cells) {
+        const v = value(cell.label);
+        const fits = multiple ? v % Number(multiple[1]) === 0 : v === Number(makes![1]);
+        expect(fits, `seed ${seed}: ${spec.rule}: ${cell.label}`).toBe(cell.ok);
+        if (!cell.ok) expect(cell.note.length).toBeGreaterThan(8);
+      }
     }
   });
 
+  it("the sum stones can be solved, and never by one stone alone", () => {
+    for (let seed = 1; seed < 300; seed++) {
+      const { spec } = generate({ kind: "scale", subject: "math" }, { ...ctx(seed), mastery: seed % 2 ? {} : { "math.addsub": { right: 9, wrong: 0, streak: 9 } } });
+      if (spec.kind !== "scale") throw new Error("kind");
+      expect(spec.plates).not.toContain(spec.target);
+      let found = false;
+      for (let mask = 1; mask < 1 << spec.plates.length; mask++) {
+        const on = spec.plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
+        if (scaleSum(spec, { on }) === spec.target) found = true;
+      }
+      expect(found, `seed ${seed}`).toBe(true);
+    }
+  });
+
+  it("things to put in order start out of order, and math orders really ascend", () => {
+    const num = (label: string): number => {
+      if (label.includes("×")) return label.split(" × ").map(Number).reduce((a, b) => a * b, 1);
+      if (label.includes("/")) return Number(label.split("/")[0]) / Number(label.split("/")[1]);
+      return Number(label.replace(/,/g, ""));
+    };
+    for (let seed = 1; seed < 300; seed++) {
+      const lv = seed % 3;
+      const mastery = Object.fromEntries(["math.compare", "math.fractions", "math.multiply"].map((k) => [k, { right: lv * 5, wrong: 0, streak: lv * 3 }]));
+      const { spec } = generate({ kind: "targets", subject: "math" }, { ...ctx(seed), mastery });
+      if (spec.kind !== "targets") throw new Error("kind");
+      expect(spec.shown.slice().sort()).toEqual([0, 1, 2, 3]);
+      expect(spec.shown).not.toEqual([0, 1, 2, 3]);
+      const vals = spec.steps.map(num);
+      for (let i = 1; i < 4; i++) expect(vals[i]!, `${spec.prompt}: ${spec.steps}`).toBeGreaterThan(vals[i - 1]!);
+    }
+    const sci = generate({ kind: "targets", subject: "science" }, ctx(3)).spec;
+    expect(sci.kind === "targets" && pack.orders.some((o) => o.prompt === sci.prompt)).toBe(true);
+  });
+
+  it("a wrong step sends an ordering back to its start", () => {
+    const st = { next: 0, done: [] as number[] };
+    const shown = [2, 0, 3, 1];
+    expect(takeStep(shown, st, 1)).toBe("right");
+    expect(takeStep(shown, st, 1)).toBe("ignored");
+    expect(takeStep(shown, st, 2)).toBe("wrong");
+    expect(st).toEqual({ next: 0, done: [] });
+    expect([1, 3, 0, 2].map((i) => takeStep(shown, st, i))).toEqual(["right", "right", "right", "done"]);
+  });
+
   it("stones map to the tile under your feet", () => {
-    for (let c = 0; c < 3; c++) for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < STONES.cols; c++) for (let r = 0; r < STONES.rows; r++) {
       const p = stoneCenter(c, r);
       expect(stoneAt(p.x, p.z)).toEqual({ c, r });
     }

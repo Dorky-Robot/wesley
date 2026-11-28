@@ -1,9 +1,6 @@
 import * as THREE from "three";
 import { type SiteDef, type WorldDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld, realmName, siteAt } from "../../shared/world";
-import {
-  type EchoSpec, type EchoState, type MirrorsSpec, type TargetsSpec, type TargetsState,
-  ECHO, banner, cellPos, targetPos,
-} from "../../shared/challenges";
+import { type EchoSpec, type MirrorsSpec, type OrderSpec, type OrderState, type StonesState, ECHO, banner, cellPos, targetPos } from "../../shared/challenges";
 import { type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP } from "../../shared/protocol";
 import type { PageInfo } from "../../shared/challenges";
 import { type Story, beatFor, chapterFor, storySoFar } from "../../shared/story";
@@ -63,7 +60,6 @@ export class Game {
   private last = 0;
   private moveIn = 0;
   private mapIn = 0;
-  private talk: { site: number; stage: "intro" | "ask" | "wait" | "reply"; line: number } | null = null;
   private pendingPage: (() => void) | null = null;
   private act: (() => void) | null = null;
   private started = false;
@@ -136,8 +132,9 @@ export class Game {
       if (!spec) continue;
       if (spec.kind === "echo") solid.push({ x: x + ECHO.x, z: z + ECHO.z, r: 0.8 });
       if (spec.kind === "mixing") solid.push({ x, z, r: 1.7 });
+      if (spec.kind === "scale") solid.push({ x, z, r: 1.2 });
       if (spec.kind === "targets") {
-        const n = spec.rounds[0]!.options.length;
+        const n = spec.shown.length;
         for (let i = 0; i < n; i++) {
           const p = targetPos(i, n);
           solid.push({ x: x + p.x, z: z + p.z, r: 0.5 });
@@ -257,7 +254,6 @@ export class Game {
       }
       case "say": {
         this.audio.play(m.good ? "right" : "wrong");
-        if (m.who && this.talk && this.talk.site === m.site) return this.reply(m.text, m.good);
         this.hud.say(m.text, m.good, m.who);
         return;
       }
@@ -331,20 +327,18 @@ export class Game {
     s.update(v);
     s.collected = !!this.profile?.pages[s.def.key];
     if (!before || before.spec !== v.spec) this.resolid();
-    // Someone else may have answered this Echo first: show what it is asking now, never a dead dialog.
-    if (this.talk && this.talk.site === v.index && this.talk.stage !== "reply" && this.talk.stage !== "intro") {
-      if (v.solved || v.spec.kind !== "echo") this.closeTalk();
-      else {
-        this.talk.stage = "ask";
-        this.showTalk(v.spec);
-      }
+    if (!before || v.solved) return;
+    // each kind of progress has its own small sound
+    const n = (x: SiteView): number => {
+      const st = x.state as { lit?: number[]; done?: number[]; on?: number[]; broken?: number[] };
+      return (st.lit?.length ?? 0) + (st.done?.length ?? 0) + (st.on?.length ?? 0);
+    };
+    if (v.spec.kind === "mirrors" && JSON.stringify(before.state) !== JSON.stringify(v.state)) this.audio.play("flip");
+    else if (before.spec === v.spec || JSON.stringify(before.spec) === JSON.stringify(v.spec)) {
+      if (n(v) > n(before)) this.audio.play(v.spec.kind === "scale" ? "flip" : "right");
+      else if (n(v) < n(before) && v.spec.kind === "scale") this.audio.play("flip");
+      if ((v.state as StonesState).broken?.length > ((before.state as StonesState).broken?.length ?? 0)) this.gfx.jolt(0.5);
     }
-    if (before && v.spec.kind === "mirrors" && JSON.stringify(before.state) !== JSON.stringify(v.state)) this.audio.play("flip");
-    if (before && v.spec.kind === "stones" && !v.solved) {
-      const lit = (x: SiteView) => (x.state as { lit: boolean[] }).lit.filter(Boolean).length;
-      if (before.spec.kind === "stones" && lit(v) > lit(before)) this.audio.play("right");
-    }
-    if (before && v.spec.kind === "targets" && (v.state as TargetsState).round > (before.state as TargetsState).round) this.audio.play("right");
   }
 
   // ---- other people, Murks, coins ----
@@ -503,69 +497,36 @@ export class Game {
     this.hud.dialog("The Gate", w.name, 0.5, choices.length > 1 ? "Where to, Mapkeeper?" : "", choices);
   }
 
+  /** Talking to an Echo: who they are, and what they need walked back into order. */
   private startTalk(site: SitePlace): void {
-    const spec = site.view!.spec as EchoSpec;
-    const st = site.view!.state as EchoState;
-    this.talk = { site: site.def.index, stage: st.q === 0 ? "intro" : "ask", line: 0 };
+    const e = (site.view!.spec as EchoSpec).echo;
+    const lines = [...e.intro, e.memory.ask];
+    let i = 0;
     this.audio.play("talk");
-    this.showTalk(spec);
-  }
-
-  private showTalk(spec: EchoSpec): void {
-    const talk = this.talk!;
-    const e = spec.echo;
-    const site = this.sites[talk.site]!;
-    const q = (site.view!.state as EchoState).q;
-    if (talk.stage === "intro") {
-      this.hud.dialog(e.who, e.where, e.hue, e.intro[talk.line]!, [{
-        label: "Next", next: true,
+    const show = () => {
+      this.voice(e.who, lines[i]!);
+      this.hud.dialog(e.who, e.where, e.hue, lines[i]!, [{
+        label: i < lines.length - 1 ? "Next" : "I will help", next: true,
         pick: () => {
           this.audio.play("talk");
-          if (++talk.line >= e.intro.length) talk.stage = "ask";
-          this.showTalk(spec);
+          if (++i < lines.length) return show();
+          this.closeTalk();
         },
       }]);
-      return;
-    }
-    const question = e.questions[q];
-    if (!question) return this.closeTalk();
-    talk.stage = "ask";
-    this.hud.dialog(e.who, e.where, e.hue, question.ask, [
-      ...question.choices.map((label, i) => ({
-        label,
-        pick: () => {
-          if (talk.stage !== "ask") return;
-          talk.stage = "wait";
-          this.link?.send({ t: "answer", site: talk.site, q, choice: i });
-        },
-      })),
-      { label: "I will come back later", quiet: true, pick: () => this.closeTalk() },
-    ]);
-  }
-
-  private reply(text: string, good: boolean): void {
-    const talk = this.talk!;
-    const site = this.sites[talk.site]!;
-    const spec = site.view!.spec as EchoSpec;
-    talk.stage = "reply";
-    const e = spec.echo;
-    this.hud.dialog(e.who, e.where, e.hue, text, [{
-      label: good ? "Next" : "Let me think again", next: true,
-      pick: () => {
-        const q = (site.view!.state as EchoState).q;
-        if (good && q >= e.questions.length) return this.closeTalk();
-        talk.stage = "ask";
-        this.showTalk(spec);
-      },
-    }]);
+    };
+    show();
   }
 
   private closeTalk(): void {
-    this.talk = null;
     this.hud.closeDialog();
     const show = this.pendingPage;
     this.pendingPage = null;
     show?.();
+  }
+
+  /** Say a line aloud if it was voiced ahead of time. */
+  private voice(who: string, text: string): void {
+    this.audio.speak(who, text);
   }
 
   private openAtlas(): void {
@@ -618,11 +579,11 @@ export class Game {
     const v = place?.view;
     if (place && v && !v.solved) {
       if (v.spec.kind === "targets") {
-        const spec = v.spec as TargetsSpec;
-        const st = v.state as TargetsState;
-        const n = spec.rounds[0]!.options.length;
+        const spec = v.spec as OrderSpec;
+        const st = v.state as OrderState;
+        const n = spec.shown.length;
         for (let i = 0; i < n; i++) {
-          if (st.out.includes(i)) continue;
+          if (st.done.includes(i)) continue;
           const p = targetPos(i, n);
           consider(place.def.x + p.x, place.def.z + p.z, 30);
         }
