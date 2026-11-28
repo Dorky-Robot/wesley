@@ -1,6 +1,7 @@
 import type { Audio } from "../audio";
 import type { Lesson } from "../../shared/story";
 import { type Scene, SCENES } from "./scenes";
+import { drawPings } from "../game/pings";
 
 // Bento's workshop: the cut scene that plays the first time a kind of lock
 // opens (Felix, 2026-11-28: "video cut scenes per mission complete that is
@@ -34,6 +35,11 @@ export class LessonHost {
 
   get active(): boolean {
     return !!this.scene;
+  }
+
+  /** what is on the screen, for the others on the level to watch: the picture, and the line being said under it */
+  get shown(): { canvas: HTMLCanvasElement; title: string; caption: string } | null {
+    return this.scene && this.lesson ? { canvas: this.canvas, title: this.lesson.title, caption: this.line() } : null;
   }
 
   /** Is there a lesson for this kind of lock? */
@@ -119,6 +125,7 @@ export class LessonHost {
     this.g.clearRect(0, 0, r.width, r.height);
     const turn = this.step >= this.lesson.lines.length;
     scene.draw(this.g, r.width, r.height, turn ? -1 : this.step, this.t);
+    drawPings(this.g, r.width, r.height, dt);
     if (turn && !this.won && scene.done()) {
       this.won = 0.001;
       this.audio.play("page");

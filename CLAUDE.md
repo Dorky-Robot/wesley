@@ -36,6 +36,15 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   Every step of every order in a pack carries a picture (`icons`: an emoji, a color, a short
   number), the gate refuses a set where two steps share one, and an Echo's memory is a strip
   of film he puts back together and runs. A new set of steps comes with its pictures.
+- **It is one adventure, shared.** Felix: "When we're playing multiplayer we should be sharing
+  the same adventure. So when Wesley is doing a activity there should be a way for us to all
+  see the same activity so we could help". Whoever comes in joins the level the others are on
+  and may follow them on the stairs, even to a level he has not opened (`shared/hub.ts`). A
+  lock opened or a Warden beaten counts for everyone on the level. Whatever game or lesson is
+  on one screen is sent to the others as a small picture a few times a second
+  (`client/game/share.ts`), so every activity, and every one to come, can be watched with no
+  code of its own; a watcher taps the picture to point, and the one playing sees where.
+  Helpers point and talk: they do not play it for him.
 - **Two trees, and what feeds each is the point** (`shared/skills.ts`). Skills (sword, bow,
   heart) are bought with levels, so with fighting. Tech (lantern, car) is bought with pages,
   so with what he works out at a lock. Nothing is handed to him by a level except a heart

@@ -252,7 +252,7 @@ export class Room {
         p.pointAt = now;
         const unit = (v: number) => Math.min(1, Math.max(0, v));
         // the one who is playing sees it, and so does everyone watching with them
-        this.broadcast({ t: "point", from: p.id, name: p.profile.name, x: unit(msg.x), y: unit(msg.y) }, p.id);
+        this.broadcast({ t: "point", from: p.id, name: p.profile.name, to: to.id, x: unit(msg.x), y: unit(msg.y) }, p.id);
         return;
       }
       case "honk":

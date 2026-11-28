@@ -1,4 +1,5 @@
 import type { Audio } from "../audio";
+import { drawPings } from "../game/pings";
 
 // Some locks are games of their own. He walks up to one, steps in, and plays
 // it on its own screen: a race, a paint bench, a row of cards. (Felix,
@@ -86,6 +87,11 @@ export class MiniHost {
     return !!this.game;
   }
 
+  /** what is on the screen, for the others on the level to watch */
+  get shown(): { canvas: HTMLCanvasElement; title: string; caption: string } | null {
+    return this.game ? { canvas: this.canvas, title: this.title.textContent ?? "", caption: "" } : null;
+  }
+
   private size(): { w: number; h: number } {
     const r = this.canvas.getBoundingClientRect();
     const dpr = Math.min(devicePixelRatio, 2);
@@ -140,5 +146,7 @@ export class MiniHost {
     const { w, h } = this.size();
     this.g.clearRect(0, 0, w, h);
     this.game.frame(dt, this.t);
+    // where a friend who is watching has pointed
+    drawPings(this.g, w, h, dt);
   }
 }

@@ -6,6 +6,7 @@ import type { Subject, WorldDef } from "../../shared/world";
 import { SUBJECT_HEX, SUBJECT_NAME } from "../game/sites";
 import { Invites } from "./invites";
 import { Trees } from "./trees";
+import { Watch } from "./watch";
 
 // Everything on the screen that is not the world: hearts, the banner, the
 // little map, talking, and the Atlas book.
@@ -47,6 +48,38 @@ export class Hud {
   }
   private invites = new Invites((typing) => this.onTyping(typing));
   readonly trees = new Trees();
+  readonly watch = new Watch();
+  /** asked to play one of Bento's lessons again */
+  onLesson: (kind: string) => void = () => {};
+  private followIn = 0;
+
+  /** A friend took the stairs: offer to go with them, for a while. */
+  follow(label: string | null, go: () => void = () => {}): void {
+    const el = $("follow");
+    el.hidden = !label;
+    this.followIn = label ? 45 : 0;
+    if (!label) return;
+    el.textContent = label;
+    el.onclick = () => {
+      this.follow(null);
+      go();
+    };
+  }
+
+  /** The lessons he has had, each a button that plays it again: for himself, or to show a friend. */
+  setLessons(list: Array<{ kind: string; title: string }>): void {
+    const box = $("atlas-lessons");
+    box.replaceChildren();
+    if (!list.length) box.innerHTML = `<p class="empty">Bento teaches one the first time each kind of lock opens.</p>`;
+    for (const l of list) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.lesson = l.kind;
+      b.textContent = `▶  ${l.title}`;
+      b.onclick = () => this.onLesson(l.kind);
+      box.appendChild(b);
+    }
+  }
 
   /** What he has learned and what he could: the number on the star is the points he has not spent. */
   setTrees(profile: Profile): void {
@@ -279,7 +312,7 @@ export class Hud {
     return !$("dialog").hidden;
   }
   get busy(): boolean {
-    return this.talking || this.invites.open || this.trees.open || !$("atlas").hidden || !$("pagecard").hidden || !$("chatform").hidden;
+    return this.talking || this.invites.open || this.trees.open || this.watch.open || !$("atlas").hidden || !$("pagecard").hidden || !$("chatform").hidden;
   }
 
   dialog(who: string, where: string, hue: number, text: string, choices: DialogChoice[]): void {
@@ -310,6 +343,10 @@ export class Hud {
   key(k: string): boolean {
     if (this.invites.open) {
       if (k === "Escape") this.invites.close();
+      return true;
+    }
+    if (this.watch.open) {
+      if (k === "Escape") this.watch.close();
       return true;
     }
     if (this.trees.open) {
@@ -549,6 +586,8 @@ export class Hud {
   }
 
   tick(dt: number): void {
+    this.watch.tick(dt);
+    if (this.followIn > 0 && (this.followIn -= dt) <= 0) this.follow(null);
     if (this.sayTimer > 0) {
       this.sayTimer -= dt;
       if (this.sayTimer <= 0) $("say").hidden = true;

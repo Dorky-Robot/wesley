@@ -139,7 +139,7 @@ export type ServerMsg =
   | { t: "bought"; car: string }
   | { t: "learned"; id: string }
   | { t: "show"; from: string; name: string; title: string; frame: string | null; caption: string }
-  | { t: "point"; from: string; name: string; x: number; y: number }
+  | { t: "point"; from: string; name: string; to: string; x: number; y: number }
   // someone took the stairs: the others may go with them
   | { t: "went"; id: string; name: string; realm: number }
   | { t: "honk"; by: string }

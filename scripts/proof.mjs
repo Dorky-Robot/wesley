@@ -700,6 +700,51 @@ try {
   check("a microphone turned on reaches the other player",
     await until(page, () => [...document.querySelectorAll("#faces video")].some((v) => v.srcObject?.getAudioTracks().some((t) => t.readyState === "live")), null, 15000));
   await sleep(1500);
+
+  // ---- one adventure: watching a friend's activity, pointing at it, and following on the stairs ----
+  {
+    await page.keyboard.press("m");
+    await until(page, () => !!document.querySelector('#atlas-lessons [data-lesson="flow"]'), null, 4000);
+    await page.click('#atlas-lessons [data-lesson="flow"]');
+    check("a lesson he has had can be played again from the Atlas", await until(page, () => window.__wesley.debug().lesson, null, 4000));
+    check("a friend on the level is shown, small and live, what he is doing", await until(max, () => !document.getElementById("show-pill").hidden && /Wesley is in Adding Up Speed/.test(document.getElementById("show-text").textContent) && document.getElementById("show-thumb").naturalWidth > 0, null, 6000));
+    await max.tap("#show-pill");
+    const large = await until(max, () => !document.getElementById("watch").hidden && document.getElementById("watch-frame").naturalWidth >= 300, null, 4000);
+    check("a tap opens it large, with what Bento is saying under it", large && (await max.textContent("#watch-caption")) === story.lessons.flow.lines[0], await max.textContent("#watch-title"));
+    await sleep(600);
+    await shot(max, "14a-watching");
+    const pic = await max.locator("#watch-frame").boundingBox();
+    await max.touchscreen.tap(pic.x + pic.width / 2, pic.y + pic.height / 2);
+    check("the friend taps the picture, and the one playing sees where, under the friend's name", await until(page, () => window.__wesley.debug().pings.some((p) => p.name === "Cousin Max" && Math.abs(p.x - 0.5) < 0.12 && Math.abs(p.y - 0.5) < 0.12), null, 4000));
+    await sleep(300);
+    await shot(page, "14b-pointed-at");
+    await page.click("#lesson-skip");
+    check("when the activity ends, so does the watching", await until(max, () => document.getElementById("watch").hidden && document.getElementById("show-pill").hidden, null, 6000));
+
+    // the stairs: the friend left behind is offered the way after him, though she has opened no stairs herself
+    const stairs = async () => {
+      const g = (await dbg(page)).world.gate;
+      await walk(page, g.x, g.z + 2.2);
+      await until(page, () => !document.getElementById("act").hidden, null, 4000);
+      await page.keyboard.press("e");
+      await until(page, () => window.__wesley.debug().talking);
+      await page.keyboard.press("1");
+    };
+    await stairs();
+    await until(page, () => window.__wesley.debug().world.realm === 1, null, 15000);
+    check("when he takes the stairs, the friend is offered the way after him", await until(max, () => !document.getElementById("follow").hidden && /Go with Wesley/.test(document.getElementById("follow").textContent), null, 6000));
+    await max.tap("#follow");
+    const followed = await until(max, () => window.__wesley.debug().world?.realm === 1, null, 15000);
+    const guest = await max.evaluate(() => window.__wesley.debug().profile.unlocked);
+    check("and goes down with him, to a level she had not opened herself", followed && guest === 0, `her own stairs: ${guest}`);
+    check("they are together again there", await until(page, () => window.__wesley.debug().others.some((o) => o.name === "Cousin Max"), null, 8000));
+    for (let i = 0; i < 5; i++) { await sleep(250); await max.locator("#dialog-choices button").first().tap({ timeout: 600 }).catch(() => {}); }
+    await stairs();
+    await until(page, () => window.__wesley.debug().world.realm === 0, null, 15000);
+    await until(max, () => !document.getElementById("follow").hidden, null, 6000);
+    await max.tap("#follow");
+    check("and back up the same way", (await until(max, () => window.__wesley.debug().world?.realm === 0, null, 15000)) && (await until(page, () => window.__wesley.debug().others.some((o) => o.name === "Cousin Max"), null, 8000)));
+  }
   await shot(page, "14-friend-on-camera");
   await shot(max, "15-tablet");
 

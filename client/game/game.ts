@@ -18,6 +18,8 @@ import type { Media } from "../rtc/media";
 import { inLockRoom } from "../../shared/room";
 import { MiniHost } from "../mini/host";
 import { LessonHost } from "../lesson/host";
+import { Sharer } from "./share";
+import { addPing, pingList } from "./pings";
 import { raceGame } from "../mini/race";
 import { paintGame } from "../mini/paint";
 import { memoryGame } from "../mini/memory";
@@ -52,6 +54,7 @@ export class Game {
   private mini: MiniHost;
   private lessons: LessonHost;
   private lessonSeen = "";
+  private sharer = new Sharer();
   private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
@@ -94,6 +97,14 @@ export class Game {
     hud.onAtlas = () => this.openAtlas();
     hud.onCar = () => this.toggleCar();
     hud.trees.onLearn = (id) => this.link?.send({ t: "learn", id });
+    hud.watch.onPoint = (to, x, y) => this.link?.send({ t: "point", to, x, y });
+    hud.onLesson = (kind) => {
+      const lesson = story.lessons?.[kind];
+      if (!lesson || this.lessons.active || this.mini.active) return;
+      hud.closeAtlas();
+      this.audio.hush();
+      this.lessons.open(kind, lesson, () => {});
+    };
     this.mini = new MiniHost(audio);
     this.lessons = new LessonHost(audio, story.keeper);
     input.onKey = (k) => this.lessons.key(k) || this.mini.key(k, true) || hud.key(k);
@@ -241,6 +252,7 @@ export class Game {
         this.syncPlayers([m.player], true);
         return;
       case "leave":
+        this.hud.watch.forget(m.id);
         this.dropOther(m.id);
         this.peopleChanged();
         return;
@@ -263,6 +275,8 @@ export class Game {
           localStorage.removeItem(this.lessonSeen);
           this.lessons.close();
         }
+        // and nobody goes on watching a friend while something is biting them
+        if (this.hud.watch.open) this.hud.watch.close();
         if (this.mini.active) {
           // something found him while he was busy: back to the room, sword out
           this.mini.close(false);
@@ -331,7 +345,9 @@ export class Game {
         const show = () => {
           this.audio.play("page");
           const left = this.world ? this.world.pagesToLeave - Math.max(nth, this.pagesHere()) : 0;
-          const more = m.unlocked ? "A Warden has woken at the gate!" : counts && left > 0 ? `${left} more to reach the gate` : "";
+          const mine = m.unlocked ? "A Warden has woken at the gate!" : counts && left > 0 ? `${left} more to reach the gate` : "";
+          // one adventure: a lock a friend opened elsewhere on the level is his too, and he is told so
+          const more = m.near ? mine : `A friend opened this one. It is yours too.${mine ? `  ${mine}` : ""}`;
           this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.spark, text: beat } : null);
           if (beat) this.audio.speak(beat);
         };
@@ -341,7 +357,8 @@ export class Game {
         const lesson = story.lessons?.[kind];
         const seen = `wesley.lesson.${this.profile?.id}.${kind}`;
         const go = () => {
-          if (!m.first || !lesson || !LessonHost.has(kind) || localStorage.getItem(seen)) return show();
+          // the lesson is for whoever was at the lock; a friend elsewhere can watch it over their shoulder
+          if (!m.first || !m.near || !lesson || !LessonHost.has(kind) || localStorage.getItem(seen)) return show();
           localStorage.setItem(seen, "1");
           this.lessonSeen = seen;
           this.audio.hush();
@@ -406,6 +423,22 @@ export class Game {
         this.fx.burst(this.me.x, this.me.y + 1.5, this.me.z, car.body, 50, 9);
         this.closeTalk();
         this.spark(story.garage.bought, true);
+        return;
+      }
+      case "show":
+        return this.hud.watch.update(m.from, m.name, m.title, m.frame, m.caption);
+      case "point":
+        // a friend pointing at my game or lesson: it is drawn on the activity, where I am looking
+        if (m.to === this.me.id && (this.mini.active || this.lessons.active)) {
+          addPing(m.x, m.y, m.name);
+          this.audio.play("talk");
+        }
+        return;
+      case "went": {
+        if (!this.world) return;
+        const where = realmName(this.world.seed, m.realm);
+        this.hud.say(`${m.name} took the stairs to ${where}.`, true);
+        this.hud.follow(`Go with ${m.name}  ▸`, () => this.link?.send({ t: "travel", realm: m.realm }));
         return;
       }
       case "learned": {
@@ -832,7 +865,8 @@ export class Game {
       const r = /^r(\d+)s/.exec(k);
       if (r) perRealm.set(Number(r[1]), (perRealm.get(Number(r[1])) ?? 0) + 1);
     }
-    this.hud.openAtlas(this.world, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })), storySoFar(story, perRealm).map((b) => ({ ...b, text: this.tell(b.text) })));
+    this.hud.setLessons(Object.entries(story.lessons ?? {}).filter(([kind]) => localStorage.getItem(`wesley.lesson.${this.profile!.id}.${kind}`)).map(([kind, l]) => ({ kind, title: l.title })));
+        this.hud.openAtlas(this.world, this.profile, this.me, [...this.others.values()].map((o) => ({ x: o.x, z: o.z, hue: o.view.hue })), storySoFar(story, perRealm).map((b) => ({ ...b, text: this.tell(b.text) })));
   }
 
   // ---- the player's own body ----
@@ -1338,6 +1372,8 @@ export class Game {
     this.gfx.render(t, real);
     this.mini.frame(real);
     this.lessons.frame(real);
+    // whatever activity is on my screen, the others on the level may watch
+    this.sharer.tick(real, this.lessons.shown ?? this.mini.shown, this.others.size > 0, (msg) => this.link?.send(msg));
   }
 
   /** For proofs: where things are, so a test can play the game like a person would. */
@@ -1353,6 +1389,8 @@ export class Game {
       talking: this.hud.talking,
       mini: this.mini.active,
       lesson: this.lessons.active,
+      watching: this.hud.watch.who,
+      pings: pingList(),
       garage: this.world ? { x: this.world.spawn.x + GARAGE.door.x, z: this.world.spawn.z + GARAGE.door.z } : null,
     };
   }

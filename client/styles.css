@@ -282,3 +282,23 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #lesson-stamp { position: absolute; left: 50%; top: 21%; transform: translate(-50%, -50%) rotate(-3deg); padding: 8px 18px; border: 4px solid #9dffb0; border-radius: 14px; color: #9dffb0; background: rgba(5, 12, 10, 0.86); font: 700 clamp(15px, 2.6vw, 24px) var(--mono); text-transform: uppercase; letter-spacing: 0.1em; text-align: center; white-space: nowrap; box-shadow: 0 0 40px rgba(120, 255, 160, 0.35); animation: stamp 0.35s ease-out; pointer-events: none; }
 #lesson-stamp[hidden] { display: none; }
 @keyframes stamp { from { transform: translate(-50%, -50%) rotate(-3deg) scale(2.2); opacity: 0; } }
+
+/* one adventure: a small live picture of a friend's activity, and the screen for watching it large */
+#show-pill { position: absolute; left: calc(12px + var(--safe-l)); top: calc(104px + var(--safe-t)); display: flex; align-items: center; gap: 10px; max-width: min(360px, 62vw); padding: 6px 12px 6px 6px; border-radius: 14px; background: rgba(9, 13, 26, 0.94); border: 2px solid #ff4fa3; color: var(--ink); font-weight: 800; font-size: 14px; text-align: left; box-shadow: 0 0 22px rgba(255, 79, 163, 0.45); }
+#show-pill[hidden], #follow[hidden] { display: none; }
+#show-thumb { width: 96px; height: 60px; object-fit: cover; border-radius: 9px; background: #05070f; flex: none; }
+#follow { position: absolute; left: 50%; bottom: calc(160px + var(--safe-b)); transform: translateX(-50%); min-height: 52px; padding: 0 24px; border-radius: 999px; background: #7fe8ff; color: #06202a; font-weight: 900; font-size: 17px; box-shadow: 0 0 22px rgba(127, 232, 255, 0.6); white-space: nowrap; }
+@media (max-width: 640px) { #show-pill { top: calc(150px + var(--safe-t)); } }
+#watch { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; background: #05070f; padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }
+#watch[hidden] { display: none; }
+#watch header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-bottom: var(--edge); }
+#watch header b { font: 700 15px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: #ff9ccb; }
+#watch-close { min-height: 44px; padding: 0 20px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--ink); font-weight: 800; font-size: 15px; flex: none; }
+#watch-stage { flex: 1; min-height: 0; position: relative; display: grid; }
+#watch-frame { width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; user-select: none; -webkit-user-drag: none; }
+#watch-stage .ring { position: absolute; width: 56px; height: 56px; margin: -28px; border-radius: 50%; border: 5px solid #ff4fa3; box-shadow: 0 0 18px #ff4fa3; pointer-events: none; animation: ring 0.9s ease-out forwards; }
+@keyframes ring { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+#watch-caption { margin: 0; padding: 10px 16px 0; font-size: clamp(15px, 2.1vw, 19px); line-height: 1.4; font-weight: 600; color: var(--ink); }
+#watch-hint { margin: 0; padding: 8px 16px calc(12px + var(--safe-b)); font-size: 14px; font-weight: 700; color: #ff9ccb; }
+#atlas-lessons { display: grid; gap: 6px; }
+#atlas-lessons button { min-height: 44px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: var(--ink); font-weight: 800; text-align: left; }
