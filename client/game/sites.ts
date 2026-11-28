@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { type SiteDef, type Subject, SITE_RADIUS } from "../../shared/world";
 import type { SiteView } from "../../shared/protocol";
 import {
-  type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
+  type EchoSpec, type FlowSpec, type FlowState, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
   type ScaleSpec, type ScaleState, type StonesSpec, type StonesState,
-  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, cellPos, fountainPos, memoryPos, platePos, scaleSum, stoneCenter, targetPos, traceBeam,
+  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, flowFault, flowPos, fountainPos, memoryPos, platePos, scaleSum, stoneCenter, targetPos, traceBeam,
 } from "../../shared/challenges";
 import { type Gfx, disposeTree, grit, pixelTexture } from "../engine/gfx";
 import { type EchoModel, makeEcho } from "../engine/models";
@@ -122,6 +122,7 @@ function build(view: SiteView, def: SiteDef): Inner {
   switch (view.spec.kind) {
     case "stones": return stones(view.spec);
     case "scale": return scale(view.spec);
+    case "flow": return flow(view.spec);
     case "targets": return targets(view.spec);
     case "mirrors": return mirrors(view.spec);
     case "echo": return echo(view.spec);
@@ -320,93 +321,170 @@ function targets(spec: OrderSpec): Inner {
   };
 }
 
-// ---- the hall of light ----
+// ---- the hall of light: mirrors that turn, at real angles ----
 
 function mirrors(spec: MirrorsSpec): Inner {
   const group = new THREE.Group();
-  const n = spec.n;
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const p = cellPos(n, i, j);
-      const tile = new THREE.Mesh(new THREE.PlaneGeometry(MIRRORS.cell * 0.94, MIRRORS.cell * 0.94), new THREE.MeshStandardMaterial({ color: (i + j) % 2 ? 0xe9e3d3 : 0xdcd5c2, roughness: 1 }));
-      tile.rotation.x = -Math.PI / 2;
-      tile.position.set(p.x, 0.07, p.z);
-      tile.receiveShadow = true;
-      group.add(tile);
-    }
-  }
-  const src = cellPos(n, spec.source.i, spec.source.j);
   const lamp = new THREE.Group();
   const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 8), flat(0x8d8f98));
   stand.position.y = 0.5;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
   bulb.position.y = 1.2;
-  lamp.add(stand, bulb, new THREE.PointLight(0xffe9a0, 5, 8, 2));
-  lamp.position.set(src.x, 0, src.z);
+  lamp.add(stand, bulb);
+  lamp.position.set(spec.lamp.x, 0, spec.lamp.z);
   group.add(lamp);
 
-  const cp = cellPos(n, spec.crystal.i, spec.crystal.j);
-  const crystalM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x4fd8ff, emissiveIntensity: 0.1, roughness: 0.15, metalness: 0.2, flatShading: true });
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.62), crystalM);
-  crystal.position.set(cp.x, 1.25, cp.z);
+  const crystalM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x4fd8ff, emissiveIntensity: 0.15, roughness: 0.15, flatShading: true });
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.8), crystalM);
+  crystal.position.set(spec.crystal.x, 1.3, spec.crystal.z);
   crystal.castShadow = true;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 0.5, 8), flat(0x8d8f98));
-  base.position.set(cp.x, 0.25, cp.z);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 0.5, 8), flat(0x8d8f98));
+  base.position.set(spec.crystal.x, 0.25, spec.crystal.z);
   group.add(crystal, base);
 
-  const glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, metalness: 0.1, roughness: 0.15, emissive: 0x4f8fb5, emissiveIntensity: 0.45 });
-  const frames: THREE.Group[] = [];
-  for (const m of spec.mirrors) {
-    const p = cellPos(n, m.i, m.j);
+  const glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, metalness: 0.1, roughness: 0.15, emissive: 0x4f8fb5, emissiveIntensity: 0.6 });
+  const frames = spec.mirrors.map((m) => {
     const g = new THREE.Group();
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.3, 8), flat(0x7a5536));
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.3, 8), flat(0x7a5536));
     foot.position.y = 0.15;
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.5, 0.1), glass);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(MIRRORS.half * 2, 1.5, 0.12), glass);
     pane.position.y = 1.1;
     pane.castShadow = true;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.12, 0.16), flat(0xc9962b));
-    frame.position.y = 1.9;
-    g.add(foot, pane, frame);
-    g.position.set(p.x, 0, p.z);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(MIRRORS.half * 2 + 0.14, 0.12, 0.18), flat(0xc9962b));
+    top.position.y = 1.9;
+    g.add(foot, pane, top);
+    g.position.set(m.x, 0, m.z);
     group.add(g);
-    frames.push(g);
-  }
+    return g;
+  });
 
   const beam = new THREE.Group();
   group.add(beam);
   const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff1a0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
-  let orient: number[] = [];
-  let hit = false;
+  const normalMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false });
+  let turn: number[] = [];
+  let traced = traceBeam(spec, { turn: spec.mirrors.map(() => 0) });
   return {
     group,
     update(view) {
       const st = view.state as MirrorsState;
-      orient = st.orient;
-      const traced = traceBeam(spec, st);
-      hit = traced.hit;
+      turn = st.turn;
+      traced = traceBeam(spec, st);
       for (const c of [...beam.children]) {
         (c as THREE.Mesh).geometry.dispose();
         beam.remove(c);
       }
-      for (let k = 0; k + 1 < traced.cells.length; k++) {
-        const a = cellPos(n, traced.cells[k]!.i, traced.cells[k]!.j);
-        const b = cellPos(n, traced.cells[k + 1]!.i, traced.cells[k + 1]!.j);
+      for (let k = 0; k + 1 < traced.points.length; k++) {
+        const a = traced.points[k]!;
+        const b = traced.points[k + 1]!;
         const len = Math.hypot(b.x - a.x, b.z - a.z);
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, len), beamMat);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, len), beamMat);
         seg.position.set((a.x + b.x) / 2, 1.2, (a.z + b.z) / 2);
         seg.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
         beam.add(seg);
       }
+      // at every bounce, the line the two angles are measured from
+      traced.bounces.forEach((bn, k) => {
+        const m = spec.mirrors.findIndex((mm) => Math.hypot(mm.x - bn.x, mm.z - bn.z) <= MIRRORS.half + 0.1);
+        const ang = (turn[m] ?? 0) * MIRRORS.step * (Math.PI / 180) + Math.PI / 2;
+        const line = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 3.2), normalMat);
+        line.position.set(bn.x, 1.2, bn.z);
+        line.rotation.y = Math.atan2(Math.cos(ang), Math.sin(ang));
+        line.userData.k = k;
+        beam.add(line);
+      });
     },
-    words() {},
+    words(gfx, ox, oy, oz) {
+      for (const bn of traced.bounces) {
+        gfx.label(`${bn.angle}° in  ·  ${bn.angle}° out`, ox + bn.x, oy + 3.3, oz + bn.z, { size: 0.62, color: "#fff1a0", bg: "rgba(8,12,24,0.88)" });
+      }
+    },
     tick(t, dt) {
       frames.forEach((g, i) => {
-        const want = orient[i] === 0 ? Math.PI / 4 : -Math.PI / 4;
-        g.rotation.y += (want - g.rotation.y) * Math.min(1, dt * 12);
+        const want = -(turn[i] ?? 0) * MIRRORS.step * (Math.PI / 180);
+        let d = want - g.rotation.y;
+        while (d > Math.PI / 2) d -= Math.PI;
+        while (d < -Math.PI / 2) d += Math.PI;
+        g.rotation.y += d * Math.min(1, dt * 12);
       });
-      crystal.rotation.y = t * (hit ? 2.5 : 0.5);
-      crystalM.emissiveIntensity += ((hit ? 2.2 : 0.1) - crystalM.emissiveIntensity) * Math.min(1, dt * 5);
+      crystal.rotation.y = t * (traced.hit ? 2.5 : 0.5);
+      crystalM.emissiveIntensity += ((traced.hit ? 2.4 : 0.15) - crystalM.emissiveIntensity) * Math.min(1, dt * 5);
       beamMat.opacity = 0.7 + Math.sin(t * 8) * 0.15;
+    },
+  };
+}
+
+// ---- the rolling bridge: a speed for every second ----
+
+function flow(spec: FlowSpec): Inner {
+  const group = new THREE.Group();
+  const n = spec.seconds;
+  const unit = 15 / (spec.gap + 3); // one step along the rail
+  const railZ = -7;
+  const x0 = -8;
+  const stones = Array.from({ length: n }, (_, i) => {
+    const p = flowPos(i, n);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: 0x1a2a55, emissiveIntensity: 0.6 });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 8), mat);
+    mesh.position.set(p.x, 0.18, p.z);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    // the speed chosen for this second, as a stack of blocks: together they are the speed graph
+    const blocks = Array.from({ length: spec.max }, (_, k) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 1.4), new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xff9a2e, emissiveIntensity: 1.0 }));
+      b.position.set(p.x, 0.5 + k * 0.85, p.z - 4.2);
+      b.castShadow = true;
+      group.add(b);
+      return b;
+    });
+    return { mat, blocks, x: p.x, z: p.z };
+  });
+  // the rail, the far ledge it has to reach, and the cart that runs the plan
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(17, 0.12, 0.5), flat(0x5b5f6e));
+  rail.position.set(0.3, 0.1, railZ);
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.2, 2.4), new THREE.MeshStandardMaterial({ color: 0x4d8dff, emissive: 0x4d8dff, emissiveIntensity: 1.2 }));
+  ledge.position.set(x0 + spec.gap * unit, 1.1, railZ);
+  const cartM = new THREE.MeshStandardMaterial({ color: 0xd9a441, emissive: 0x6b4a00, emissiveIntensity: 0.6, roughness: 0.5 });
+  const cart = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1.3), cartM);
+  cart.castShadow = true;
+  group.add(rail, ledge, cart);
+  for (let k = 0; k <= spec.gap + 2; k++) {
+    const tickMark = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 1.1), flat(k === spec.gap ? 0x4d8dff : 0x9a9aa8));
+    tickMark.position.set(x0 + k * unit, 0.14, railZ);
+    group.add(tickMark);
+  }
+  let bars: number[] = Array(n).fill(0);
+  let cartAt = 0;
+  return {
+    group,
+    update(view) {
+      bars = (view.state as FlowState).bars;
+      stones.forEach((s, i) => {
+        s.mat.emissiveIntensity = bars[i]! > 0 ? 1.4 : 0.6;
+        s.mat.emissive.setHex(bars[i]! > 0 ? 0xff9a2e : 0x1a2a55);
+        s.blocks.forEach((b, k) => (b.visible = k < bars[i]!));
+      });
+    },
+    words(gfx, ox, oy, oz) {
+      stones.forEach((s, i) => {
+        gfx.label(`second ${i + 1}`, ox + s.x, oy + 0.5, oz + s.z + 2.1, { size: 0.5, color: "#b7a688" });
+        gfx.label(`${bars[i]}`, ox + s.x, oy + 0.5, oz + s.z, { size: 1.05, color: bars[i]! > 0 ? "#2b1d08" : "#fff" });
+      });
+      const total = bars.reduce((a, b) => a + b, 0);
+      const fault = flowFault(spec, bars);
+      gfx.label(`${bars.join(" + ")} = ${total}`, ox, oy + 6.2, oz - 1, { size: 0.9, color: fault === "long" ? "#ff8a7a" : fault ? "#ffe2b0" : "#9dffb0", bg: "rgba(8,12,24,0.88)" });
+      gfx.label(`${spec.gap} steps`, ox + ledge.position.x, oy + 3.2, oz + railZ, { size: 0.7, color: "#9cc0ff" });
+      gfx.label(`${Math.round(cartAt)}`, ox + cart.position.x, oy + 2.0, oz + railZ, { size: 0.7, color: "#fff" });
+    },
+    tick(t) {
+      // the cart runs the plan over and over: each second it rolls as many steps as that second's speed
+      const loop = t % (n + 1.5);
+      let d = 0;
+      for (let i = 0; i < n; i++) d += bars[i]! * Math.min(1, Math.max(0, loop - i));
+      cartAt = d;
+      cart.position.set(x0 + d * unit, 0.6, railZ);
+      const total = bars.reduce((a, b) => a + b, 0);
+      cartM.emissive.setHex(total > spec.gap ? 0xff3a2a : total === spec.gap ? 0x2fd04a : 0x6b4a00);
     },
   };
 }

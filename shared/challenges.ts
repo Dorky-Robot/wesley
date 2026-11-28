@@ -13,7 +13,8 @@ import type { SiteDef, Subject } from "./world";
 //   stones   a number maze: find a path across, stepping only on stones that fit the rule
 //   scale    light the stones whose numbers add up to exactly the target
 //   targets  shoot four totems in the right order (smallest to largest, first to last)
-//   mirrors  strike mirrors to bounce a beam of light onto the crystal
+//   mirrors  turn mirrors so a beam of light bounces onto the crystal, at real angles
+//   flow     choose a cart's speed for each second so the distance adds up (the integral, alive)
 //   echo     walk a person's scattered memories back into order
 //   mixing   mix paint on his blade and give the statue its color back
 //
@@ -31,14 +32,20 @@ export interface ScaleState { on: number[] }
 export interface OrderSpec { kind: "targets"; prompt: string; steps: string[]; shown: number[]; skill: string; why: string }
 export interface OrderState { next: number; done: number[] }
 
+/** A lamp, mirrors that turn, and a crystal to light. Angles are real: nothing snaps to a grid. */
 export interface MirrorsSpec {
   kind: "mirrors";
-  n: number;
-  source: { i: number; j: number; dx: number; dz: number };
-  crystal: { i: number; j: number };
-  mirrors: Array<{ i: number; j: number }>;
+  lamp: { x: number; z: number };
+  aim: number; // the direction the lamp shines, radians
+  mirrors: Array<{ x: number; z: number }>;
+  crystal: { x: number; z: number };
 }
-export interface MirrorsState { orient: number[] }
+/** each mirror's turn, in steps of MIRRORS.step degrees */
+export interface MirrorsState { turn: number[] }
+
+/** Calculus without the symbols: choose a speed for each second so the distance adds up to the gap. */
+export interface FlowSpec { kind: "flow"; gap: number; seconds: number; max: number }
+export interface FlowState { bars: number[] }
 
 export interface EchoSpec { kind: "echo"; echo: Echo; shown: number[] }
 export type EchoState = OrderState;
@@ -47,10 +54,11 @@ export interface MixRound { want: string; ask: string; skill: string }
 export interface MixingSpec { kind: "mixing"; paints: string[]; rounds: MixRound[] }
 export interface MixingState { round: number }
 
-export type Spec = StonesSpec | ScaleSpec | OrderSpec | MirrorsSpec | EchoSpec | MixingSpec;
-export type State = StonesState | ScaleState | OrderState | MirrorsState | MixingState;
+export type Spec = StonesSpec | ScaleSpec | FlowSpec | OrderSpec | MirrorsSpec | EchoSpec | MixingSpec;
+export type State = StonesState | ScaleState | FlowState | OrderState | MirrorsState | MixingState;
 
-export interface PageInfo { title: string; subject: Subject; fact: string }
+/** A page of the Atlas. `formal` is how a mathematician or scientist writes down what he just did. */
+export interface PageInfo { title: string; subject: Subject; fact: string; formal?: string }
 
 // ---- where things stand inside a site, in the site's own coordinates ----
 
@@ -76,9 +84,12 @@ export function targetPos(i: number, count: number): { x: number; z: number } {
   return { x: (i - (count - 1) / 2) * TARGETS.spread, z: TARGETS.z + Math.abs(i - (count - 1) / 2) * 0.9 };
 }
 
-export const MIRRORS = { cell: 2.3, radius: 1.0 };
-export function cellPos(n: number, i: number, j: number): { x: number; z: number } {
-  return { x: (i - (n - 1) / 2) * MIRRORS.cell, z: (j - (n - 1) / 2) * MIRRORS.cell };
+export const MIRRORS = { step: 15, half: 1.5, crystal: 1.0, reach: 26 };
+
+export const FLOW = { spacing: 3.4, touch: 1.5, z: 4.5 };
+/** where the stone for each second stands */
+export function flowPos(i: number, count: number): { x: number; z: number } {
+  return { x: (i - (count - 1) / 2) * FLOW.spacing, z: FLOW.z };
 }
 
 export const ECHO = { x: 0, z: -5.5, talk: 4.4, touch: 1.6 };
@@ -131,100 +142,143 @@ const COMPLEMENT: Record<string, string> = { red: "green", blue: "orange", yello
 
 // ---- mirrors ----
 
-/** '/' is 0 and '\' is 1, seen from above with +z toward the viewer. */
-export function reflect(orient: number, dx: number, dz: number): [number, number] {
-  return orient === 0 ? [-dz, -dx] : [dz, dx];
+const DEG = Math.PI / 180;
+
+export interface Beam {
+  points: Array<{ x: number; z: number }>;
+  /** at each mirror the beam touched: where, and the angle it came in at (which is the angle it left at) */
+  bounces: Array<{ x: number; z: number; angle: number }>;
+  hit: boolean;
 }
 
-export function traceBeam(spec: MirrorsSpec, state: MirrorsState): { cells: Array<{ i: number; j: number }>; hit: boolean } {
-  let { i, j, dx, dz } = spec.source;
-  const cells = [{ i, j }];
-  for (let step = 0; step < 80; step++) {
-    i += dx;
-    j += dz;
-    if (i < 0 || j < 0 || i >= spec.n || j >= spec.n) {
-      cells.push({ i, j });
-      return { cells, hit: false };
+/** Follow the light: off each mirror at the angle it arrived, until it finds the crystal or leaves. */
+export function traceBeam(spec: MirrorsSpec, state: MirrorsState): Beam {
+  let ox = spec.lamp.x;
+  let oz = spec.lamp.z;
+  let dx = Math.cos(spec.aim);
+  let dz = Math.sin(spec.aim);
+  const beam: Beam = { points: [{ x: ox, z: oz }], bounces: [], hit: false };
+  let last = -1;
+  for (let bounce = 0; bounce < 6; bounce++) {
+    let best = MIRRORS.reach;
+    let which = -2;
+    // the crystal: a circle
+    const cx = spec.crystal.x - ox;
+    const cz = spec.crystal.z - oz;
+    const along = cx * dx + cz * dz;
+    const off = Math.abs(cx * dz - cz * dx);
+    if (along > 0 && off < MIRRORS.crystal && along < best) {
+      best = along;
+      which = -1;
     }
-    if (i === spec.crystal.i && j === spec.crystal.j) {
-      cells.push({ i, j });
-      return { cells, hit: true };
+    // each mirror: a short line through its center
+    spec.mirrors.forEach((m, i) => {
+      if (i === last) return;
+      const a = state.turn[i]! * MIRRORS.step * DEG;
+      const ux = Math.cos(a);
+      const uz = Math.sin(a);
+      const det = dx * -uz - dz * -ux;
+      if (Math.abs(det) < 1e-6) return; // edge on: the light slips past
+      const px = m.x - ox;
+      const pz = m.z - oz;
+      const t = (px * -uz - pz * -ux) / det;
+      const sAlong = (dx * pz - dz * px) / det;
+      if (t > 0.05 && t < best && Math.abs(sAlong) <= MIRRORS.half) {
+        best = t;
+        which = i;
+      }
+    });
+    ox += dx * best;
+    oz += dz * best;
+    beam.points.push({ x: ox, z: oz });
+    if (which === -1) {
+      beam.hit = true;
+      return beam;
     }
-    const m = spec.mirrors.findIndex((mm) => mm.i === i && mm.j === j);
-    if (m >= 0) {
-      cells.push({ i, j });
-      [dx, dz] = reflect(state.orient[m]!, dx, dz);
-    }
+    if (which < 0) return beam;
+    const a = state.turn[which]! * MIRRORS.step * DEG;
+    const nx = -Math.sin(a);
+    const nz = Math.cos(a);
+    const dot = dx * nx + dz * nz;
+    beam.bounces.push({ x: ox, z: oz, angle: Math.round(Math.acos(Math.min(1, Math.abs(dot))) / DEG) });
+    dx -= 2 * dot * nx;
+    dz -= 2 * dot * nz;
+    last = which;
   }
-  cells.push({ i, j });
-  return { cells, hit: false };
+  return beam;
 }
 
 function makeMirrors(rng: Rng, lvl: number): { spec: MirrorsSpec; state: MirrorsState } {
-  const n = 5;
-  for (let attempt = 0; attempt < 400; attempt++) {
-    const turns = 2 + Math.min(2, lvl + (rng.chance(0.4) ? 1 : 0));
-    const side = rng.int(0, 3);
-    const along = rng.int(0, n - 1);
-    const source =
-      side === 0 ? { i: -1, j: along, dx: 1, dz: 0 }
-      : side === 1 ? { i: n, j: along, dx: -1, dz: 0 }
-      : side === 2 ? { i: along, j: -1, dx: 0, dz: 1 }
-      : { i: along, j: n, dx: 0, dz: -1 };
-    let { i, j, dx, dz } = source;
-    const used = new Set<string>();
-    const mirrors: Array<{ i: number; j: number }> = [];
+  const steps = 180 / MIRRORS.step;
+  const count = lvl === 0 ? 1 : 2;
+  for (let attempt = 0; attempt < 2000; attempt++) {
+    const la = rng.range(0, Math.PI * 2);
+    const lamp = { x: Math.cos(la) * 9.5, z: Math.sin(la) * 9.5 };
+    const mirrors: Array<{ x: number; z: number }> = [];
     const solution: number[] = [];
+    let from = lamp;
     let ok = true;
-    const run = (min: number): boolean => {
-      let room = 0;
-      for (let a = i + dx, b = j + dz; a >= 0 && b >= 0 && a < n && b < n; a += dx, b += dz) room++;
-      if (room < min) return false;
-      const len = rng.int(min, room);
-      for (let s = 0; s < len; s++) {
-        i += dx;
-        j += dz;
-        if (used.has(`${i},${j}`)) return false;
-        used.add(`${i},${j}`);
-      }
-      return true;
-    };
-    for (let t = 0; t < turns && ok; t++) {
-      ok = run(1);
-      if (!ok) break;
-      const o = rng.int(0, 1);
-      const [ndx, ndz] = reflect(o, dx, dz);
-      const ni = i + ndx;
-      const nj = j + ndz;
-      if (ni < 0 || nj < 0 || ni >= n || nj >= n) {
+    let dir = 0;
+    for (let k = 0; k < count && ok; k++) {
+      // the first mirror sits somewhere across the floor; a second one sits along the first one's reflection
+      const m = k === 0 ? { x: rng.range(-5, 5), z: rng.range(-5, 5) } : { x: from.x + Math.cos(dir) * rng.range(5, 8), z: from.z + Math.sin(dir) * rng.range(5, 8) };
+      if (Math.hypot(m.x, m.z) > 9.5 || Math.hypot(m.x - lamp.x, m.z - lamp.z) < 5 || mirrors.some((o) => Math.hypot(o.x - m.x, o.z - m.z) < 4)) {
         ok = false;
         break;
       }
-      mirrors.push({ i, j });
-      solution.push(o);
-      dx = ndx;
-      dz = ndz;
+      const inDir = k === 0 ? Math.atan2(m.z - lamp.z, m.x - lamp.x) : dir;
+      const turn = rng.int(0, steps - 1);
+      const a = turn * MIRRORS.step * DEG;
+      const nx = -Math.sin(a);
+      const nz = Math.cos(a);
+      const dot = Math.cos(inDir) * nx + Math.sin(inDir) * nz;
+      const inc = Math.acos(Math.min(1, Math.abs(dot))) / DEG;
+      if (inc < 15 || inc > 65) {
+        ok = false;
+        break;
+      }
+      mirrors.push(m);
+      solution.push(turn);
+      dir = Math.atan2(Math.sin(inDir) - 2 * dot * nz, Math.cos(inDir) - 2 * dot * nx);
+      from = m;
     }
-    if (!ok || !run(1)) continue;
-    const crystal = { i, j };
-    const decoys = rng.int(1, 2 + lvl);
-    for (let d = 0, guard = 0; d < decoys && guard < 40; guard++) {
-      const a = rng.int(0, n - 1);
-      const b = rng.int(0, n - 1);
-      if (used.has(`${a},${b}`)) continue;
-      used.add(`${a},${b}`);
-      mirrors.push({ i: a, j: b });
-      solution.push(rng.int(0, 1));
-      d++;
-    }
-    const spec: MirrorsSpec = { kind: "mirrors", n, source, crystal, mirrors };
-    if (!traceBeam(spec, { orient: solution }).hit) continue;
-    const orient = solution.slice();
-    for (let k = 0; k < turns; k++) if (k === 0 || rng.chance(0.6)) orient[k] = 1 - orient[k]!;
-    if (traceBeam(spec, { orient }).hit) continue;
-    return { spec, state: { orient } };
+    if (!ok) continue;
+    const far = rng.range(5.5, 8.5);
+    const crystal = { x: from.x + Math.cos(dir) * far, z: from.z + Math.sin(dir) * far };
+    if (Math.hypot(crystal.x, crystal.z) > 10.5 || Math.hypot(crystal.x - lamp.x, crystal.z - lamp.z) < 4) continue;
+    if (mirrors.some((m) => Math.hypot(m.x - crystal.x, m.z - crystal.z) < 3.5)) continue;
+    const spec: MirrorsSpec = { kind: "mirrors", lamp, aim: Math.atan2(mirrors[0]!.z - lamp.z, mirrors[0]!.x - lamp.x), mirrors, crystal };
+    if (!traceBeam(spec, { turn: solution }).hit) continue;
+    // turn them away from the answer, and make sure the crystal starts dark
+    const turn = solution.map((t) => (t + rng.int(2, steps - 2)) % steps);
+    if (traceBeam(spec, { turn }).hit) continue;
+    return { spec, state: { turn } };
   }
   throw new Error("could not make a mirror puzzle");
+}
+
+// ---- the rolling bridge: speed, second by second ----
+
+/** Why a plan of speeds does not work yet, or null if it carries the bridge exactly across. */
+export function flowFault(spec: FlowSpec, bars: number[]): "short" | "long" | "jump" | null {
+  const total = bars.reduce((a, b) => a + b, 0);
+  if (total > spec.gap) return "long";
+  if (total < spec.gap) return "short";
+  // nothing changes speed all at once: from rest, and by at most one each second
+  if (bars[0]! > 1) return "jump";
+  for (let i = 1; i < bars.length; i++) if (Math.abs(bars[i]! - bars[i - 1]!) > 1) return "jump";
+  return null;
+}
+
+function makeFlow(rng: Rng, lvl: number): { spec: FlowSpec; state: FlowState } {
+  const seconds = lvl === 0 ? 4 : 5;
+  const max = 5;
+  for (;;) {
+    const bars = [rng.int(0, 1)];
+    while (bars.length < seconds) bars.push(Math.min(max, Math.max(0, bars[bars.length - 1]! + rng.pick([-1, 0, 1, 1]))));
+    const gap = bars.reduce((a, b) => a + b, 0);
+    if (gap >= seconds + 2) return { spec: { kind: "flow", gap, seconds, max }, state: { bars: bars.map(() => 0) } };
+  }
 }
 
 // ---- the number maze ----
@@ -468,6 +522,8 @@ export function generate(site: { kind: SiteDef["kind"]; subject: Subject }, ctx:
     }
     case "mirrors":
       return makeMirrors(rng, level(mastery, "sci.light"));
+    case "flow":
+      return makeFlow(rng, level(mastery, "calc.accumulate"));
     case "echo": {
       const echo = rng.weighted(ctx.pack.echoes, (e) => (e.subject === site.subject ? 3 : 1) * (ctx.metEchoes.includes(e.id) ? 0.05 : 1));
       return { spec: { kind: "echo", echo, shown: scramble(rng, echo.memory.steps.length) }, state: { next: 0, done: [] } };
@@ -504,7 +560,11 @@ export function banner(spec: Spec, state: State): string {
     case "targets":
       return `Shoot them in order: ${spec.prompt}.`;
     case "mirrors":
-      return "Strike the mirrors to bounce the light onto the crystal.";
+      return "Strike a mirror to turn it. Light leaves a mirror at the same angle it arrived.";
+    case "flow": {
+      const total = (state as FlowState).bars.reduce((a, b) => a + b, 0);
+      return `Set the cart's speed for each second so it rolls exactly ${spec.gap} steps.  Now: ${total}`;
+    }
     case "echo":
       return `${spec.echo.memory.ask}`;
     case "mixing": {
@@ -518,16 +578,26 @@ export function banner(spec: Spec, state: State): string {
 export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
   switch (spec.kind) {
     case "stones":
-      return { title: "The Number Maze", subject, fact: spec.why };
+      return { title: "The Number Maze", subject, fact: spec.why, formal: /multiples of (\d+)/.test(spec.rule) ? `multiples of n:  n × 1, n × 2, n × 3, …` : `different expressions, one value:  3 × 8 = 30 − 6 = 24` };
     case "scale":
-      return { title: "The Counting Stones", subject, fact: `There is often more than one way to make a number. Today you made ${spec.target} by adding.` };
+      return { title: "The Counting Stones", subject, fact: `There is often more than one way to make a number. Today you made ${spec.target} by adding.`, formal: `a + b + c = ${spec.target}   (an equation: find numbers that make it true)` };
+    case "flow":
+      return {
+        title: "The Rolling Bridge", subject,
+        fact: "Each second the cart rolls as many steps as its speed. Add those up and you have how far it went: the whole area under the speed graph.",
+        formal: "distance = speed × time, added up over every moment:   d = ∫ v dt   (this is calculus: the integral)",
+      };
     case "targets":
-      return { title: "The Totem Range", subject, fact: `${spec.steps.join(", then ")}. ${spec.why}` };
+      return { title: "The Totem Range", subject, fact: `${spec.steps.join(", then ")}. ${spec.why}`, formal: /^[\d/ ,.×]+$/.test(spec.steps.join("")) ? spec.steps.join("  <  ") : spec.steps.join("  →  ") };
     case "mirrors":
-      return { title: "The Hall of Light", subject, fact: "Light travels in straight lines. When it hits a mirror it bounces off at the same angle it arrived. That is reflection." };
+      return {
+        title: "The Hall of Light", subject,
+        fact: "Light travels in straight lines. When it meets a mirror it leaves at the same angle it arrived. Turn the mirror and both angles change together.",
+        formal: "the law of reflection:   angle in = angle out   (θᵢ = θᵣ)",
+      };
     case "echo":
-      // an Echo's page belongs to what the Echo taught, whatever site they stood on
-      return { title: spec.echo.gift.name, subject: spec.echo.subject, fact: spec.echo.gift.fact };
+      // an Echo's page belongs to what the Echo taught, whatever room they stood in
+      return { title: spec.echo.gift.name, subject: spec.echo.subject, fact: spec.echo.gift.fact, formal: spec.echo.memory.steps.join("  →  ") };
     case "mixing": {
       const r = rng.pick(spec.rounds);
       const parts = recipe(r.want);
@@ -536,6 +606,7 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
         fact: r.skill === "art.complement"
           ? `Opposite colors on the color wheel are complements: red and green, blue and orange, yellow and purple. Side by side they make each other look brighter.`
           : `${parts.join(" and ").replace(/^./, (c) => c.toUpperCase())} make ${r.want}. Red, yellow and blue are the primary colors; white makes a tint and black makes a shade.`,
+        formal: `${parts.join(" + ")} = ${r.want}`,
       };
     }
   }
