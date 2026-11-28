@@ -1,0 +1,36 @@
+import { resolve } from "node:path";
+import { Store } from "./store";
+
+// Who may play is decided here, by whoever sits at the box:
+//   wesley-admin invite "Cousin Max"     make a link for one person
+//   wesley-admin list                    who has a link
+//   wesley-admin revoke "Cousin Max"     turn a link off and sign its devices out
+
+const store = new Store(resolve(process.env.WESLEY_DATA ?? ".data"));
+const base = (process.env.WESLEY_URL ?? "https://wesley.felixflor.es").replace(/\/$/, "");
+const [cmd, ...rest] = process.argv.slice(2);
+const arg = rest.join(" ").trim();
+
+if (cmd === "invite" && arg) {
+  const inv = store.invite(arg);
+  console.log(`${inv.name}: ${base}/join/${inv.token}`);
+} else if (cmd === "list") {
+  for (const i of store.invites()) {
+    const p = store.profile(i.player);
+    console.log(`${i.revoked ? "off" : "on "}  ${i.name.padEnd(16)} ${i.made.slice(0, 10)}  pages ${p ? Object.keys(p.pages).length : 0}  link ${i.token.slice(0, 6)}…`);
+  }
+} else if (cmd === "revoke" && arg) {
+  const hit = store.revoke(arg);
+  console.log(hit.length ? `turned off: ${hit.map((i) => i.name).join(", ")}` : "no link matches");
+} else if (cmd === "progress" && arg) {
+  const inv = store.invites().find((i) => i.name.toLowerCase() === arg.toLowerCase());
+  const p = inv && store.profile(inv.player);
+  if (!p) console.log("nobody by that name");
+  else {
+    console.log(`${p.name}: ${Object.keys(p.pages).length} pages, ${p.coins} coins, realm ${p.realm + 1}`);
+    for (const [skill, r] of Object.entries(p.mastery).sort()) console.log(`  ${skill.padEnd(20)} right ${r.right}  wrong ${r.wrong}  streak ${r.streak}`);
+  }
+} else {
+  console.log('usage: wesley-admin invite "<name>" | list | revoke "<name or link start>" | progress "<name>"');
+  process.exitCode = 2;
+}

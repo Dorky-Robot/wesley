@@ -1,0 +1,250 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { extname, join, normalize, resolve } from "node:path";
+import { WebSocketServer, type WebSocket } from "ws";
+import { Hub } from "../shared/hub";
+import { type Pack, mergePacks, validatePack } from "../shared/content";
+import { type ClientMsg, type Profile, type ServerMsg, mergeProfiles } from "../shared/protocol";
+import { Store } from "./store";
+
+// The game's one server: it serves the built client, turns an invite link
+// into a signed-in device, and runs the rooms. It listens on loopback only;
+// the tunnel is the way in from outside.
+
+const PORT = Number(process.env.WESLEY_PORT ?? 3440);
+const DATA = resolve(process.env.WESLEY_DATA ?? ".data");
+const WEB = resolve(process.env.WESLEY_WEB ?? "dist/web");
+const CONTENT = resolve(process.env.WESLEY_CONTENT ?? "content");
+const SEED = Number(process.env.WESLEY_SEED ?? 20261128);
+const VERSION = process.env.WESLEY_VERSION ?? "dev";
+const COOKIE = "wesley_sid";
+
+const store = new Store(DATA);
+
+function loadPacks(): Pack {
+  const packs: Pack[] = [];
+  for (const f of readdirSync(CONTENT).filter((n) => n.endsWith(".json")).sort()) {
+    const pack = JSON.parse(readFileSync(join(CONTENT, f), "utf8")) as Pack;
+    const errs = validatePack(pack);
+    // A pack that fails the gate stays out, and says so loudly.
+    if (errs.length) console.error(`content: ${f} REFUSED: ${errs.slice(0, 5).join("; ")}`);
+    else packs.push(pack);
+  }
+  if (!packs.length) throw new Error(`no valid content pack in ${CONTENT}`);
+  const merged = mergePacks(packs);
+  console.log(`content: ${merged.picks.length} questions, ${merged.echoes.length} echoes from ${packs.map((p) => p.id).join(", ")}`);
+  return merged;
+}
+
+const hub = new Hub(SEED, loadPacks(), { save: (p) => store.saveProfile(p) }, true);
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml",
+  ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
+};
+
+const SECURITY: Record<string, string> = {
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+    "media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
+function cookieOf(req: IncomingMessage): string | undefined {
+  const raw = req.headers.cookie ?? "";
+  for (const part of raw.split(";")) {
+    const [k, v] = part.trim().split("=");
+    if (k === COOKIE) return v;
+  }
+  return undefined;
+}
+
+/** Who is asking: cloudflared's header counts only when cloudflared, on this box, is the peer. */
+function source(req: IncomingMessage): string {
+  const peer = req.socket.remoteAddress ?? "";
+  const local = peer === "127.0.0.1" || peer === "::1" || peer === "::ffff:127.0.0.1";
+  const cf = req.headers["cf-connecting-ip"];
+  return local && typeof cf === "string" ? cf : peer;
+}
+
+const tries = new Map<string, { n: number; until: number }>();
+function throttled(who: string): boolean {
+  const now = Date.now();
+  const t = tries.get(who);
+  if (!t || t.until < now) {
+    tries.set(who, { n: 1, until: now + 60_000 });
+    if (tries.size > 5000) for (const [k, v] of tries) if (v.until < now) tries.delete(k);
+    return false;
+  }
+  return ++t.n > 12;
+}
+
+function send(res: ServerResponse, status: number, body: string, type = "text/plain; charset=utf-8", extra: Record<string, string> = {}): void {
+  res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", ...SECURITY, ...extra });
+  res.end(body);
+}
+
+function page(title: string, text: string): string {
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#16233a;color:#f4ecd8;font:18px/1.5 system-ui,sans-serif">
+<main style="max-width:26rem;padding:2rem;text-align:center"><h1 style="font-size:1.6rem">${title}</h1><p>${text}</p></main>`;
+}
+
+function serveFile(req: IncomingMessage, res: ServerResponse, path: string): void {
+  let file = normalize(join(WEB, path));
+  if (!file.startsWith(WEB)) return send(res, 403, "no");
+  if (!existsSync(file) || statSync(file).isDirectory()) file = join(WEB, "index.html");
+  if (!existsSync(file)) return send(res, 503, "The game has not been built yet.");
+  const hashed = /\/assets\//.test(file);
+  res.writeHead(200, {
+    "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
+    "Cache-Control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
+    ...SECURITY,
+  });
+  if (req.method === "HEAD") return void res.end();
+  createReadStream(file).pipe(res);
+}
+
+function readJson(req: IncomingMessage, limit: number): Promise<unknown> {
+  return new Promise((ok, fail) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        fail(new Error("too big"));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on("end", () => {
+      try {
+        ok(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch (e) {
+        fail(e as Error);
+      }
+    });
+    req.on("error", fail);
+  });
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url ?? "/", "http://x");
+    const path = decodeURIComponent(url.pathname);
+
+    if (path === "/healthz") {
+      return send(res, 200, JSON.stringify({ ok: true, version: VERSION, playing: hub.population }), "application/json");
+    }
+
+    // An invite link signs this device in as the person the link was made for.
+    const join_ = path.match(/^\/join\/([A-Za-z0-9_-]{10,60})$/);
+    if (join_ && req.method === "GET") {
+      if (throttled(source(req))) return send(res, 429, page("Slow down", "Too many tries. Wait a minute and open your link again."), "text/html; charset=utf-8");
+      const inv = store.findInvite(join_[1]!);
+      if (!inv) {
+        console.log(`join: refused a link from ${source(req)}`);
+        return send(res, 404, page("This link does not work", "It may have been turned off. Ask for a new one."), "text/html; charset=utf-8");
+      }
+      const secret = store.signIn(inv);
+      console.log(`join: ${inv.name} signed in a device`);
+      const secure = req.headers["x-forwarded-proto"] === "https" || req.headers["cf-visitor"] ? " Secure;" : "";
+      res.writeHead(303, {
+        Location: "/",
+        "Set-Cookie": `${COOKIE}=${secret}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=31536000`,
+        "Cache-Control": "no-store",
+        ...SECURITY,
+      });
+      return void res.end();
+    }
+
+    if (path === "/api/me") {
+      const profile = store.playerFor(cookieOf(req));
+      if (!profile) return send(res, 401, JSON.stringify({ error: "invite needed" }), "application/json");
+      return send(res, 200, JSON.stringify({ profile, seed: SEED, version: VERSION }), "application/json");
+    }
+
+    // Progress made with no connection comes home here and is merged, never overwritten.
+    if (path === "/api/profile" && req.method === "POST") {
+      const mine = store.playerFor(cookieOf(req));
+      if (!mine) return send(res, 401, "{}", "application/json");
+      if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(res, 403, "{}", "application/json");
+      const theirs = (await readJson(req, 200_000)) as Profile;
+      if (!theirs || typeof theirs !== "object" || typeof theirs.pages !== "object" || typeof theirs.mastery !== "object") {
+        return send(res, 400, "{}", "application/json");
+      }
+      const merged = mergeProfiles(mine, { ...mine, ...theirs, id: mine.id, name: mine.name, hue: mine.hue });
+      merged.id = mine.id;
+      store.saveProfile(merged);
+      return send(res, 200, JSON.stringify({ profile: merged }), "application/json");
+    }
+
+    if (path.startsWith("/api/") || path.startsWith("/ws")) return send(res, 404, "not found");
+    if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "no");
+    serveFile(req, res, path === "/" ? "/index.html" : path);
+  } catch (e) {
+    console.error("request failed:", (e as Error).message);
+    if (!res.headersSent) send(res, 500, "Something went wrong.");
+  }
+});
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+
+server.on("upgrade", (req, socket, head) => {
+  const url = new URL(req.url ?? "/", "http://x");
+  const origin = req.headers.origin;
+  const sameSite = !origin || new URL(origin).host === req.headers.host;
+  const profile = url.pathname === "/ws" && sameSite ? store.playerFor(cookieOf(req)) : null;
+  if (!profile) {
+    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+    return socket.destroy();
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => play(ws, profile));
+});
+
+function play(ws: WebSocket, profile: Profile): void {
+  const out = (msg: ServerMsg) => {
+    if (ws.readyState === ws.OPEN && ws.bufferedAmount < 1_000_000) ws.send(JSON.stringify(msg));
+  };
+  const session = hub.connect(profile, out);
+  if (!session) return ws.close(1013, "full");
+  console.log(`play: ${profile.name} is in (${hub.population} playing)`);
+  let budget = 120;
+  const refill = setInterval(() => (budget = 120), 1000);
+  ws.on("message", (data) => {
+    if (--budget < 0) return;
+    try {
+      const msg = JSON.parse(String(data)) as ClientMsg;
+      if (msg && typeof msg.t === "string") session.handle(msg);
+    } catch {
+      /* a malformed message is dropped */
+    }
+  });
+  const alive = setInterval(() => ws.readyState === ws.OPEN && ws.ping(), 25_000);
+  ws.on("close", () => {
+    clearInterval(refill);
+    clearInterval(alive);
+    session.close();
+    console.log(`play: ${profile.name} left (${hub.population} playing)`);
+  });
+  ws.on("error", () => ws.close());
+}
+
+let last = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  hub.tick(Math.min(0.2, (now - last) / 1000));
+  last = now;
+}, 50);
+
+server.listen(PORT, "127.0.0.1", () => console.log(`wesley ${VERSION} on http://127.0.0.1:${PORT}  data ${DATA}`));
+
+for (const sig of ["SIGINT", "SIGTERM"] as const) {
+  process.on(sig, () => {
+    wss.clients.forEach((c) => c.close(1001, "restarting"));
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 1500).unref();
+  });
+}
