@@ -81,8 +81,14 @@ export interface RoomHooks {
 }
 
 const SWORD_REACH = 2.7;
-/** how near a living monster keeps a room's mechanism asleep */
-export const LOCK_WAKES = 20;
+/**
+ * Is a point inside the room a mechanism stands in? The room's walls are the edge. (The first rule was
+ * a circle of 20 around the mechanism, which reached through the wall into the corridor: stragglers out
+ * there, unseen, kept the lock asleep, and Felix could not work an Echo's stones.)
+ */
+export function inLockRoom(site: { x: number; z: number }, x: number, z: number): boolean {
+  return Math.abs(x - site.x) <= ROOM_HALF + 1 && Math.abs(z - site.z) <= ROOM_HALF + 1;
+}
 const KIND = {
   mote: { hp: 1, speed: 4.5, reach: 1.5, hurt: 1, windup: 0.4, sees: 14, body: 0.6, xp: 2 },
   murk: { hp: 2, speed: 3.5, reach: 1.8, hurt: 1, windup: 0.5, sees: 13, body: 0.95, xp: 4 },
@@ -314,7 +320,7 @@ export class Room {
    * break stones or flip plates under his feet, and nobody can think with Murks on them.
    */
   private asleep(s: SiteRt): boolean {
-    return this.enemies.some((e) => e.st !== 5 && Math.hypot(e.x - s.def.x, e.z - s.def.z) < LOCK_WAKES);
+    return this.enemies.some((e) => e.st !== 5 && inLockRoom(s.def, e.x, e.z));
   }
 
   private stepSites(p: Player): void {
@@ -767,6 +773,11 @@ export class Room {
     return Math.abs(w.spawn.x - x) < ROOM_HALF + 2 && Math.abs(w.spawn.z - z) < ROOM_HALF + 2;
   }
 
+  /** Are a monster and a player inside the same mechanism's room? */
+  private sameRoom(e: Enemy, p: Player): boolean {
+    return this.world.sites.some((s) => inLockRoom(s, e.x, e.z) && inLockRoom(s, p.x, p.z));
+  }
+
   private stepEnemy(e: Enemy, dt: number): void {
     if (e.st === 5) {
       e.deadFor += dt;
@@ -801,7 +812,8 @@ export class Room {
     if (!e.homing && (!target || target.hp <= 0)) {
       target = undefined;
       for (const p of this.players.values()) {
-        const d = Math.hypot(p.x - e.x, p.z - e.z);
+        // Nothing hides in a room he has walked into: whatever is in there with him comes for him.
+        const d = this.sameRoom(e, p) ? 0.5 : Math.hypot(p.x - e.x, p.z - e.z);
         if (d < best && !this.calm(p.x, p.z)) {
           best = d;
           target = p;
@@ -817,7 +829,12 @@ export class Room {
       const d = Math.hypot(dx, dz);
       if (d < 0.05) return d;
       e.yaw = Math.atan2(dx, dz);
-      const m = moveOnWorld(this.world, e.x, e.z, (dx / d) * sp * dt, (dz / d) * sp * dt, 0.6);
+      let m = moveOnWorld(this.world, e.x, e.z, (dx / d) * sp * dt, (dz / d) * sp * dt, 0.6);
+      // Walking straight at a pillar gets nowhere: it is pushed straight back. Step sideways around it.
+      if (Math.hypot(m.x - e.x, m.z - e.z) < sp * dt * 0.3) {
+        const side = e.id % 2 ? 1 : -1;
+        m = moveOnWorld(this.world, e.x, e.z, (dz / d) * side * sp * dt, (-dx / d) * side * sp * dt, 0.6);
+      }
       if (!this.calm(m.x, m.z)) {
         e.x = m.x;
         e.z = m.z;
@@ -827,7 +844,7 @@ export class Room {
     if (target) {
       const d = Math.hypot(target.x - e.x, target.z - e.z);
       const far = Math.hypot(e.x - e.hx, e.z - e.hz) > 30;
-      if (d > 22 || far || this.calm(target.x, target.z)) {
+      if (((d > 22 || far) && !this.sameRoom(e, target)) || this.calm(target.x, target.z)) {
         e.target = "";
         e.st = 0;
         e.homing = far;

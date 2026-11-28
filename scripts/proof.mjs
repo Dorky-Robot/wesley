@@ -133,11 +133,18 @@ try {
 
   // A room is fought clear before its lock is worked: nobody can think with Murks on them.
   const clearRoom = async (c) => {
-    for (let i = 0; i < 80; i++) {
+    let quiet = 0;
+    for (let i = 0; i < 90; i++) {
       const d = await dbg(page);
-      const near = d.foes.filter((f) => f.st !== 5 && Math.hypot(f.x - c.x, f.z - c.z) < 21)
+      const near = d.foes.filter((f) => f.st !== 5 && Math.abs(f.x - c.x) <= 17 && Math.abs(f.z - c.z) <= 17)
         .sort((a, b) => Math.hypot(a.x - d.me.x, a.z - d.me.z) - Math.hypot(b.x - d.me.x, b.z - d.me.z))[0];
-      if (!near) return true;
+      if (!near) {
+        // a straggler from the corridor may still be on its way in: the room is clear when it stays clear
+        if (quiet++ >= 2) return true;
+        await sleep(600);
+        continue;
+      }
+      quiet = 0;
       if (process.env.PROOF_TRACE) console.log(`  clear ${i}: ${near.kind} hp${near.hp} st${near.st} at ${near.x.toFixed(0)},${near.z.toFixed(0)}; me ${d.me.x.toFixed(0)},${d.me.z.toFixed(0)} hp${d.me.hp} talking=${d.talking}`);
       if (Math.hypot(near.x - d.me.x, near.z - d.me.z) > 2.2) await walk(page, near.x + 0.9, near.z + 0.9, c.index);
       await face(page, near.x, near.z);
@@ -146,6 +153,13 @@ try {
     return false;
   };
   const door = async (st) => (await dbg(page)).world.doors.find((x) => x.site === st.index);
+  // Something may wander in while he works, and the lock goes back to sleep: fight it, then return to the spot.
+  const settle = async (c, x, z) => {
+    const d = await dbg(page);
+    if (!d.foes.some((f) => f.st !== 5 && Math.abs(f.x - c.x) <= 17 && Math.abs(f.z - c.z) <= 17)) return;
+    await clearRoom(c);
+    await walk(page, x, z, c.index);
+  };
   // After a fight he may be anywhere in the room. Go out to the edge of the mechanism's floor and around it,
   // never across: a straight line would step on stones he does not mean to step on.
   const around = async (c, tx, tz) => {
@@ -167,9 +181,9 @@ try {
   // ---- the number maze (math) ----
   let st = await site(page, "stones");
   await walk(page, st.x + 10, st.z + 12, st.index);
-  check("the room is full of things that come for him", (await dbg(page)).foes.filter((f) => f.st !== 5 && Math.hypot(f.x - st.x, f.z - st.z) < 21).length >= 4);
+  check("the room is full of things that come for him", (await dbg(page)).foes.filter((f) => f.st !== 5 && Math.abs(f.x - st.x) <= 17 && Math.abs(f.z - st.z) <= 17).length >= 4);
   await shot(page, "3-a-room-to-clear");
-  check("the lock sleeps while the room is fought over", /Clear the room/.test(await page.textContent("#banner")) || !(await page.isVisible("#banner")));
+  check("the lock sleeps while the room is fought over", /The lock sleeps while anything in this room is alive/.test(await page.textContent("#banner")) && /left here/.test(await page.textContent("#compass-text")));
   check("and they fall to his sword", await clearRoom(st));
   check("fighting makes him stronger", (await dbg(page)).profile.xp > 0);
   const mazeDoor = await door(st);
@@ -250,6 +264,7 @@ try {
   const second = (i) => [fl.x + (i - (flow.seconds - 1) / 2) * 3.4, fl.z + 4.5];
   const pressSecond = async (i, times) => {
     for (let n = 0; n < times; n++) {
+      await settle(fl, second(i)[0], second(i)[1] + 3.6);
       await walk(page, second(i)[0], second(i)[1] + 3.6, fl.index);
       await walk(page, ...second(i), fl.index);
       await walk(page, second(i)[0], second(i)[1] + 3.6, fl.index);
@@ -307,6 +322,7 @@ try {
     for (let n = 0; n < 12; n++) {
       const now = (await dbg(page)).sites[mr.index].view;
       if (now.solved || now.state.turn[k] === goal[k]) break;
+      await settle(mr, mr.x + m.x + 0.2, mr.z + m.z + 1.5);
       await face(page, mr.x + m.x, mr.z + m.z);
       await swing(page);
       await sleep(120);
@@ -326,7 +342,7 @@ try {
   tg = await site(page, "targets");
   await shot(page, "7-totems");
   const order = [0, 1, 2, 3].map((step) => tg.view.spec.shown.indexOf(step));
-  const shootTotem = async (i) => { await walk(page, tg.x, tg.z + 6, tg.index); await face(page, tg.x + (i - 1.5) * 4.2, tg.z - 7.5 + Math.abs(i - 1.5) * 0.9); await shoot(page); };
+  const shootTotem = async (i) => { await settle(tg, tg.x, tg.z + 6); await walk(page, tg.x, tg.z + 6, tg.index); await face(page, tg.x + (i - 1.5) * 4.2, tg.z - 7.5 + Math.abs(i - 1.5) * 0.9); await shoot(page); };
   await shootTotem(order[0]);
   await shootTotem(order[2]);
   check("a totem shot out of order sends the count back to the start, with a hint",

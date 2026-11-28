@@ -319,6 +319,36 @@ describe("a room", () => {
     for (const e of last.enemies) expect(Math.max(Math.abs(e.x - room.world.spawn.x), Math.abs(e.z - room.world.spawn.z))).toBeGreaterThan(16);
   });
 
+  it("keeps a lock asleep only for what is alive inside its room, and what is inside comes for him", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 11);
+    const def = room.world.sites.find((s) => s.kind === "echo")!;
+    const foes = (room as unknown as { enemies: Array<{ x: number; z: number; hx: number; hz: number; st: number; kind: string; hp: number }> }).enemies;
+    const asleep = () => (room as unknown as { asleep(s: unknown): boolean; sites: Array<{ def: { index: number } }> }).asleep((room as unknown as { sites: Array<{ def: { index: number } }> }).sites[def.index]);
+    const inRoom = foes.filter((e) => Math.abs(e.hx - def.x) <= 17 && Math.abs(e.hz - def.z) <= 17);
+    expect(inRoom.length).toBeGreaterThan(3);
+    expect(asleep()).toBe(true);
+    // everything in the room dies; a straggler stands in the corridor, 19 steps from the middle, through the wall
+    for (const e of inRoom) e.st = 5;
+    const straggler = foes.find((e) => e.st !== 5)!;
+    straggler.x = straggler.hx = def.x + 19;
+    straggler.z = straggler.hz = def.z;
+    expect(asleep(), "a monster out in the corridor does not keep the lock asleep").toBe(false);
+    // one left in the far corner of the room: the lock sleeps, and it does not hide there, it comes
+    const last = inRoom[0]!;
+    Object.assign(last, { st: 0, hp: 1, x: def.x + 14, z: def.z + 14, hx: def.x + 14, hz: def.z + 14 });
+    expect(asleep()).toBe(true);
+    const p = seat(room, "wes");
+    const me = (room as unknown as { players: Map<string, { x: number; z: number }> }).players.get("wes")!;
+    me.x = def.x - 13;
+    me.z = def.z - 13;
+    room.handle("wes", { t: "move", x: me.x, z: me.z, yaw: 0, anim: 0 });
+    const before = Math.hypot(last.x - me.x, last.z - me.z);
+    expect(before).toBeGreaterThan(30);
+    for (let i = 0; i < 60; i++) room.tick(0.05);
+    p.pump();
+    expect(Math.hypot(last.x - me.x, last.z - me.z), "it crossed the room toward him").toBeLessThan(before - 8);
+  });
+
   it("makes him stronger as he fights: a level is hearts, a harder blow, three arrows", async () => {
     const { levelOf, maxHpAt, blowAt, volleyAt, xpFor } = await import("../shared/protocol");
     expect(levelOf(0)).toBe(1);

@@ -13,7 +13,7 @@ import type { Link } from "../net";
 import { keepProfile } from "../net";
 import type { Hud } from "../ui/hud";
 import type { Media } from "../rtc/media";
-import { LOCK_WAKES } from "../../shared/room";
+import { inLockRoom } from "../../shared/room";
 import { Fx } from "./fx";
 import type { Input } from "./input";
 import { SUBJECT_HEX, SUBJECT_NAME, SitePlace } from "./sites";
@@ -42,6 +42,7 @@ export class Game {
   private things = new THREE.Group();
   private fx = new Fx();
   private freeze = 0;
+  private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
   private sites: SitePlace[] = [];
@@ -868,11 +869,15 @@ export class Game {
     }
     this.hud.setAction(this.hud.busy ? null : label);
 
-    // the banner: what this place is asking
-    const left = place ? [...this.foes.values()].filter((f) => f.view.st !== 5 && Math.hypot(f.x - place.def.x, f.z - place.def.z) < LOCK_WAKES).length : 0;
-    if (place && v && !v.solved && left > 0) {
-      // the lock sleeps while the room is fought over
-      this.hud.setBanner(`Clear the room to wake the lock.  ${left} left`);
+    // the banner: what this room is asking. While anything in it lives, its lock sleeps, and that is said
+    // plainly, with every one of them marked, so he is never left wondering why nothing happens.
+    const room = this.sites.find((s) => inLockRoom(s.def, me.x, me.z));
+    const alive = room && room.view && !room.view.solved
+      ? [...this.foes.values()].filter((f) => f.view.st !== 5 && inLockRoom(room.def, f.x, f.z))
+      : [];
+    this.sleepers = alive.length ? { site: room!, foes: alive } : null;
+    if (this.sleepers) {
+      this.hud.setBanner(`The lock sleeps while anything in this room is alive.  ${alive.length} left`);
     } else if (place && v) {
       this.hud.setBanner(v.solved ? (place.collected ? "This place remembers. Come back later for something new." : null) : banner(v.spec, v.state));
     } else this.hud.setBanner(null);
@@ -1033,12 +1038,25 @@ export class Game {
       else if (d < 24) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 25, k: 0.95 });
     }
 
+    // a sleeping lock says so where he is looking, and every monster keeping it asleep wears a mark
+    if (this.sleepers) {
+      const sd = this.sleepers.site.def;
+      this.gfx.label(`asleep · ${this.sleepers.foes.length} left`, sd.x, sd.y + 3.4, sd.z, { size: 0.8, color: "#ff8a7a", bg: "rgba(8,12,24,0.9)" });
+      for (const f of this.sleepers.foes) this.gfx.label("▼", f.x, heightAt(w, f.x, f.z) + 2.6 + Math.sin(t * 6) * 0.15, f.z, { size: 0.8, color: "#ff8a7a" });
+    }
+
     // the top of the screen
     const xp = this.profile.xp ?? 0;
     const lv = levelOf(xp);
     this.hud.setStats(this.me.hp, this.me.max, this.profile.coins, this.pagesHere(), w.sites.length, this.me.brush, lv, (xp - xpFor(lv)) / (xpFor(lv + 1) - xpFor(lv)));
     const next = this.nearestBlank();
-    if (next && !inSite) {
+    if (this.sleepers) {
+      // the needle turns to whatever is left alive in the room
+      const f = this.sleepers.foes.slice().sort((a, b) => Math.hypot(a.x - this.me.x, a.z - this.me.z) - Math.hypot(b.x - this.me.x, b.z - this.me.z))[0]!;
+      const dx = f.x - this.me.x;
+      const dz = f.z - this.me.z;
+      this.hud.setCompass(Math.atan2(dx * SCREEN_RIGHT.x + dz * SCREEN_RIGHT.z, dx * SCREEN_UP.x + dz * SCREEN_UP.z), `${this.sleepers.foes.length} left here`);
+    } else if (next && !inSite) {
       const dx = next.x - this.me.x;
       const dz = next.z - this.me.z;
       // which way that is on the screen, not on the map: the camera is turned
