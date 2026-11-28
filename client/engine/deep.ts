@@ -249,14 +249,15 @@ export function buildLevel(world: WorldDef): Level {
     // only the two walls the camera looks at; the doorways in their middles are left clear
     for (const wall of ["north", "west"] as const) {
       const place = (along: number): [number, number, number] => (wall === "north" ? [r.x + along, r.z - edge, 0] : [r.x - edge, r.z + along, Math.PI / 2]);
+      // a piece goes up only where there is wall to hang it on: not across an opening, not past the wall's end
+      const wallAt = (along: number) => {
+        const [wx, wz] = place(along);
+        return Math.abs(along) < r.half - 1.5 && !isFloor(Math.round((wx + half) / cell), Math.round((wz + half) / cell));
+      };
       for (const side of [-1, 1]) {
-        // is there really a wall here, or does a corridor open through it?
-        const [wx, wz] = place(side * 10);
-        const beyond = wall === "north" ? isFloor(Math.round((wx + half) / cell), Math.round((wz - cell + half) / cell)) : isFloor(Math.round((wx - cell + half) / cell), Math.round((wz + half) / cell));
-        if (beyond) continue;
-        bookshelf(...place(side * 10.2));
-        banner(...place(side * 6.6), cloth);
-        torch(...place(side * 13.4));
+        if (wallAt(side * 10.2)) bookshelf(...place(side * 10.2));
+        if (wallAt(side * 6.6)) banner(...place(side * 6.6), cloth);
+        if (wallAt(side * 13.4)) torch(...place(side * 13.4));
       }
     }
   }
