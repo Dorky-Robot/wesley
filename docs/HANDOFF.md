@@ -40,20 +40,40 @@ named, with its own world, characters and name.
     tests/      vitest: the rules, and every challenge played through a room
 
 **One concept carries every lesson: a Challenge.** A site is a round stone floor with a spec
-(what was generated) and a state (how far the players have got). Five ways of asking, each
-of which can carry any skill:
+(what was generated) and a state (how far the players have got). After the first release
+Felix said (2026-11-28, with a screenshot of an Echo's multiple-choice question): "its too
+boring. i want it to feel like a fun game. with a really cool story line, but going through
+the story line requires actual problem solving and reasoning that a 3rd grader should have."
+So no challenge offers a menu of answers. Each is worked out, then done:
 
-| kind | what he does | first used for |
+| kind | what he does | what it asks of him |
 |---|---|---|
-| stones | walks a path, stepping only on right answers | math |
-| targets | shoots the totem with the right answer | math, science |
-| mirrors | strikes mirrors to bounce light onto a crystal | science (reflection) |
-| echo | helps a person from history remember, by talking | history, science, art |
-| mixing | mixes paint on his blade for a gray statue | art (color) |
+| stones | finds a way across a 5 by 5 number maze | which stones fit a rule (multiples of 6; "makes 24": 3×8, 30−6…), and a path |
+| scale | lights stones whose numbers add up to exactly the target | adding, and trying another combination when he overshoots |
+| targets | shoots four totems in order | smallest to largest (numbers, products, fractions); a life cycle, a food chain, a timeline, a value scale |
+| mirrors | strikes mirrors to bounce light onto a crystal | where a beam goes when it reflects |
+| echo | walks a person's four scattered memories back into order | what has to happen before what (making papyrus, an aqueduct, a fossil) |
+| mixing | mixes paint on his blade for a gray statue | primary colors, tints, complements |
 
-A wrong answer is cheap and always explains itself: a wrong stone breaks and sends him back
-to the start of the path with the reason; an Echo corrects him in their own voice; fainting
-only sends him back to the village with full hearts. Murks never enter a site or the village.
+A wrong step is cheap and always explains itself: a wrong stone breaks and says what it
+really makes; an Echo hints in their own voice; fainting only sends him back to the village
+with full hearts. Murks never enter a site or the village.
+
+**The Warden.** Five pages no longer open the gate: they wake the island's Warden (`stepBoss`
+in `shared/room.ts`). Its shield asks a question (a generated math one, or a pick from the
+packs) and orbs circle it, each carrying an answer. The right orb, by sword or arrow, drops
+the shield and dazes it for seven seconds; three blows and the shield is back with a new
+question; nine blows and it falls, which is what opens the gate. A wrong orb goes dark, he
+is told why, and the Warden slams the ground. It cannot leave its gate.
+
+**How it looks.** Felix: "the graphics is too crappy. i want it too look like
+https://kevintngo.github.io/voidlight/". That reference was taken as a visual language, not
+art to copy, and all of it is decided in `client/engine/gfx.ts`: an isometric camera; the
+scene drawn about 400 lines tall and shown with hard pixels; night, with a pool of five point
+lights moved each frame to whatever glows nearest (his lantern first); bloom; a last pass that
+blurs toward the top and bottom of the screen, adds grain, and draws the Hush itself, a gray
+mist that drains the color from the land and lifts around his lantern and every place he has
+restored. Words he has to read are drawn on a second, sharp canvas (`gfx.label`).
 
 **It leans toward what he knows least.** A profile keeps right, wrong and streak per skill
 (`math.multiply`, `sci.light`, `hist.egypt`…). Generators weight skills by need and pick a
@@ -81,19 +101,28 @@ may not connect a call (the game itself still works).
 runs inside the browser, progress is kept in localStorage, and it is merged at home (never
 overwritten) the next time the game opens with a connection.
 
-## The storyline
+## The storyline, and its voices
 
 `content/story.json` is the whole tale, written once: a chapter for each of the first four
 islands and one for every island after. Felix, 2026-11-28: "pregenerate entire quests
 instead..let him explore freely but shape the narrative to follow our predetermined
-storyline loosely". He may visit an island's places in any order. The story does not care
-which place, only how many pages he has brought back: the first page tells the chapter's
-first beat, the fifth opens the gate and turns the plot, the eighth closes the chapter. The
-Atlas keeps "the story so far". `validateStory` (in a test) holds it to one beat per page.
+storyline loosely", and then "a really cool story line". He may visit an island's places in
+any order; the story only counts pages. The plot: the last Mapkeeper, Wren, did not get lost
+in the Hush. She is hiding in it. She was so afraid of being wrong that she stopped asking
+questions, and the Hush grew out of that. Three voices tell it: Quill at the village fire
+(arriving), Ember, the spark in his lantern (every page), and the Gray Keeper, a voice in the
+fog at each Warden, who turns out to be Wren. The last fight ends when she asks "Why?".
+
+Every spoken line (the story, and each Echo's lines) is voiced ahead of time with ElevenLabs
+by `scripts/voice.ts`, filed in `public/voice/` under a hash of its words; `client/voice.json`
+lists what exists, so a line never voiced is simply silent. The same script makes the two
+music tracks (`--music`). The key is `~/.config/wesley/elevenlabs.key` on mac2019, never in
+the repo. The first run voiced 114 lines, about 9,600 characters of a 123,000-a-month plan.
 
 ## What it costs to run
 
-Nothing, while he plays: no model is called by the server or the client, ever. The same
+Nothing, while he plays: no model and no voice service is called by the server or the
+client, ever. The same
 Felix message: "Lets make sure we're not blowing our budget with this game". The only model
 use is `scripts/write-quests.ts`, run by a person, on Sonnet, a few calls per pack. Do not
 run it on a timer and do not generate per player.

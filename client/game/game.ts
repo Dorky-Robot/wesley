@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { type SiteDef, type WorldDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld, realmName, siteAt } from "../../shared/world";
 import { type EchoSpec, type MirrorsSpec, type OrderSpec, type OrderState, type StonesState, ECHO, banner, cellPos, targetPos } from "../../shared/challenges";
-import { type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP } from "../../shared/protocol";
+import { type BossView, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP } from "../../shared/protocol";
 import type { PageInfo } from "../../shared/challenges";
 import { type Story, beatFor, chapterFor, storySoFar } from "../../shared/story";
 import storyJson from "../../content/story.json";
 import { type Gfx, SCREEN_RIGHT, SCREEN_UP, disposeTree } from "../engine/gfx";
 import { type Props, type Village, buildFireflies, buildGrass, buildGround, buildProps, buildVillage, buildWater } from "../engine/land";
-import { type EchoModel, type Hero, type Murk, makeArrow, makeEcho, makeHero, makeMurk } from "../engine/models";
+import { type EchoModel, type Hero, type Murk, type WardenModel, makeArrow, makeEcho, makeHero, makeMurk, makeWarden } from "../engine/models";
 import type { Audio } from "../audio";
 import type { Link } from "../net";
 import { keepProfile } from "../net";
@@ -53,6 +53,7 @@ export class Game {
   private foes = new Map<number, Foe>();
   private drops = new Map<number, THREE.Mesh>();
   private shots: Shot[] = [];
+  private boss: { view: BossView; model: WardenModel; x: number; z: number } | null = null;
   private aim: THREE.Mesh;
   private hero: Hero;
   private me = { id: "", x: 0, y: 0, z: 0, yaw: Math.PI, hp: MAX_HP, brush: [] as string[], swing: 0, draw: 0, fire: false, shotCd: 0, dash: 0, dashCd: 0, dashX: 0, dashZ: 0, moving: 0, anim: 0, down: 0 };
@@ -176,6 +177,8 @@ export class Game {
         if (this.media) this.link?.send({ t: "media", cam: this.media.cam, mic: this.media.mic });
         this.syncFoes(m.enemies);
         this.syncDrops(m.drops);
+        this.boss = null;
+        this.syncBoss(m.boss);
         this.hud.title(this.world!.name);
         this.hud.setNet(m.online ? null : "Playing offline. Your progress will be saved here.");
         this.hud.showCallTools(m.online);
@@ -187,7 +190,10 @@ export class Game {
         this.syncPlayers(m.players);
         this.syncFoes(m.enemies);
         this.syncDrops(m.drops);
+        this.syncBoss(m.boss);
         return;
+      case "boss":
+        return this.bossEvent(m.ev, m.x, m.z);
       case "join":
         this.syncPlayers([m.player], true);
         return;
@@ -270,8 +276,9 @@ export class Game {
         const show = () => {
           this.audio.play("page");
           const left = this.world ? this.world.pagesToLeave - Math.max(nth, this.pagesHere()) : 0;
-          const more = m.unlocked ? "The gate in the village has opened!" : counts && left > 0 ? `${left} more to open the gate` : "";
-          this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.teller, text: beat } : null);
+          const more = m.unlocked ? "A Warden has woken at the gate!" : counts && left > 0 ? `${left} more to reach the gate` : "";
+          this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.spark, text: beat } : null);
+          if (beat) this.audio.speak(beat);
         };
         if (this.hud.talking) this.pendingPage = show;
         else show();
@@ -436,6 +443,91 @@ export class Game {
     this.shots.push({ id, mesh, x, z, dx: Math.sin(yaw), dz: Math.cos(yaw), left: ARROW_RANGE });
   }
 
+  private syncBoss(v: BossView | null): void {
+    if (!v) {
+      if (this.boss) {
+        for (const o of this.boss.model.orbs) disposeTree(o);
+        disposeTree(this.boss.model.root);
+        this.boss = null;
+      }
+      return;
+    }
+    if (!this.boss) {
+      const model = makeWarden();
+      this.things.add(model.root, ...model.orbs);
+      this.boss = { view: v, model, x: v.x, z: v.z };
+    }
+    this.boss.view = v;
+  }
+
+  private bossEvent(ev: string, x: number, z: number): void {
+    const w = this.world;
+    if (!w) return;
+    const y = heightAt(w, x, z);
+    const warden = chapterFor(story, w.realm).warden;
+    const mine = (this.profile?.unlocked ?? 0) <= w.realm;
+    switch (ev) {
+      case "wake":
+        this.gfx.jolt(1.2);
+        this.fx.ring(x, y, z, 0xb9a6ff, 9);
+        this.fx.burst(x, y + 2, z, 0xb9a6ff, 40, 9);
+        this.audio.play("poof");
+        this.hud.title(warden.name);
+        this.hud.say(warden.taunt, false, story.shadow);
+        this.audio.speak(warden.taunt);
+        return;
+      case "windup":
+        this.fx.ring(x, y, z, 0xff5a48, 4.2);
+        this.audio.play("wrong");
+        return;
+      case "slam":
+        this.gfx.jolt(1.3);
+        this.fx.ring(x, y, z, 0xff5a48, 6);
+        this.fx.burst(x, y + 0.5, z, 0xff8a7a, 24, 8);
+        this.audio.play("hit");
+        return;
+      case "stun":
+        this.gfx.flash = 0.6;
+        this.fx.burst(x, y + 2, z, 0x7fd8ff, 34, 9);
+        this.audio.play("right");
+        this.hud.say("Its shield is down! Strike it now!", true, story.spark);
+        return;
+      case "hit":
+        this.freeze = 0.08;
+        this.gfx.jolt(0.6);
+        this.fx.burst(x, y + 1.6, z, 0xffffff, 14, 7);
+        this.audio.play("hit");
+        return;
+      case "wrong":
+        this.gfx.jolt(0.4);
+        return;
+      case "shield":
+        this.audio.play("flip");
+        return;
+      case "down": {
+        this.freeze = 0.25;
+        this.gfx.jolt(1.6);
+        this.gfx.flash = 1;
+        this.fx.ring(x, y, z, 0xffe08a, 14);
+        this.fx.burst(x, y + 2, z, 0xffe08a, 70, 11);
+        this.audio.play("page");
+        if (!mine) return;
+        // the voice in the fog, then the spark: the plot turns here
+        const lines: Array<[string, string, number]> = [[story.shadow, warden.fall, 0.72], [story.spark, warden.after, 0.08]];
+        let i = 0;
+        const show = () => {
+          this.audio.speak(lines[i]![1]);
+          this.hud.dialog(lines[i]![0], warden.title, lines[i]![2], lines[i]![1], [{
+            label: i < lines.length - 1 ? "Next" : "To the gate!", next: true,
+            pick: () => (++i < lines.length ? show() : this.closeTalk()),
+          }]);
+        };
+        setTimeout(show, 1400);
+        return;
+      }
+    }
+  }
+
   private floatAt(text: string, x: number, z: number, color: string): void {
     if (!this.world) return;
     const at = this.gfx.toScreen(x, heightAt(this.world, x, z) + 1.6, z);
@@ -459,12 +551,14 @@ export class Game {
     }
     let i = 0;
     const show = () => {
-      this.hud.dialog(story.teller, chapter.title, 0.12, lines[i]!, [{
+      this.audio.speak(lines[i]!);
+      this.hud.dialog(story.keeper, chapter.title, 0.12, lines[i]!, [{
         label: i < lines.length - 1 ? "Next" : "Let's go!", next: true,
         pick: () => {
           this.audio.play("talk");
           if (++i < lines.length) return show();
           localStorage.setItem(seen, "1");
+          this.audio.hush();
           this.hud.closeDialog();
         },
       }]);
@@ -504,7 +598,7 @@ export class Game {
     let i = 0;
     this.audio.play("talk");
     const show = () => {
-      this.voice(e.who, lines[i]!);
+      this.audio.speak(lines[i]!);
       this.hud.dialog(e.who, e.where, e.hue, lines[i]!, [{
         label: i < lines.length - 1 ? "Next" : "I will help", next: true,
         pick: () => {
@@ -518,15 +612,11 @@ export class Game {
   }
 
   private closeTalk(): void {
+    this.audio.hush();
     this.hud.closeDialog();
     const show = this.pendingPage;
     this.pendingPage = null;
     show?.();
-  }
-
-  /** Say a line aloud if it was voiced ahead of time. */
-  private voice(who: string, text: string): void {
-    this.audio.speak(who, text);
   }
 
   private openAtlas(): void {
@@ -574,6 +664,11 @@ export class Game {
       }
     };
     for (const f of this.foes.values()) if (f.view.st !== 5) consider(f.x, f.z, 26);
+    const b = this.boss?.view;
+    if (b && b.st !== 5) {
+      if (b.shield) b.orbs.forEach((o) => !o.out && consider(o.x, o.z, 30));
+      else consider(b.x, b.z, 30);
+    }
     const site = this.world ? siteAt(this.world, me.x, me.z, 3) : null;
     const place = site ? this.sites[site.index] : null;
     const v = place?.view;
@@ -734,10 +829,11 @@ export class Game {
       this.act = () => this.keeperTalk();
     } else if (Math.hypot(w.gate.x - me.x, w.gate.z - me.z) < 3.6) {
       const open = (this.profile?.unlocked ?? 0) > 0;
+      const here = this.pagesHere();
       label = open ? "Use the gate" : "The gate is shut";
       this.act = open
         ? () => this.gateTalk()
-        : () => this.hud.say(`The gate opens when you have found ${w.pagesToLeave} pages on this island. You have ${this.pagesHere()}.`, false);
+        : () => this.hud.say(here >= w.pagesToLeave ? "The Warden will not let you through. Find the orb that answers its shield." : `The gate is guarded. Bring ${w.pagesToLeave} pages and its Warden will come to stop you. You have ${here}.`, false);
     }
     this.hud.setAction(this.hud.busy ? null : label);
 
@@ -809,6 +905,33 @@ export class Game {
       f.model.root.rotation.y = f.yaw;
       f.model.pose(f.view.st, t + f.view.id, dt);
     }
+    const boss = this.boss;
+    if (boss) {
+      const v = boss.view;
+      boss.x += (v.x - boss.x) * k;
+      boss.z += (v.z - boss.z) * k;
+      const by = heightAt(w, boss.x, boss.z);
+      boss.model.root.position.set(boss.x, by, boss.z);
+      boss.model.root.rotation.y = v.yaw;
+      boss.model.pose(v.st, v.shield, t, dt);
+      boss.model.orbs.forEach((orb, i) => {
+        const o = v.orbs[i];
+        orb.visible = !!o && v.shield && v.st !== 5;
+        if (!o) return;
+        orb.position.set(o.x, by + 1.5 + Math.sin(t * 3 + i) * 0.2, o.z);
+        const m = orb.material as THREE.MeshStandardMaterial;
+        m.emissiveIntensity = o.out ? 0.05 : 1.6;
+        m.color.setHex(o.out ? 0x3a3a44 : 0xffd27a);
+        if (orb.visible) this.gfx.label(o.label, o.x, by + 2.9, o.z, { size: 0.85, color: "#fff", bg: "rgba(20,26,48,0.92)", alpha: o.out ? 0.3 : 1 });
+      });
+      if (v.st !== 5) {
+        if (v.shield) this.gfx.label(v.claim, boss.x, by + 6.4, boss.z, { size: 1.05, color: "#ffe2b0", bg: "rgba(8,12,24,0.9)" });
+        this.gfx.glow({ x: boss.x, y: by + 3, z: boss.z, color: v.shield ? 0x7fd8ff : 0xffe08a, power: 7, reach: 18 });
+      }
+      const warden = chapterFor(story, w.realm).warden;
+      this.hud.setBoss(v.st === 5 ? null : { name: warden.name, title: warden.title, hp: v.hp, max: v.max });
+    } else this.hud.setBoss(null);
+    this.audio.track(boss && boss.view.st !== 5 ? "warden" : "explore");
     for (const mesh of this.drops.values()) {
       mesh.rotation.z += dt * 3;
       mesh.rotation.y += dt * 2;
@@ -835,9 +958,18 @@ export class Game {
     const here = siteAt(w, this.me.x, this.me.z, 1);
     const inSite = !!here;
     const tall = innerHeight > innerWidth;
-    const cx = here ? this.me.x + (here.x - this.me.x) * 0.6 : this.me.x;
-    const cz = here ? this.me.z + (here.z - this.me.z) * 0.6 : this.me.z;
-    this.gfx.look(cx, this.me.y + 1, cz, (inSite ? 30 : 18) * (tall ? 1.3 : 1), real);
+    let cx = here ? this.me.x + (here.x - this.me.x) * 0.6 : this.me.x;
+    let cz = here ? this.me.z + (here.z - this.me.z) * 0.6 : this.me.z;
+    let span = inSite ? 30 : 18;
+    // a Warden fight is framed like a puzzle: both of them on screen
+    const foe = this.boss && this.boss.view.st !== 5 ? this.boss : null;
+    const far = foe ? Math.hypot(foe.x - this.me.x, foe.z - this.me.z) : 99;
+    if (foe && far < 40) {
+      cx = this.me.x + (foe.x - this.me.x) * 0.5;
+      cz = this.me.z + (foe.z - this.me.z) * 0.5;
+      span = Math.max(24, Math.min(40, far * 1.25 + 12));
+    }
+    this.gfx.look(cx, this.me.y + 1, cz, span * (tall ? 1.3 : 1), real);
     if (this.props) {
       const buf = this.gfx.renderer.getDrawingBufferSize(new THREE.Vector2());
       const at = new THREE.Vector3(this.me.x, this.me.y + 1, this.me.z);
@@ -890,6 +1022,7 @@ export class Game {
       world: this.world ? { realm: this.world.realm, name: this.world.name, spawn: this.world.spawn, gate: this.world.gate } : null,
       sites: this.sites.map((s) => ({ ...s.def, view: s.view, collected: s.collected })),
       foes: [...this.foes.values()].map((f) => ({ ...f.view })),
+      boss: this.boss ? { ...this.boss.view } : null,
       others: [...this.others.values()].map((o) => ({ ...o.view, hasFace: !!o.face })),
       profile: this.profile,
       talking: this.hud.talking,

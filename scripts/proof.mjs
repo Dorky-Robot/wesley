@@ -93,6 +93,13 @@ try {
   const alive = await fetch(`${s.url}/healthz`).then((r) => r.ok).catch(() => false);
   check("a malformed socket request is refused and the server stays up", alive && knock !== 101, `status ${knock}`);
 
+  // ---- the story has voices, made ahead of time ----
+  const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
+  const key = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0") + text.length.toString(16); };
+  const heard = await Promise.all([story.chapters[0].arrive[0], story.chapters[0].beats[0], story.chapters[0].warden.taunt].map((t) => fetch(`${s.url}/voice/${key(t)}.mp3`).then((r) => r.status === 200 && r.headers.get("content-type") === "audio/mpeg")));
+  const music = await fetch(`${s.url}/music/explore.mp3`).then((r) => r.status);
+  check("the keeper, the spark and the voice in the fog each have a voice, and there is music", heard.every(Boolean) && music === 200);
+
   // ---- Wesley signs in and meets Quill ----
   const wes = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1 });
   const page = await enter(wes, s.invite("Wesley"));
@@ -105,45 +112,80 @@ try {
   await sleep(3400);
   await shot(page, "2-village");
 
-  // ---- the rune path (math) ----
+  // ---- the number maze (math) ----
   let st = await site(page, "stones");
-  await walk(page, st.x, st.z + 9.6, st.index);
+  await walk(page, st.x, st.z + 8.4, st.index);
   st = await site(page, "stones");
-  const rows = st.view.spec.rows;
-  const tile = (c, r) => [st.x + (c - 1) * 2.6, st.z + (2 - r) * 2.6];
-  await shot(page, "3-rune-path");
-  await walk(page, ...tile((rows[0].correct + 1) % 3, 0), st.index);
+  const cells = st.view.spec.cells;
+  const tile = (i) => [st.x + ((i % 5) - 2) * 2.4, st.z + (2 - Math.floor(i / 5)) * 2.4];
+  await shot(page, "3-number-maze");
+  const wrongCell = cells.findIndex((c, i) => i < 5 && !c.ok);
+  await walk(page, ...tile(wrongCell), st.index);
   await sleep(400);
   const afterWrong = await dbg(page);
   check("a wrong stone breaks, explains why, and sends you back to the start",
-    (await site(page, "stones")).view.state.broken.length === 1 && !(await page.isHidden("#say")) && Math.abs(afterWrong.me.z - (st.z + 9.6)) < 1.5,
-    (await page.textContent("#say")).slice(0, 60));
-  for (let r = 0; r < rows.length; r++) await walk(page, ...tile(rows[r].correct, r), st.index);
+    (await site(page, "stones")).view.state.broken.length === 1 && (await page.textContent("#say")) === cells[wrongCell].note && Math.abs(afterWrong.me.z - (st.z + 8.4)) < 1.5,
+    cells[wrongCell].note);
+  // find a way across the way he would: from stone to neighbouring stone that fits the rule
+  const prev = new Map();
+  const queue = cells.map((c, i) => (i < 5 && c.ok ? i : -1)).filter((i) => i >= 0);
+  for (const i of queue) prev.set(i, -1);
+  let end = -1;
+  while (queue.length && end < 0) {
+    const i = queue.shift();
+    if (Math.floor(i / 5) === 4) end = i;
+    for (const n of [i + 5, i - 5, i % 5 > 0 ? i - 1 : -1, i % 5 < 4 ? i + 1 : -1]) {
+      if (n >= 0 && n < 25 && cells[n].ok && !prev.has(n)) { prev.set(n, i); queue.push(n); }
+    }
+  }
+  const path = [];
+  for (let i = end; i >= 0; i = prev.get(i)) path.unshift(i);
+  for (const i of path) await walk(page, ...tile(i), st.index);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
-  check("the first page, wherever it is found, tells the story's first beat", /^Quill\s*A page! Look/.test(await page.textContent("#pagecard-story")));
-  check("walking the right stones earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[st.key]);
-  await walk(page, st.x, st.z + 15, st.index);
+  check("the first page, wherever it is found, tells the story's first beat", /^Ember\s*Ha! Did you see that/.test(await page.textContent("#pagecard-story")));
+  check("finding a way across the number maze earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[st.key]);
+  await walk(page, st.x + 10, st.z + 12, st.index);
 
-  // ---- the totem range (bow) ----
+  // ---- the sum stones (math) ----
+  let sc = await site(page, "scale");
+  await walk(page, sc.x + 12, sc.z, sc.index);
+  sc = await site(page, "scale");
+  const plates = sc.view.spec.plates;
+  const plate = (i, k = 1) => { const a = -Math.PI / 2 + ((i + 0.5) / plates.length) * Math.PI * 2; return [sc.x + Math.cos(a) * 6.6 * k, sc.z + Math.sin(a) * 6.6 * k]; };
+  const stepPlate = async (i) => { await walk(page, ...plate(i, 1.6), sc.index); await walk(page, ...plate(i), sc.index); await walk(page, ...plate(i, 1.6), sc.index); };
+  let answer = [];
+  for (let mask = 1; mask < 1 << plates.length; mask++) {
+    const on = plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
+    if (on.reduce((t, i) => t + plates[i], 0) === sc.view.spec.target) { answer = on; break; }
+  }
+  await stepPlate(answer[0]);
+  await shot(page, "4-sum-stones");
+  for (const i of answer.slice(1)) await stepPlate(i);
+  check("lighting stones that add up to the target earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[sc.key], `${answer.map((i) => plates[i]).join(" + ")} = ${sc.view.spec.target}`);
+
+  // ---- the totem range (bow, in order) ----
   let tg = await site(page, "targets");
   await walk(page, tg.x, tg.z + 6, tg.index);
-  await shot(page, "4-totems");
-  for (let round = 0; round < 3; round++) {
-    tg = await site(page, "targets");
-    const pick = tg.view.spec.rounds[round];
-    const i = pick.correct;
-    await face(page, tg.x + (i - 1.5) * 4.2, tg.z - 7.5 + Math.abs(i - 1.5) * 0.9);
-    await shoot(page);
-    await until(page, ([idx, r]) => { const v = window.__wesley.debug().sites[idx].view; return v.solved || v.state.round > r; }, [tg.index, round], 3000);
+  tg = await site(page, "targets");
+  await shot(page, "5-totems");
+  const order = [0, 1, 2, 3].map((step) => tg.view.spec.shown.indexOf(step));
+  const shootTotem = async (i) => { await face(page, tg.x + (i - 1.5) * 4.2, tg.z - 7.5 + Math.abs(i - 1.5) * 0.9); await shoot(page); };
+  await shootTotem(order[0]);
+  await shootTotem(order[2]);
+  check("a totem shot out of order sends the count back to the start, with a hint",
+    await until(page, (idx) => window.__wesley.debug().sites[idx].view.state.next === 0 && !document.getElementById("say").hidden, tg.index, 3000));
+  for (let n = 0; n < 4; n++) {
+    await shootTotem(order[n]);
+    await until(page, ([idx, want]) => { const v = window.__wesley.debug().sites[idx].view; return v.solved || v.state.next > want; }, [tg.index, n], 3000);
   }
-  check("three arrows at the right totems earn the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[tg.key]);
+  check("four arrows in the right order earn the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[tg.key], tg.view.spec.prompt);
   await walk(page, tg.x, tg.z + 15, tg.index);
 
   // ---- the hall of light (sword on mirrors) ----
   let mr = await site(page, "mirrors");
   await walk(page, mr.x, mr.z + 11, mr.index);
   mr = await site(page, "mirrors");
-  await shot(page, "5-mirrors");
+  await shot(page, "6-mirrors");
   const goal = (() => {
     const spec = mr.view.spec;
     const hits = (orient) => {
@@ -174,31 +216,41 @@ try {
   }
   check("striking the mirrors bounces the light onto the crystal", await dismissPage(page) && !!(await dbg(page)).profile.pages[mr.key]);
   await walk(page, mr.x, mr.z + 15, mr.index);
+  check("four pages do not wake the Warden", (await dbg(page)).profile.unlocked === 0 && !(await dbg(page)).boss);
 
-  // ---- an Echo (history, by talking) ----
+  // ---- an Echo (history: walking memories back into order) ----
+  const helpEcho = async (ec) => {
+    const shown = ec.view.spec.shown;
+    const mem = (i) => [ec.x + (i - 1.5) * 4.4, ec.z + 2.6 - Math.abs(i - 1.5) * 1.3];
+    for (const step of [0, 1, 2, 3]) {
+      const i = shown.indexOf(step);
+      await walk(page, mem(i)[0], mem(i)[1] + 3.6, ec.index);
+      await walk(page, ...mem(i), ec.index);
+      await walk(page, mem(i)[0], mem(i)[1] + 3.6, ec.index);
+    }
+  };
   let ec = await site(page, "echo");
-  await walk(page, ec.x, ec.z - 0.6, ec.index);
+  await walk(page, ec.x, ec.z + 9, ec.index);
+  await walk(page, ec.x, ec.z - 2.6, ec.index);
   check("an Echo offers to talk when you come close", await until(page, () => !document.getElementById("act").hidden, null, 4000));
   await page.keyboard.press("e");
   await until(page, () => window.__wesley.debug().talking);
   ec = await site(page, "echo");
   const echo = ec.view.spec.echo;
-  await shot(page, "6-echo");
-  for (let i = 0; i < echo.intro.length; i++) { await sleep(200); await page.keyboard.press("Enter"); }
-  await sleep(250);
-  const q0 = echo.questions[0];
-  await page.keyboard.press(String(((q0.correct + 1) % q0.choices.length) + 1));
-  check("a wrong answer gets a kind correction, not a dead end",
-    await until(page, (want) => document.getElementById("dialog-text").textContent === want, q0.replies[(q0.correct + 1) % q0.choices.length], 4000));
-  await sleep(200);
-  await page.keyboard.press("Enter");
-  for (const q of echo.questions) {
-    await sleep(300);
-    await page.keyboard.press(String(q.correct + 1));
-    await until(page, (want) => document.getElementById("dialog-text").textContent === want, q.replies[q.correct], 4000);
-    await sleep(200);
-    await page.keyboard.press("Enter");
-  }
+  await shot(page, "7-echo");
+  check("the Echo tells who they are, with no menu of answers", (await page.textContent("#dialog-text")) === echo.intro[0] && (await page.locator("#dialog-choices button").count()) === 1);
+  for (let i = 0; i <= echo.intro.length; i++) { await sleep(200); await page.keyboard.press("Enter"); }
+  check("and then asks for help in the world, not in a dialog", !(await dbg(page)).talking);
+  await walk(page, ec.x, ec.z + 9, ec.index);
+  const wrongMem = ec.view.spec.shown.indexOf(2);
+  await walk(page, ec.x + (wrongMem - 1.5) * 4.4, ec.z + 2.6 - Math.abs(wrongMem - 1.5) * 1.3, ec.index);
+  check("a memory walked out of order gets a hint in the Echo's own voice",
+    await until(page, (want) => document.getElementById("say").textContent.includes(want), echo.memory.why, 4000));
+  await walk(page, ec.x, ec.z + 9, ec.index);
+  await helpEcho(ec);
+  await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
+  check("the fifth page wakes a Warden at the gate instead of opening it",
+    /Warden has woken/.test(await page.textContent("#pagecard-more")) && /woke up at the gate/.test(await page.textContent("#pagecard-story")));
   check("helping the Echo remember earns their keepsake", await dismissPage(page) && (await dbg(page)).profile.pages[ec.key]?.title === echo.gift.name, echo.gift.name);
   await walk(page, ec.x, ec.z + 15, ec.index);
 
@@ -214,7 +266,7 @@ try {
       await walk(page, mx.x + Math.cos(a) * 8.2, mx.z + Math.sin(a) * 8.2, mx.index);
       await walk(page, mx.x + Math.cos(a) * 4.5, mx.z + Math.sin(a) * 4.5, mx.index);
     }
-    if (round === mx.view.spec.rounds[0]) await shot(page, "7-paint");
+    if (round === mx.view.spec.rounds[0]) await shot(page, "8-paint");
     await walk(page, mx.x, mx.z + 3.0, mx.index);
     await face(page, mx.x, mx.z);
     await swing(page);
@@ -223,26 +275,60 @@ try {
   check("mixing the right paints gives the statue its colors back", await dismissPage(page) && !!(await dbg(page)).profile.pages[mx.key]);
   await walk(page, mx.x, mx.z + 15, mx.index);
 
-  // ---- the gate ----
+  // ---- the Atlas, then the Warden ----
   let d = await dbg(page);
-  check("five pages open the gate", d.profile.unlocked === 1 && Object.keys(d.profile.pages).length === 5);
+  check("six pages, and the gate is still shut", d.profile.unlocked === 0 && Object.keys(d.profile.pages).length === 6);
   await page.keyboard.press("m");
   await sleep(500);
-  await shot(page, "8-atlas");
-  check("the Atlas keeps the story so far, in order", (await page.locator("#atlas-story p").count()) === 5 && /gate is waking up/.test(await page.locator("#atlas-story p").nth(4).textContent()));
+  await shot(page, "9-atlas");
+  check("the Atlas keeps the story so far, in order", (await page.locator("#atlas-story p").count()) === 6 && /woke up at the gate/.test(await page.locator("#atlas-story p").nth(4).textContent()));
   check("the Atlas lists the pages and what he is getting good at",
-    (await page.locator("#atlas-pages .entry").count()) === 5 && (await page.locator("#atlas-skills .skill").count()) >= 3);
+    (await page.locator("#atlas-pages .entry").count()) === 6 && (await page.locator("#atlas-skills .skill").count()) >= 3);
   await page.keyboard.press("Escape");
+  // stand well back from the gate: the Warden cannot leave it, and arrows reach
+  const post = [d.world.gate.x, d.world.gate.z + 5 + 21];
+  await walk(page, ...post);
+  check("the Warden rises when he comes back with five pages, and the voice in the fog speaks",
+    await until(page, () => window.__wesley.debug().boss && !document.getElementById("bossbar").hidden, null, 8000) && /Tally/.test(await page.textContent("#boss-name")) && /Turn around/.test(await page.textContent("#say")));
+  await sleep(1200);
+  await shot(page, "10-warden");
+  let down = false;
+  let sawShieldBreak = false;
+  for (let i = 0; i < 70 && !down; i++) {
+    const b = (await dbg(page)).boss;
+    if (!b || b.st === 5) { down = true; break; }
+    const me = (await dbg(page)).me;
+    if (Math.hypot(me.x - post[0], me.z - post[1]) > 3) await walk(page, ...post);
+    if (b.shield) {
+      const o = b.orbs.find((x) => !x.out);
+      await face(page, o.x + Math.cos(0) * 0, o.z);
+    } else {
+      sawShieldBreak = true;
+      await face(page, b.x, b.z);
+    }
+    await shoot(page);
+  }
+  check("the right orb breaks its shield", sawShieldBreak);
+  check("the Warden falls to answers and arrows", down || (await until(page, () => { const b = window.__wesley.debug().boss; return !b || b.st === 5; }, null, 5000)));
+  check("the voice in the fog and the spark turn the plot", await until(page, () => window.__wesley.debug().talking && document.getElementById("dialog-who").textContent === "The Gray Keeper", null, 6000));
+  await sleep(300);
+  await shot(page, "11-warden-falls");
+  await page.keyboard.press("Enter");
+  await sleep(300);
+  check("and Ember answers", (await page.textContent("#dialog-who")) === "Ember");
+  await page.keyboard.press("Enter");
+  d = await dbg(page);
+  check("beating the Warden opens the gate", d.profile.unlocked === 1);
   await walk(page, d.world.gate.x, d.world.gate.z + 2.2);
   await until(page, () => !document.getElementById("act").hidden, null, 4000);
   await page.keyboard.press("e");
   await until(page, () => window.__wesley.debug().talking);
   await page.keyboard.press("1");
   check("the gate leads to the next island", await until(page, () => window.__wesley.debug().world.realm === 1, null, 15000), (await dbg(page)).world.name);
-  check("a new island opens with its own chapter", await until(page, () => /Emberwood/.test(document.getElementById("dialog-text").textContent) && document.getElementById("dialog-where").textContent === "Wren's Trail", null, 6000));
+  check("a new island opens with its own chapter", await until(page, () => /Emberwood/.test(document.getElementById("dialog-text").textContent) && document.getElementById("dialog-where").textContent === "The Voice in the Fog", null, 6000));
   for (let i = 0; i < 2; i++) { await sleep(200); await page.keyboard.press("Enter"); }
   await sleep(3400);
-  await shot(page, "9-next-island");
+  await shot(page, "12-next-island");
 
   // ---- a Murk ----
   await until(page, () => window.__wesley.debug().foes.some((f) => f.kind === "murk" && f.st !== 5), null, 8000);
@@ -256,7 +342,7 @@ try {
     if (!near) break;
     if (Math.hypot(near.x - d.me.x, near.z - d.me.z) > 3) await walk(page, near.x + 1.2, near.z + 1.2);
     await swing(page);
-    if (i === 2) await shot(page, "10-murks");
+    if (i === 2) await shot(page, "13-murks");
     beaten = (await dbg(page)).profile.defeated > 0;
   }
   check("the sword beats a Murk", beaten);
@@ -287,8 +373,8 @@ try {
   check("a microphone turned on reaches the other player",
     await until(page, () => [...document.querySelectorAll("#faces video")].some((v) => v.srcObject?.getAudioTracks().some((t) => t.readyState === "live")), null, 15000));
   await sleep(1500);
-  await shot(page, "11-friend-on-camera");
-  await shot(max, "12-tablet");
+  await shot(page, "14-friend-on-camera");
+  await shot(max, "15-tablet");
 
   // ---- no connection ----
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -300,17 +386,17 @@ try {
   await page.click("#cover-play");
   await page.waitForFunction(() => window.__wesley?.debug().world, null, { timeout: 20000 });
   d = await dbg(page);
-  check("offline he keeps his pages and plays alone", Object.keys(d.profile.pages).length === 5 && d.others.length === 0);
-  let st2 = (await dbg(page)).sites.filter((x) => x.kind === "stones")[1];
-  await walk(page, st2.x, st2.z + 9.6, st2.index);
-  st2 = (await dbg(page)).sites.filter((x) => x.kind === "stones")[1];
-  for (let r = 0; r < 5; r++) await walk(page, st2.x + (st2.view.spec.rows[r].correct - 1) * 2.6, st2.z + (2 - r) * 2.6, st2.index);
-  check("a page can be earned with no connection", await dismissPage(page) && Object.keys((await dbg(page)).profile.pages).length === 6);
+  check("offline he keeps his pages and plays alone", Object.keys(d.profile.pages).length === 6 && d.others.length === 0);
+  let ec2 = (await dbg(page)).sites.filter((x) => x.kind === "echo").find((x) => !x.collected);
+  await walk(page, ec2.x, ec2.z + 9, ec2.index);
+  ec2 = (await dbg(page)).sites[ec2.index];
+  await helpEcho(ec2);
+  check("a page can be earned with no connection", await dismissPage(page) && Object.keys((await dbg(page)).profile.pages).length === 7);
   await wes.setOffline(false);
   await page.reload();
   await page.waitForSelector("#cover-play:not([hidden])", { timeout: 15000 });
   const home = await page.evaluate(() => fetch("/api/me").then((r) => r.json()));
-  check("and it comes home when the connection returns", Object.keys(home.profile.pages).length === 6);
+  check("and it comes home when the connection returns", Object.keys(home.profile.pages).length === 7);
 
   // ---- a revoked link ----
   s.admin("revoke", "Cousin Max");
