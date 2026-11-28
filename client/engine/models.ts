@@ -257,3 +257,73 @@ export function makeArrow(): THREE.Group {
   g.add(shaft, tip, fletch, trail);
   return g;
 }
+
+export interface WardenModel {
+  root: THREE.Group;
+  orbs: THREE.Mesh[];
+  /** st: 0 idle, 1 chasing, 2 winding up, 3 slamming, 4 dazed, 5 beaten */
+  pose(st: number, shield: boolean, t: number, dt: number): void;
+}
+
+/** A Warden: a great knot of Hush with a crown, a belt of runes, and a shield while its question stands. */
+export function makeWarden(): WardenModel {
+  const root = new THREE.Group();
+  const bodyM = new THREE.MeshStandardMaterial({ color: 0x2a2144, roughness: 0.45, emissive: 0x2a1060, emissiveIntensity: 0.5 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 16), bodyM);
+  body.position.y = 1.6;
+  body.castShadow = true;
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.14, 6, 24), new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xffa030, emissiveIntensity: 1.4 }));
+  belt.rotation.x = Math.PI / 2;
+  belt.position.y = 1.5;
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xfff6c9 });
+  const eyes: THREE.Mesh[] = [];
+  for (const sx of [-0.55, 0.55]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), eyeM);
+    eye.position.set(sx, 2.15, 1.42);
+    eyes.push(eye);
+    root.add(eye);
+  }
+  const crown = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.3 + (i % 2) * 0.5, 5), bodyM);
+    spike.position.set(Math.cos(a) * 0.95, 3.3, Math.sin(a) * 0.95);
+    spike.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+    crown.add(spike);
+  }
+  const shieldM = new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(2.5, 20, 14), shieldM);
+  shield.position.y = 1.7;
+  root.add(body, belt, crown, shield);
+  const orbs: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffa030, emissiveIntensity: 1.6, roughness: 0.3 }));
+    orb.castShadow = true;
+    orbs.push(orb);
+  }
+  let fade = 0;
+  let rise = 0;
+  return {
+    root,
+    orbs,
+    pose(st, up, t, dt) {
+      rise = Math.min(1, rise + dt * 1.2);
+      fade += ((st === 5 ? 0 : 1) - fade) * Math.min(1, dt * 2.5);
+      root.scale.setScalar(Math.max(0.02, fade) * (0.3 + 0.7 * rise));
+      root.visible = fade > 0.03;
+      const breathe = Math.sin(t * (st === 1 ? 5 : 2.5));
+      body.scale.set(1 + breathe * 0.04, 1 - breathe * 0.05, 1 + breathe * 0.04);
+      if (st === 2) body.scale.multiplyScalar(1.16 + Math.sin(t * 30) * 0.02);
+      body.position.y = st === 3 ? 1.0 : 1.6;
+      crown.rotation.y = t * 0.6;
+      belt.rotation.z = t * 0.8;
+      shield.visible = up;
+      shieldM.opacity = 0.18 + Math.sin(t * 4) * 0.06;
+      // dazed: its eyes go dim and it sags, so he knows this is the moment to strike
+      eyeM.color.setHex(st === 4 ? 0x77708a : st === 2 ? 0xff5b4a : 0xfff6c9);
+      bodyM.emissive.setHex(st === 4 ? 0x7a6aa8 : st === 2 ? 0x7a1030 : 0x2a1060);
+      root.rotation.z = st === 4 ? Math.sin(t * 6) * 0.06 : 0;
+      for (const e of eyes) e.scale.setScalar(st === 4 ? 0.7 : 1);
+    },
+  };
+}

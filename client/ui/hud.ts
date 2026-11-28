@@ -140,6 +140,17 @@ export class Hud {
     if (t.textContent !== text) t.textContent = text;
   }
 
+  /** The Warden's name and how much of it is left; null when there is no Warden. */
+  setBoss(boss: { name: string; title: string; hp: number; max: number } | null): void {
+    $("bossbar").hidden = !boss;
+    if (!boss) return;
+    if ($("boss-name").textContent !== boss.name) {
+      $("boss-name").textContent = boss.name;
+      $("boss-title").textContent = boss.title;
+    }
+    $("boss-hp").style.width = `${Math.max(0, (boss.hp / boss.max) * 100)}%`;
+  }
+
   setNet(text: string | null): void {
     $("net").hidden = !text;
     if (text) $("net").textContent = text;

@@ -158,3 +158,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #cover h1 { font: 700 clamp(30px, 6.500vw, 64px) var(--mono); text-transform: uppercase; margin: 0 0 14px; letter-spacing: 0.2em; color: var(--gold); text-shadow: 0 0 28px rgba(255, 170, 70, 0.6); }
 #cover p { font-size: clamp(16px, 2.400vw, 20px); font-weight: 600; opacity: 0.9; max-width: 30rem; margin: 0 auto 22px; padding: 0 20px; line-height: 1.45; }
 #cover .primary { display: inline-flex; font-size: 22px; padding: 14px 46px; border-radius: 999px; }
+
+#bossbar { position: absolute; left: 50%; bottom: calc(26px + var(--safe-b)); transform: translateX(-50%); width: min(520px, 62vw); text-align: center; pointer-events: none; }
+#bossbar b { font: 700 18px var(--mono); letter-spacing: 0.22em; text-transform: uppercase; color: #ff8a7a; text-shadow: 0 0 14px rgba(255, 90, 70, 0.7), 0 2px 6px #000; }
+#bossbar span { display: block; font: 700 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); margin: 2px 0 6px; text-shadow: 0 2px 4px #000; }
+#bossbar div { height: 12px; border-radius: 3px; background: rgba(8, 10, 18, 0.8); border: 1.500px solid rgba(255, 120, 100, 0.6); overflow: hidden; }
+#bossbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff5a48, #ffb454); transition: width 0.25s; }
+@media (pointer: coarse) { #bossbar { bottom: auto; top: calc(64px + var(--safe-t)); } }

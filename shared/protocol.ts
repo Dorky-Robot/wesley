@@ -50,6 +50,20 @@ export interface EnemyView {
   hp: number;
 }
 
+/** The Warden at the gate: what everyone needs to draw it. */
+export interface BossView {
+  x: number;
+  z: number;
+  yaw: number;
+  hp: number;
+  max: number;
+  /** 0 idle, 1 chasing, 2 winding up a slam, 3 slamming, 4 shield down and dazed, 5 beaten */
+  st: number;
+  shield: boolean;
+  claim: string; // what its shield is asking
+  orbs: Array<{ label: string; out: boolean; x: number; z: number }>;
+}
+
 export interface DropView { id: number; kind: "coin" | "heart"; x: number; z: number }
 
 export interface SiteView { index: number; spec: Spec; state: State; solved: boolean }
@@ -65,8 +79,9 @@ export type ClientMsg =
   | { t: "look"; name: string; hue: number };
 
 export type ServerMsg =
-  | { t: "welcome"; you: string; profile: Profile; seed: number; realm: number; players: PlayerView[]; sites: SiteView[]; enemies: EnemyView[]; drops: DropView[]; online: boolean }
-  | { t: "snap"; players: PlayerView[]; enemies: EnemyView[]; drops: DropView[] }
+  | { t: "welcome"; you: string; profile: Profile; seed: number; realm: number; players: PlayerView[]; sites: SiteView[]; enemies: EnemyView[]; drops: DropView[]; boss: BossView | null; online: boolean }
+  | { t: "snap"; players: PlayerView[]; enemies: EnemyView[]; drops: DropView[]; boss: BossView | null }
+  | { t: "boss"; ev: "wake" | "windup" | "slam" | "stun" | "hit" | "wrong" | "shield" | "down"; x: number; z: number }
   | { t: "join"; player: PlayerView }
   | { t: "leave"; id: string }
   | { t: "site"; site: SiteView }

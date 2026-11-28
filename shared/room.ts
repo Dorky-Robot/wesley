@@ -1,6 +1,6 @@
 import { Rng } from "./rng";
 import { type WorldDef, type SiteDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld } from "./world";
-import { record } from "./curriculum";
+import { type Pick, mathAsk, mathPick, record } from "./curriculum";
 import type { Pack } from "./content";
 import {
   type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
@@ -9,7 +9,7 @@ import {
   cellPos, dip, fountainPos, generate, memoryPos, mixName, pageFor, platePos, recipe, scaleSum, stoneAt, takeStep, targetPos, traceBeam,
 } from "./challenges";
 import {
-  type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
+  type BossView, type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
   ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, SWING_GAP, cleanName,
 } from "./protocol";
 
@@ -50,6 +50,26 @@ interface Enemy extends EnemyView {
   homing: boolean; // walked too far from camp: goes home before it will chase again
 }
 
+interface Boss {
+  x: number;
+  z: number;
+  yaw: number;
+  hp: number;
+  st: number;
+  shield: boolean;
+  pick: Pick;
+  claim: string; // the pick, worded as the shield asks it
+  out: number[];
+  spin: number; // the orbs circle it
+  timer: number;
+  rest: number; // seconds until it may slam again
+  dazedHits: number;
+  alone: number; // seconds with nobody near who needs it
+  tried: Set<string>;
+}
+
+export const BOSS = { hp: 9, perShield: 3, orbit: 3.4, orbR: 0.95, bodyR: 1.9, slamR: 5.2, dazed: 7, leash: 15 };
+
 interface Arrow { id: number; by: string; x: number; z: number; dx: number; dz: number; left: number }
 interface Drop extends DropView { value: number; ttl: number }
 interface SiteRt { def: SiteDef; spec: Spec | null; state: State | null; solved: boolean; solvedFor: number; round: number }
@@ -70,6 +90,7 @@ export class Room {
   private enemies: Enemy[] = [];
   private arrows: Arrow[] = [];
   private drops: Drop[] = [];
+  private boss: Boss | null = null;
   private ids = 1;
   private rng: Rng;
   private snapIn = 0;
@@ -116,6 +137,7 @@ export class Room {
       sites: this.sites.filter((s) => s.spec).map(siteView),
       enemies: this.enemies.map(enemyView),
       drops: this.drops.map(dropView),
+      boss: this.bossView(),
     });
     this.broadcast({ t: "join", player: view(p) }, p.id);
   }
@@ -252,11 +274,8 @@ export class Room {
       let unlocked = false;
       if (first) {
         p.profile.pages[s.def.key] = page;
-        const here = Object.keys(p.profile.pages).filter((k) => k.startsWith(`r${this.realm}s`)).length;
-        if (here >= this.world.pagesToLeave && p.profile.unlocked <= this.realm) {
-          p.profile.unlocked = this.realm + 1;
-          unlocked = true;
-        }
+        // Five pages do not open the gate by themselves any more: they wake its Warden (see stepBoss).
+        unlocked = this.wantsBoss(p) && this.pagesHere(p) === this.world.pagesToLeave;
       } else if (newEcho) {
         // a new person met at a place already restored: their keepsake is kept, it just does not count toward the gate
         p.profile.pages[`x:${newEcho}`] = page;
@@ -380,6 +399,18 @@ export class Room {
       if (e.st === 5 || !inArc(e.x, e.z, SWORD_REACH + (e.kind === "brute" ? 0.5 : 0))) continue;
       this.strike(e, p, 1, fx, fz);
     }
+    const b = this.boss;
+    if (b && b.st !== 5) {
+      if (b.shield) {
+        for (let i = 0; i < b.pick.options.length; i++) {
+          const o = this.orbPos(b, i);
+          if (inArc(o.x, o.z, SWORD_REACH + BOSS.orbR)) {
+            this.strikeOrb(b, i, p);
+            break;
+          }
+        }
+      } else if (inArc(b.x, b.z, SWORD_REACH + BOSS.bodyR)) this.strikeBoss(b, p);
+    }
     for (const s of this.sites) {
       if (!s.spec || !s.state || s.solved) continue;
       if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 2) continue;
@@ -443,6 +474,187 @@ export class Room {
         text: `That is ${got}. ${need.length > 1 ? `Try mixing two paints: one of them is ${need[0]}.` : `I need plain ${r.want}.`}`,
       });
       p.brush = [];
+    }
+  }
+
+  // ---- the Warden at the gate ----
+
+  private pagesHere(p: Player): number {
+    return Object.keys(p.profile.pages).filter((k) => k.startsWith(`r${this.realm}s`)).length;
+  }
+
+  /** Has this player earned the fight, and not yet won it? */
+  private wantsBoss(p: Player): boolean {
+    return p.profile.unlocked <= this.realm && this.pagesHere(p) >= this.world.pagesToLeave;
+  }
+
+  private arena(): { x: number; z: number } {
+    return { x: this.world.gate.x, z: this.world.gate.z + 5 };
+  }
+
+  /** What the shield asks next: the island's own subjects, leaning toward what the nearest fighter knows least. */
+  private bossPick(): { pick: Pick; claim: string } {
+    const a = this.arena();
+    const near = [...this.players.values()].sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0];
+    const mastery = near?.profile.mastery ?? {};
+    if (this.rng.chance(0.6) || this.pack.picks.length === 0) {
+      const pick = mathPick(this.rng, mastery, 3);
+      return { pick, claim: mathAsk(pick) };
+    }
+    const q = this.rng.pick(this.pack.picks);
+    const order = this.rng.shuffle(q.options.map((_, i) => i));
+    return { pick: { skill: q.skill, prompt: q.prompt, why: q.why, options: order.map((i) => q.options[i]!), correct: order.indexOf(q.correct) }, claim: q.prompt };
+  }
+
+  private orbPos(b: Boss, i: number): { x: number; z: number } {
+    const a = b.spin + (i / b.pick.options.length) * Math.PI * 2;
+    return { x: b.x + Math.cos(a) * BOSS.orbit, z: b.z + Math.sin(a) * BOSS.orbit };
+  }
+
+  private bossView(): BossView | null {
+    const b = this.boss;
+    if (!b) return null;
+    return {
+      x: round2(b.x), z: round2(b.z), yaw: round2(b.yaw), hp: b.hp, max: BOSS.hp, st: b.st, shield: b.shield,
+      claim: b.claim,
+      orbs: b.pick.options.map((label, i) => ({ label, out: b.out.includes(i), ...this.orbPos(b, i) })),
+    };
+  }
+
+  private bossEvent(ev: "wake" | "windup" | "slam" | "stun" | "hit" | "wrong" | "shield" | "down"): void {
+    if (this.boss) this.broadcast({ t: "boss", ev, x: round2(this.boss.x), z: round2(this.boss.z) });
+  }
+
+  private raiseShield(b: Boss): void {
+    b.shield = true;
+    Object.assign(b, this.bossPick());
+    b.out = [];
+    b.dazedHits = 0;
+    b.tried.clear();
+    b.st = 1;
+    this.bossEvent("shield");
+  }
+
+  /** A blow or an arrow at an orb. */
+  private strikeOrb(b: Boss, i: number, p: Player): void {
+    if (!b.shield || b.out.includes(i) || b.st === 5) return;
+    const first = !b.tried.has(p.id);
+    b.tried.add(p.id);
+    if (i === b.pick.correct) {
+      if (first) record(p.profile.mastery, b.pick.skill, true);
+      b.shield = false;
+      b.st = 4;
+      b.timer = BOSS.dazed;
+      this.bossEvent("stun");
+    } else {
+      if (first) record(p.profile.mastery, b.pick.skill, false);
+      b.out.push(i);
+      p.send({ t: "say", site: -1, text: b.pick.why, good: false });
+      this.bossEvent("wrong");
+      // a wrong orb makes it angry at once
+      if (b.st !== 2 && b.st !== 3) {
+        b.st = 2;
+        b.timer = 0.9;
+        this.bossEvent("windup");
+      }
+    }
+    this.dirty.add(p.id);
+  }
+
+  private strikeBoss(b: Boss, p: Player): void {
+    if (b.shield || b.st !== 4) return;
+    b.hp--;
+    b.dazedHits++;
+    this.bossEvent("hit");
+    if (b.hp <= 0) return this.bossDown(b);
+    if (b.dazedHits >= BOSS.perShield) this.raiseShield(b);
+  }
+
+  private bossDown(b: Boss): void {
+    b.st = 5;
+    b.timer = 4;
+    b.shield = false;
+    this.bossEvent("down");
+    for (const p of this.players.values()) {
+      if (!this.wantsBoss(p) || Math.hypot(p.x - b.x, p.z - b.z) > 45) continue;
+      p.profile.unlocked = this.realm + 1;
+      p.profile.coins += 25;
+      p.hp = MAX_HP;
+      this.touch(p);
+      this.hooks.save(p.profile);
+    }
+  }
+
+  private stepBoss(dt: number): void {
+    const a = this.arena();
+    const fighters = [...this.players.values()].filter((p) => this.wantsBoss(p) && Math.hypot(p.x - a.x, p.z - a.z) < 55);
+    let b = this.boss;
+    if (!b) {
+      // it rises when someone who has earned the fight comes back toward the gate
+      if (!fighters.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < 26)) return;
+      b = this.boss = {
+        x: a.x, z: a.z, yaw: Math.PI, hp: BOSS.hp, st: 1, shield: true, ...this.bossPick(), out: [], spin: 0,
+        timer: 0, rest: 3, dazedHits: 0, alone: 0, tried: new Set(),
+      };
+      this.bossEvent("wake");
+      return;
+    }
+    b.spin += dt * 0.55;
+    if (b.st === 5) {
+      b.timer -= dt;
+      if (b.timer <= 0) this.boss = null;
+      return;
+    }
+    b.alone = fighters.length ? 0 : b.alone + dt;
+    if (b.alone > 20) {
+      this.boss = null;
+      return;
+    }
+    b.rest = Math.max(0, b.rest - dt);
+    const all = [...this.players.values()];
+    const target = all.sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
+    if (b.st === 4) {
+      b.timer -= dt;
+      if (b.timer <= 0) this.raiseShield(b);
+      return;
+    }
+    if (b.st === 2) {
+      b.timer -= dt;
+      if (b.timer <= 0) {
+        b.st = 3;
+        b.timer = 0.5;
+        b.rest = 4.5;
+        this.bossEvent("slam");
+        for (const p of all) {
+          if (Math.hypot(p.x - b.x, p.z - b.z) < BOSS.slamR && p.safe <= 0) this.hurtBy(p, 1, b.x, b.z);
+        }
+      }
+      return;
+    }
+    if (b.st === 3) {
+      b.timer -= dt;
+      if (b.timer <= 0) b.st = 1;
+      return;
+    }
+    if (!target) return;
+    const dx = target.x - b.x;
+    const dz = target.z - b.z;
+    const d = Math.hypot(dx, dz);
+    b.yaw = Math.atan2(dx, dz);
+    if (d < BOSS.slamR - 1.2 && b.rest <= 0) {
+      b.st = 2;
+      b.timer = 1.0;
+      this.bossEvent("windup");
+      return;
+    }
+    // it lumbers after whoever is nearest, but never far from its gate
+    if (d > 2.6) {
+      const nx = b.x + (dx / d) * 2.3 * dt;
+      const nz = b.z + (dz / d) * 2.3 * dt;
+      if (Math.hypot(nx - a.x, nz - a.z) < BOSS.leash) {
+        b.x = nx;
+        b.z = nz;
+      }
     }
   }
 
@@ -583,6 +795,10 @@ export class Room {
   }
 
   private hurt(p: Player, dmg: number, from: Enemy): void {
+    this.hurtBy(p, dmg, from.x, from.z);
+  }
+
+  private hurtBy(p: Player, dmg: number, fx: number, fz: number): void {
     p.hp = Math.max(0, p.hp - dmg);
     p.safe = 1.1;
     if (p.hp <= 0) {
@@ -596,7 +812,7 @@ export class Room {
       p.send({ t: "zap", x: p.x, z: p.z, why: "fainted" });
       return;
     }
-    p.send({ t: "hurt", hp: p.hp, x: round2(from.x), z: round2(from.z) });
+    p.send({ t: "hurt", hp: p.hp, x: round2(fx), z: round2(fz) });
   }
 
   private stepArrows(dt: number): void {
@@ -619,6 +835,24 @@ export class Room {
           }
         }
         if (hit) break;
+        const b = this.boss;
+        if (b && b.st !== 5 && p) {
+          if (b.shield) {
+            for (let i = 0; i < b.pick.options.length && !hit; i++) {
+              const o = this.orbPos(b, i);
+              if (!b.out.includes(i) && Math.hypot(o.x - a.x, o.z - a.z) < BOSS.orbR) {
+                this.strikeOrb(b, i, p);
+                hit = true;
+              }
+            }
+            // the shield itself stops arrows that find no orb
+            if (!hit && Math.hypot(b.x - a.x, b.z - a.z) < BOSS.bodyR) hit = true;
+          } else if (Math.hypot(b.x - a.x, b.z - a.z) < BOSS.bodyR) {
+            this.strikeBoss(b, p);
+            hit = true;
+          }
+          if (hit) break;
+        }
         if (heightAt(this.world, a.x, a.z) > heightAt(this.world, a.x - a.dx, a.z - a.dz) + 1.4) hit = true;
         for (const s of this.sites) {
           if (hit || !s.spec || !s.state || s.solved || !p) continue;
@@ -679,6 +913,7 @@ export class Room {
     }
     for (const s of this.sites) if (s.solved) s.solvedFor += dt;
     for (const e of this.enemies) this.stepEnemy(e, dt);
+    this.stepBoss(dt);
     this.stepArrows(dt);
     for (const d of this.drops) d.ttl -= dt;
     this.drops = this.drops.filter((d) => d.ttl > 0);
@@ -692,6 +927,7 @@ export class Room {
         players: [...this.players.values()].map(view),
         enemies: this.enemies.map(enemyView),
         drops: this.drops.map(dropView),
+        boss: this.bossView(),
       };
       this.broadcast(msg);
     }

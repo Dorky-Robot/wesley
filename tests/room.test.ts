@@ -258,6 +258,67 @@ describe("a room", () => {
   });
 });
 
+describe("the Warden", () => {
+  it("wakes at the gate after five pages, falls to right answers and a sword, and only then opens the gate", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 9);
+    const profile = newProfile("wes", "Wesley");
+    for (let i = 0; i < 5; i++) profile.pages[`r0s${i}`] = { title: "t", subject: "math", fact: "f" };
+    const got: ServerMsg[] = [];
+    room.join(profile, (m) => got.push(m));
+    const boss = () => {
+      const snap = [...got].reverse().find((m) => m.t === "snap");
+      return snap?.t === "snap" ? snap.boss : null;
+    };
+    const run = (sec: number) => { for (let i = 0; i < sec * 20; i++) room.tick(0.05); };
+    const wait = (ms: number) => { const until = Date.now() + ms; while (Date.now() < until); };
+    run(0.5);
+    expect(boss(), "the Warden rises when he is near the gate with five pages").toBeTruthy();
+    expect(profile.unlocked).toBe(0);
+    expect(got.some((m) => m.t === "boss" && m.ev === "wake")).toBe(true);
+    const at = (x: number, z: number, yaw: number) => room.handle("wes", { t: "move", x, z, yaw, anim: 0 });
+    let guard = 0;
+    while (boss() && boss()!.st !== 5 && guard++ < 40) {
+      const b = boss()!;
+      if (b.shield) {
+        // shoot the orb that answers the shield: find it the way the room knows it
+        const pick = (room as unknown as { boss: { pick: { correct: number }; out: number[] } }).boss.pick;
+        if (guard === 1) {
+          // first, a wrong orb: it goes dark, he is told why, and the Warden winds up
+          const wrong = (pick.correct + 1) % b.orbs.length;
+          const o = boss()!.orbs[wrong]!;
+          at(o.x + 1.2, o.z, Math.atan2(-1, 0));
+          wait(280);
+          room.handle("wes", { t: "swing", x: o.x + 1.2, z: o.z, yaw: Math.atan2(-1, 0) });
+          run(0.1);
+          expect(boss()!.orbs[wrong]!.out).toBe(true);
+          expect(got.some((m) => m.t === "say" && !m.good)).toBe(true);
+          expect(got.some((m) => m.t === "boss" && m.ev === "windup")).toBe(true);
+          run(2);
+        }
+        const o = boss()!.orbs[pick.correct]!;
+        at(o.x + 1.2, o.z, Math.atan2(-1, 0));
+        wait(280);
+        room.handle("wes", { t: "swing", x: o.x + 1.2, z: o.z, yaw: Math.atan2(-1, 0) });
+        run(0.1);
+        expect(boss()!.shield, "the right orb breaks the shield").toBe(false);
+      } else {
+        at(b.x + 2.5, b.z, Math.atan2(-1, 0));
+        wait(280);
+        room.handle("wes", { t: "swing", x: b.x + 2.5, z: b.z, yaw: Math.atan2(-1, 0) });
+        run(0.1);
+      }
+    }
+    expect(got.some((m) => m.t === "boss" && m.ev === "down")).toBe(true);
+    expect(profile.unlocked).toBe(1);
+    expect(profile.coins).toBe(25);
+    run(5);
+    expect(boss()).toBeNull();
+    // and it does not come back for someone who has already won
+    run(2);
+    expect(boss()).toBeNull();
+  });
+});
+
 describe("the hub", () => {
   it("keeps the gate shut until five pages are found, then lets the player through", () => {
     const saved: Profile[] = [];
