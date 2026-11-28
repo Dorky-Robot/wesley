@@ -15,10 +15,26 @@ export interface Profile {
   realm: number; // where they are
   unlocked: number; // the furthest realm they may travel to
   defeated: number;
+  xp: number;
   updated: number;
 }
 
-export const MAX_HP = 6; // three hearts, in halves
+export const MAX_HP = 6; // three hearts, in halves: what a new Mapkeeper starts with
+
+/** Killing things makes him stronger: the level a pile of experience is worth. */
+export function levelOf(xp: number): number {
+  let n = 1;
+  while (xp >= 15 * (n + 1) * n) n++;
+  return n;
+}
+/** how much experience the next level takes in all */
+export const xpFor = (level: number): number => 15 * level * (level - 1);
+/** a heart more every second level */
+export const maxHpAt = (level: number): number => Math.min(14, MAX_HP + 2 * Math.floor((level - 1) / 2));
+/** a harder blow at levels 4 and 8 */
+export const blowAt = (level: number): number => 1 + (level >= 4 ? 1 : 0) + (level >= 8 ? 1 : 0);
+/** three arrows at once from level 3 */
+export const volleyAt = (level: number): number => (level >= 3 ? 3 : 1);
 export const ARROW_SPEED = 30;
 export const ARROW_RANGE = 34;
 export const SHOT_GAP = 0.38; // seconds between arrows
@@ -35,6 +51,8 @@ export interface PlayerView {
   yaw: number;
   anim: number;
   hp: number;
+  max: number;
+  level: number;
   brush: string[];
   cam: boolean;
   mic: boolean;
@@ -42,7 +60,7 @@ export interface PlayerView {
 
 export interface EnemyView {
   id: number;
-  kind: "murk" | "brute";
+  kind: "mote" | "murk" | "brute";
   x: number;
   z: number;
   yaw: number;
@@ -97,11 +115,12 @@ export type ServerMsg =
   | { t: "profile"; profile: Profile }
   | { t: "chat"; from: string; name: string; text: string }
   | { t: "rtc"; from: string; data: unknown }
+  | { t: "level"; level: number }
   | { t: "full" }
   | { t: "bye"; why: "elsewhere" | "revoked" };
 
 export function newProfile(id: string, name: string): Profile {
-  return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, updated: Date.now() };
+  return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, xp: 0, updated: Date.now() };
 }
 
 export function cleanName(name: unknown): string {
@@ -125,5 +144,6 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     echoes: [...new Set([...a.echoes, ...b.echoes])],
     unlocked: Math.max(a.unlocked, b.unlocked),
     defeated: Math.max(a.defeated, b.defeated),
+    xp: Math.max(a.xp ?? 0, b.xp ?? 0),
   };
 }

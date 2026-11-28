@@ -1,16 +1,16 @@
 import { Rng } from "./rng";
-import { type WorldDef, type SiteDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld } from "./world";
+import { type WorldDef, type SiteDef, ROOM_HALF, SITE_RADIUS, generateWorld, moveOnWorld, walkable } from "./world";
 import { type Pick, mathAsk, mathPick, record } from "./curriculum";
 import type { Pack } from "./content";
 import {
   type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
   type ScaleSpec, type ScaleState, type Spec, type State, type StonesSpec, type StonesState,
-  ECHO, MIRRORS, MIXING, SCALE, STONES, TARGETS,
-  cellPos, dip, fountainPos, generate, memoryPos, mixName, pageFor, platePos, recipe, scaleSum, stoneAt, takeStep, targetPos, traceBeam,
+  ECHO, FLOW, MIRRORS, MIXING, SCALE, STONES, TARGETS,
+  type FlowSpec, type FlowState, dip, flowFault, flowPos, fountainPos, generate, memoryPos, mixName, pageFor, platePos, recipe, scaleSum, stoneAt, takeStep, targetPos, traceBeam,
 } from "./challenges";
 import {
   type BossView, type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
-  ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, SWING_GAP, cleanName,
+  ARROW_RANGE, ARROW_SPEED, Anim, SHOT_GAP, SWING_GAP, blowAt, cleanName, levelOf, maxHpAt, volleyAt,
 } from "./protocol";
 
 // A room is one realm with the people in it: it owns the Murks, the
@@ -69,7 +69,7 @@ interface Boss {
   helpers: Set<string>; // friends who joined the fight by striking it: fair game for a slam
 }
 
-export const BOSS = { hp: 9, perShield: 3, orbit: 3.4, orbR: 0.95, bodyR: 1.9, slamR: 5.2, dazed: 7, leash: 15 };
+export const BOSS = { hp: 9, perShield: 3, orbit: 3.4, orbR: 0.95, bodyR: 1.9, slamR: 5.2, dazed: 7, leash: 11 };
 
 interface Arrow { id: number; by: string; x: number; z: number; dx: number; dz: number; left: number }
 interface Drop extends DropView { value: number; ttl: number }
@@ -81,6 +81,13 @@ export interface RoomHooks {
 }
 
 const SWORD_REACH = 2.7;
+/** how near a living monster keeps a room's mechanism asleep */
+export const LOCK_WAKES = 20;
+const KIND = {
+  mote: { hp: 1, speed: 4.5, reach: 1.5, hurt: 1, windup: 0.4, sees: 14, body: 0.6, xp: 2 },
+  murk: { hp: 2, speed: 3.5, reach: 1.8, hurt: 1, windup: 0.5, sees: 13, body: 0.95, xp: 4 },
+  brute: { hp: 6, speed: 2.7, reach: 2.3, hurt: 2, windup: 0.75, sees: 16, body: 1.3, xp: 12 },
+} as const;
 const WAKE = 48; // a site is generated when someone comes this close
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -102,18 +109,24 @@ export class Room {
     this.world = generateWorld(seed, realm);
     this.rng = new Rng(rngSeed >>> 0);
     this.sites = this.world.sites.map((def) => ({ def, spec: null, state: null, solved: false, solvedFor: 0, round: 0 }));
+    // Packs: mostly motes, which fall to one blow and come in swarms; Murks among them; a brute leads the big ones.
     this.world.camps.forEach((c, ci) => {
       for (let n = 0; n < c.count; n++) {
         const a = (n / c.count) * Math.PI * 2;
-        const kind = n === 0 && c.count >= 4 ? "brute" : "murk";
-        const hx = c.x + Math.cos(a) * 2.5;
-        const hz = c.z + Math.sin(a) * 2.5;
+        const kind: Enemy["kind"] = n === 0 && c.count >= 4 && ci % 3 === 0 ? "brute" : n % 3 === 1 ? "murk" : "mote";
+        const hx = c.x + Math.cos(a) * 2.6;
+        const hz = c.z + Math.sin(a) * 2.6;
         this.enemies.push({
-          id: this.ids++, kind, x: hx, z: hz, yaw: a, st: 0, hp: kind === "brute" ? 5 : 2,
+          id: this.ids++, kind, x: hx, z: hz, yaw: a, st: 0, hp: this.toughness(kind),
           camp: ci, hx, hz, timer: this.rng.range(0, 2), target: "", vx: 0, vz: 0, deadFor: 0, homing: false,
         });
       }
     });
+  }
+
+  /** How many blows each kind takes; everything is a little tougher two levels further down. */
+  private toughness(kind: Enemy["kind"]): number {
+    return KIND[kind].hp + Math.floor(this.realm / 2);
   }
 
   get empty(): boolean {
@@ -127,7 +140,7 @@ export class Room {
     const p: Player = {
       id: profile.id, profile, send,
       x: w.spawn.x + this.rng.range(-2, 2), z: w.spawn.z + 4 + this.rng.range(-1, 1), yaw: Math.PI, anim: 0,
-      hp: MAX_HP, brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(),
+      hp: maxHpAt(levelOf(profile.xp ?? 0)), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(),
     };
     profile.realm = this.realm;
     this.players.set(p.id, p);
@@ -192,9 +205,14 @@ export class Room {
         const now = Date.now();
         if (now - p.shotAt < SHOT_GAP * 1000 || !Number.isFinite(msg.yaw)) return;
         p.shotAt = now;
-        const a: Arrow = { id: this.ids++, by: p.id, x: p.x, z: p.z, dx: Math.sin(msg.yaw), dz: Math.cos(msg.yaw), left: ARROW_RANGE };
-        this.arrows.push(a);
-        this.broadcast({ t: "arrow", id: a.id, by: p.id, x: round2(a.x), z: round2(a.z), yaw: msg.yaw });
+        // from level 3 he looses three at once, fanned out
+        const n = volleyAt(this.level(p));
+        for (let k = 0; k < n; k++) {
+          const yaw = msg.yaw + (k - (n - 1) / 2) * 0.2;
+          const a: Arrow = { id: this.ids++, by: p.id, x: p.x, z: p.z, dx: Math.sin(yaw), dz: Math.cos(yaw), left: ARROW_RANGE };
+          this.arrows.push(a);
+          this.broadcast({ t: "arrow", id: a.id, by: p.id, x: round2(a.x), z: round2(a.z), yaw });
+        }
         return;
       }
       case "chat": {
@@ -284,17 +302,26 @@ export class Room {
       const fresh = first || !!newEcho;
       const coins = fresh ? 10 : 4;
       p.profile.coins += coins;
-      p.hp = MAX_HP;
+      p.hp = this.maxHp(p);
       p.send({ t: "page", key: s.def.key, page, first: fresh, coins, unlocked });
       this.touch(p);
       this.hooks.save(p.profile); // a page is never left waiting for the next timed save
     }
   }
 
+  /**
+   * A mechanism sleeps while anything is still alive in its room: a fight should not
+   * break stones or flip plates under his feet, and nobody can think with Murks on them.
+   */
+  private asleep(s: SiteRt): boolean {
+    return this.enemies.some((e) => e.st !== 5 && Math.hypot(e.x - s.def.x, e.z - s.def.z) < LOCK_WAKES);
+  }
+
   private stepSites(p: Player): void {
     for (const s of this.sites) {
       if (!s.spec || !s.state || s.solved) continue;
       if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS) continue;
+      if (this.asleep(s)) continue;
       const l = this.local(s, p.x, p.z);
       // which stone, plate or fountain is he standing on? Things happen on stepping on, not on standing.
       const on = (key: string): boolean => {
@@ -362,6 +389,25 @@ export class Room {
           this.count(p, s, "sum", spec.skill, false);
           p.send({ t: "say", site: s.def.index, text: `That makes ${sum}, which is ${sum - spec.target} too many. Step on a lit stone again to put it out.`, good: false });
         }
+      } else if (s.spec.kind === "flow") {
+        const spec = s.spec as FlowSpec;
+        const st = s.state as FlowState;
+        const i = nearest(spec.seconds, (k) => flowPos(k, spec.seconds), FLOW.touch);
+        if (!on(i >= 0 ? `second${i}` : "")) continue;
+        // each step on a second's stone makes the cart one faster in that second; past the top it starts over
+        st.bars[i] = st.bars[i]! >= spec.max ? 0 : st.bars[i]! + 1;
+        this.changed(s);
+        const fault = flowFault(spec, st.bars);
+        const total = st.bars.reduce((a, b) => a + b, 0);
+        if (!fault) {
+          this.count(p, s, "flow", "calc.accumulate", true);
+          this.solve(s);
+        } else if (fault === "long") {
+          this.count(p, s, "flow", "calc.accumulate", false);
+          p.send({ t: "say", site: s.def.index, text: `That plan rolls ${total} steps, ${total - spec.gap} too far. Step on a stone until it comes back around to zero.`, good: false });
+        } else if (fault === "jump") {
+          p.send({ t: "say", site: s.def.index, text: `That adds up to ${spec.gap}, but nothing changes speed all at once. The cart starts from rest and can only speed up or slow down by 1 each second.`, good: false });
+        }
       } else if (s.spec.kind === "echo") {
         const spec = s.spec as EchoSpec;
         const i = nearest(spec.shown.length, memoryPos, ECHO.touch);
@@ -404,8 +450,8 @@ export class Room {
       return d < reach && (d < 0.9 || (dx * fx + dz * fz) / d > 0.2);
     };
     for (const e of this.enemies) {
-      if (e.st === 5 || !inArc(e.x, e.z, SWORD_REACH + (e.kind === "brute" ? 0.5 : 0))) continue;
-      this.strike(e, p, 1, fx, fz);
+      if (e.st === 5 || !inArc(e.x, e.z, SWORD_REACH + KIND[e.kind].body - 0.8)) continue;
+      this.strike(e, p, blowAt(this.level(p)), fx, fz);
     }
     const b = this.boss;
     if (b && b.st !== 5) {
@@ -422,13 +468,11 @@ export class Room {
     for (const s of this.sites) {
       if (!s.spec || !s.state || s.solved) continue;
       if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 2) continue;
+      if (this.asleep(s)) continue;
       const hit = (lx: number, lz: number, reach: number) => inArc(s.def.x + lx, s.def.z + lz, reach);
       if (s.spec.kind === "mirrors") {
         const spec = s.spec as MirrorsSpec;
-        const i = spec.mirrors.findIndex((m) => {
-          const c = cellPos(spec.n, m.i, m.j);
-          return hit(c.x, c.z, 2.3);
-        });
+        const i = spec.mirrors.findIndex((m) => hit(m.x, m.z, 2.6));
         if (i >= 0) this.flipMirror(s, i, p);
       } else if (s.spec.kind === "targets") {
         const spec = s.spec as OrderSpec;
@@ -445,10 +489,11 @@ export class Room {
     }
   }
 
+  /** A blow turns a mirror one step. */
   private flipMirror(s: SiteRt, i: number, p: Player): void {
     const spec = s.spec as MirrorsSpec;
     const st = s.state as MirrorsState;
-    st.orient[i] = 1 - st.orient[i]!;
+    st.turn[i] = (st.turn[i]! + 1) % (180 / MIRRORS.step);
     this.changed(s);
     if (traceBeam(spec, st).hit) {
       this.count(p, s, "solve", "sci.light", true);
@@ -485,6 +530,26 @@ export class Room {
     }
   }
 
+  // ---- growing stronger ----
+
+  private level(p: Player): number {
+    return levelOf(p.profile.xp ?? 0);
+  }
+  private maxHp(p: Player): number {
+    return maxHpAt(this.level(p));
+  }
+  private earn(p: Player, xp: number): void {
+    const before = this.level(p);
+    p.profile.xp = (p.profile.xp ?? 0) + xp;
+    this.dirty.add(p.id);
+    const now = this.level(p);
+    if (now > before) {
+      p.hp = this.maxHp(p);
+      p.send({ t: "level", level: now });
+      this.touch(p);
+    }
+  }
+
   // ---- the Warden at the gate ----
 
   private pagesHere(p: Player): number {
@@ -497,7 +562,7 @@ export class Room {
   }
 
   private arena(): { x: number; z: number } {
-    return { x: this.world.gate.x, z: this.world.gate.z + 5 };
+    return this.world.arena;
   }
 
   /** What the shield asks next: the island's own subjects, leaning toward what the nearest fighter knows least. */
@@ -588,7 +653,8 @@ export class Room {
       if (!this.wantsBoss(p) || Math.hypot(p.x - b.x, p.z - b.z) > 45) continue;
       p.profile.unlocked = this.realm + 1;
       p.profile.coins += 25;
-      p.hp = MAX_HP;
+      this.earn(p, 60);
+      p.hp = this.maxHp(p);
       this.touch(p);
       this.hooks.save(p.profile);
     }
@@ -680,10 +746,10 @@ export class Room {
       e.st = 5;
       e.deadFor = 0;
       p.profile.defeated++;
-      this.dirty.add(p.id);
+      this.earn(p, KIND[e.kind].xp);
       const roll = this.rng.float();
-      if (roll < 0.3 && [...this.players.values()].some((q) => q.hp < MAX_HP)) this.drop("heart", e.x, e.z, 2);
-      else if (roll < 0.9) this.drop("coin", e.x, e.z, e.kind === "brute" ? 5 : this.rng.int(1, 3));
+      if (roll < 0.22 && [...this.players.values()].some((q) => q.hp < this.maxHp(q))) this.drop("heart", e.x, e.z, 2);
+      else if (roll < 0.8) this.drop("coin", e.x, e.z, e.kind === "brute" ? 5 : this.rng.int(1, 3));
     } else {
       e.st = 4;
       e.timer = 0.3;
@@ -695,11 +761,10 @@ export class Room {
     this.drops.push({ id: this.ids++, kind, x: round2(x), z: round2(z), value, ttl: 40 });
   }
 
-  /** Murks keep out of the village and out of every site: thinking places are calm. */
+  /** Only the camp is safe: the fire keeps them out. Everywhere else they come for him. */
   private calm(x: number, z: number): boolean {
     const w = this.world;
-    if (Math.hypot(w.spawn.x - x, w.spawn.z - z) < 21) return true;
-    return w.sites.some((s) => Math.hypot(s.x - x, s.z - z) < SITE_RADIUS + 1.5);
+    return Math.abs(w.spawn.x - x) < ROOM_HALF + 2 && Math.abs(w.spawn.z - z) < ROOM_HALF + 2;
   }
 
   private stepEnemy(e: Enemy, dt: number): void {
@@ -707,7 +772,7 @@ export class Room {
       e.deadFor += dt;
       if (e.deadFor > 45 && ![...this.players.values()].some((p) => Math.hypot(p.x - e.hx, p.z - e.hz) < 36)) {
         e.st = 0;
-        e.hp = e.kind === "brute" ? 5 : 2;
+        e.hp = this.toughness(e.kind);
         e.x = e.hx;
         e.z = e.hz;
       }
@@ -732,7 +797,7 @@ export class Room {
     }
     if (e.homing && Math.hypot(e.x - e.hx, e.z - e.hz) < 6) e.homing = false;
     let target: Player | undefined = e.homing ? undefined : this.players.get(e.target);
-    let best = e.kind === "brute" ? 16 : 13;
+    let best: number = KIND[e.kind].sees;
     if (!e.homing && (!target || target.hp <= 0)) {
       target = undefined;
       for (const p of this.players.values()) {
@@ -744,8 +809,8 @@ export class Room {
       }
       e.target = target?.id ?? "";
     }
-    const speed = e.kind === "brute" ? 2.7 : 3.5;
-    const reach = e.kind === "brute" ? 2.3 : 1.8;
+    const speed = KIND[e.kind].speed;
+    const reach = KIND[e.kind].reach;
     const goTo = (x: number, z: number, sp: number) => {
       const dx = x - e.x;
       const dz = z - e.z;
@@ -773,7 +838,7 @@ export class Room {
         if (e.timer <= 0) {
           e.st = 3;
           e.timer = 0.9;
-          if (d < reach + 0.7 && target.safe <= 0 && target.hp > 0) this.hurt(target, e.kind === "brute" ? 2 : 1, e);
+          if (d < reach + 0.7 && target.safe <= 0 && target.hp > 0) this.hurt(target, KIND[e.kind].hurt, e);
         }
         return;
       }
@@ -785,7 +850,7 @@ export class Room {
       e.st = 1;
       if (d < reach) {
         e.st = 2;
-        e.timer = e.kind === "brute" ? 0.75 : 0.5;
+        e.timer = KIND[e.kind].windup;
         e.yaw = Math.atan2(target.x - e.x, target.z - e.z);
       } else goTo(target.x, target.z, speed);
       return;
@@ -813,11 +878,21 @@ export class Room {
     p.safe = 1.1;
     if (p.hp <= 0) {
       // Fainting costs nothing but the walk back: this is a game for learning.
+      // He wakes at the nearest place he has already put right, or at the camp fire.
       const w = this.world;
-      p.hp = MAX_HP;
-      p.x = w.spawn.x;
-      p.z = w.spawn.z + 4;
-      p.safe = 3;
+      let back = { x: w.spawn.x, z: w.spawn.z + 4 };
+      let near = Infinity;
+      for (const s of w.sites) {
+        const d = Math.hypot(s.x - p.x, s.z - p.z);
+        if (p.profile.pages[s.key] && d < near) {
+          near = d;
+          back = { x: s.x, z: s.z + SITE_RADIUS - 2 };
+        }
+      }
+      p.hp = this.maxHp(p);
+      p.x = back.x;
+      p.z = back.z;
+      p.safe = 4;
       p.brush = [];
       p.send({ t: "zap", x: p.x, z: p.z, why: "fainted" });
       return;
@@ -838,8 +913,8 @@ export class Room {
         const p = this.players.get(a.by);
         for (const e of this.enemies) {
           if (e.st === 5) continue;
-          if (Math.hypot(e.x - a.x, e.z - a.z) < (e.kind === "brute" ? 1.3 : 0.95)) {
-            if (p) this.strike(e, p, 1, a.dx * 0.5, a.dz * 0.5);
+          if (Math.hypot(e.x - a.x, e.z - a.z) < KIND[e.kind].body) {
+            if (p) this.strike(e, p, blowAt(this.level(p)), a.dx * 0.5, a.dz * 0.5);
             hit = true;
             break;
           }
@@ -863,10 +938,10 @@ export class Room {
           }
           if (hit) break;
         }
-        if (heightAt(this.world, a.x, a.z) > heightAt(this.world, a.x - a.dx, a.z - a.dz) + 1.4) hit = true;
+        if (!walkable(this.world, a.x, a.z)) hit = true; // walls stop arrows
         for (const s of this.sites) {
           if (hit || !s.spec || !s.state || s.solved || !p) continue;
-          if (Math.hypot(s.def.x - a.x, s.def.z - a.z) > SITE_RADIUS + 2) continue;
+          if (Math.hypot(s.def.x - a.x, s.def.z - a.z) > SITE_RADIUS + 2 || this.asleep(s)) continue;
           const lx = a.x - s.def.x;
           const lz = a.z - s.def.z;
           if (s.spec.kind === "targets") {
@@ -880,11 +955,7 @@ export class Room {
               }
             }
           } else if (s.spec.kind === "mirrors") {
-            const spec = s.spec;
-            const i = spec.mirrors.findIndex((m) => {
-              const c = cellPos(spec.n, m.i, m.j);
-              return Math.hypot(c.x - lx, c.z - lz) < MIRRORS.radius;
-            });
+            const i = s.spec.mirrors.findIndex((m) => Math.hypot(m.x - lx, m.z - lz) < MIRRORS.half);
             if (i >= 0) {
               this.flipMirror(s, i, p);
               hit = true;
@@ -915,7 +986,7 @@ export class Room {
         if (d.ttl > 0 && Math.hypot(d.x - p.x, d.z - p.z) < 1.5) {
           d.ttl = 0;
           if (d.kind === "coin") p.profile.coins += d.value;
-          else p.hp = Math.min(MAX_HP, p.hp + d.value);
+          else p.hp = Math.min(this.maxHp(p), p.hp + d.value);
           p.send({ t: "pickup", kind: d.kind, x: d.x, z: d.z });
           this.touch(p);
         }
@@ -956,7 +1027,7 @@ export class Room {
 function view(p: Player): PlayerView {
   return {
     id: p.id, name: p.profile.name, hue: p.profile.hue, x: round2(p.x), z: round2(p.z), yaw: round2(p.yaw),
-    anim: p.anim, hp: p.hp, brush: p.brush, cam: p.cam, mic: p.mic,
+    anim: p.anim, hp: p.hp, max: maxHpAt(levelOf(p.profile.xp ?? 0)), level: levelOf(p.profile.xp ?? 0), brush: p.brush, cam: p.cam, mic: p.mic,
   };
 }
 function enemyView(e: Enemy): EnemyView {

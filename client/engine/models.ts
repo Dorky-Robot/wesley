@@ -161,10 +161,11 @@ export interface Murk {
 }
 
 /** A Murk: a blob of the Hush's gray fog with two pale eyes. */
-export function makeMurk(kind: "murk" | "brute"): Murk {
+export function makeMurk(kind: "mote" | "murk" | "brute"): Murk {
   const root = new THREE.Group();
   const big = kind === "brute";
-  const bodyM = new THREE.MeshStandardMaterial({ color: big ? 0x3b2f52 : 0x55476e, roughness: 0.4, emissive: 0x150b25 });
+  const small = kind === "mote";
+  const bodyM = new THREE.MeshStandardMaterial({ color: big ? 0x3b2f52 : small ? 0x6a6f8c : 0x55476e, roughness: 0.4, emissive: 0x150b25 });
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 14), bodyM);
   body.position.y = 0.62;
   body.castShadow = true;
@@ -184,9 +185,9 @@ export function makeMurk(kind: "murk" | "brute"): Murk {
     root.add(w);
   }
   root.add(body);
-  root.scale.setScalar(big ? 1.65 : 1);
+  const baseScale = big ? 1.65 : small ? 0.58 : 1;
+  root.scale.setScalar(baseScale);
   let fade = 1;
-  const baseScale = big ? 1.65 : 1;
   return {
     root,
     pose(st, t, dt) {
