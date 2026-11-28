@@ -16,7 +16,7 @@ const DATA = resolve(process.env.WESLEY_DATA ?? ".data");
 const WEB = resolve(process.env.WESLEY_WEB ?? "dist/web");
 const CONTENT = resolve(process.env.WESLEY_CONTENT ?? "content");
 const SEED = Number(process.env.WESLEY_SEED ?? 20261128);
-const VERSION = process.env.WESLEY_VERSION ?? "dev";
+const VERSION = process.env.WESLEY_VERSION ?? (existsSync(join(import.meta.dirname, "VERSION")) ? readFileSync(join(import.meta.dirname, "VERSION"), "utf8").trim() : "dev");
 const COOKIE = "wesley_sid";
 
 const store = new Store(DATA);
