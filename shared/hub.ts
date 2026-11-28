@@ -26,19 +26,33 @@ export class Hub {
     return r;
   }
 
-  connect(profile: Profile, send: (msg: ServerMsg) => void): Session | null {
+  private sessions = new Map<string, { close(): void; kick?: () => void; profile: Profile }>();
+
+  /**
+   * `kick` is called when this player connects again from somewhere else, so
+   * the old connection can be closed. The profile passed in may be older than
+   * the one a live session holds; the live one wins.
+   */
+  connect(given: Profile, send: (msg: ServerMsg) => void, kick?: () => void): Session | null {
+    // One player, one body: a new connection takes over, carrying the progress the old one held.
+    const old = this.sessions.get(given.id);
+    const profile = old?.profile ?? given;
+    if (old) {
+      old.close();
+      old.kick?.();
+    }
     const realm = Math.min(Math.max(0, profile.realm | 0), profile.unlocked);
     let room = this.room(realm);
     if (room.players.size >= ROOM_LIMIT) {
       send({ t: "full" });
       return null;
     }
-    // One player, one body: a second tab takes over from the first.
-    room.leave(profile.id);
     room.join(profile, send);
     let open = true;
-    return {
-      handle: (msg) => {
+    const session = {
+      profile,
+      kick,
+      handle: (msg: ClientMsg) => {
         if (!open) return;
         if (msg.t === "travel") {
           const to = msg.realm | 0;
@@ -56,10 +70,12 @@ export class Hub {
       close: () => {
         if (!open) return;
         open = false;
-        // Only leave if this session still owns the body.
-        if (room.players.get(profile.id)?.send === send) room.leave(profile.id);
+        room.leave(profile.id);
+        if (this.sessions.get(profile.id) === session) this.sessions.delete(profile.id);
       },
     };
+    this.sessions.set(profile.id, session);
+    return session;
   }
 
   tick(dt: number): void {

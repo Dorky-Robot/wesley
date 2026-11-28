@@ -10,7 +10,7 @@ import {
 } from "./challenges";
 import {
   type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
-  Anim, MAX_HP, cleanName,
+  ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, SWING_GAP, cleanName,
 } from "./protocol";
 
 // A room is one realm with the people in it: it owns the Murks, the
@@ -48,6 +48,7 @@ interface Enemy extends EnemyView {
   vx: number;
   vz: number;
   deadFor: number;
+  homing: boolean; // walked too far from camp: goes home before it will chase again
 }
 
 interface Arrow { id: number; by: string; x: number; z: number; dx: number; dz: number; left: number }
@@ -60,8 +61,6 @@ export interface RoomHooks {
 }
 
 const SWORD_REACH = 2.7;
-const ARROW_SPEED = 30;
-const ARROW_RANGE = 34;
 const WAKE = 48; // a site is generated when someone comes this close
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -90,7 +89,7 @@ export class Room {
         const hz = c.z + Math.sin(a) * 2.5;
         this.enemies.push({
           id: this.ids++, kind, x: hx, z: hz, yaw: a, st: 0, hp: kind === "brute" ? 5 : 2,
-          camp: ci, hx, hz, timer: this.rng.range(0, 2), target: "", vx: 0, vz: 0, deadFor: 0,
+          camp: ci, hx, hz, timer: this.rng.range(0, 2), target: "", vx: 0, vz: 0, deadFor: 0, homing: false,
         });
       }
     });
@@ -120,6 +119,11 @@ export class Room {
       drops: this.drops.map(dropView),
     });
     this.broadcast({ t: "join", player: view(p) }, p.id);
+  }
+
+  /** The freshest copy of someone's progress, if they are in this room. */
+  profileOf(id: string): Profile | null {
+    return this.players.get(id)?.profile ?? null;
   }
 
   leave(id: string): void {
@@ -164,7 +168,7 @@ export class Room {
         return this.swing(p);
       case "shoot": {
         const now = Date.now();
-        if (now - p.shotAt < 380 || !Number.isFinite(msg.yaw)) return;
+        if (now - p.shotAt < SHOT_GAP * 1000 || !Number.isFinite(msg.yaw)) return;
         p.shotAt = now;
         const a: Arrow = { id: this.ids++, by: p.id, x: p.x, z: p.z, dx: Math.sin(msg.yaw), dz: Math.cos(msg.yaw), left: ARROW_RANGE };
         this.arrows.push(a);
@@ -244,21 +248,27 @@ export class Room {
     for (const p of this.players.values()) {
       if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 7) continue;
       const first = !p.profile.pages[s.def.key];
-      const page = first ? pageFor(s.spec, s.def.subject, this.rng) : p.profile.pages[s.def.key]!;
-      const coins = first ? 10 : 4;
-      p.profile.coins += coins;
+      // What was just done is what the card shows, also on a second visit.
+      const page = pageFor(s.spec, s.def.subject, this.rng);
+      const newEcho = s.spec.kind === "echo" && !p.profile.echoes.includes(s.spec.echo.id) ? s.spec.echo.id : "";
+      if (newEcho) p.profile.echoes.push(newEcho);
       let unlocked = false;
       if (first) {
         p.profile.pages[s.def.key] = page;
-        if (s.spec.kind === "echo" && !p.profile.echoes.includes(s.spec.echo.id)) p.profile.echoes.push(s.spec.echo.id);
         const here = Object.keys(p.profile.pages).filter((k) => k.startsWith(`r${this.realm}s`)).length;
         if (here >= this.world.pagesToLeave && p.profile.unlocked <= this.realm) {
           p.profile.unlocked = this.realm + 1;
           unlocked = true;
         }
+      } else if (newEcho) {
+        // a new person met at a place already restored: their keepsake is kept, it just does not count toward the gate
+        p.profile.pages[`x:${newEcho}`] = page;
       }
+      const fresh = first || !!newEcho;
+      const coins = fresh ? 10 : 4;
+      p.profile.coins += coins;
       p.hp = MAX_HP;
-      p.send({ t: "page", key: s.def.key, page, first, coins, unlocked });
+      p.send({ t: "page", key: s.def.key, page, first: fresh, coins, unlocked });
       this.touch(p);
       this.hooks.save(p.profile); // a page is never left waiting for the next timed save
     }
@@ -319,7 +329,7 @@ export class Room {
 
   private swing(p: Player): void {
     const now = Date.now();
-    if (now - p.swingAt < 260) return;
+    if (now - p.swingAt < SWING_GAP * 1000) return;
     p.swingAt = now;
     this.broadcast({ t: "swung", by: p.id }, p.id);
     const fx = Math.sin(p.yaw);
@@ -444,6 +454,7 @@ export class Room {
     e.vx = fx * 9;
     e.vz = fz * 9;
     e.target = p.id;
+    if (Math.hypot(e.x - e.hx, e.z - e.hz) < 30) e.homing = false;
     if (e.hp <= 0) {
       e.st = 5;
       e.deadFor = 0;
@@ -498,9 +509,10 @@ export class Room {
       if (e.timer <= 0) e.st = 1;
       return;
     }
-    let target: Player | undefined = this.players.get(e.target);
+    if (e.homing && Math.hypot(e.x - e.hx, e.z - e.hz) < 6) e.homing = false;
+    let target: Player | undefined = e.homing ? undefined : this.players.get(e.target);
     let best = e.kind === "brute" ? 16 : 13;
-    if (!target || target.hp <= 0) {
+    if (!e.homing && (!target || target.hp <= 0)) {
       target = undefined;
       for (const p of this.players.values()) {
         const d = Math.hypot(p.x - e.x, p.z - e.z);
@@ -532,6 +544,7 @@ export class Room {
       if (d > 22 || far || this.calm(target.x, target.z)) {
         e.target = "";
         e.st = 0;
+        e.homing = far;
         return;
       }
       if (e.st === 2) {

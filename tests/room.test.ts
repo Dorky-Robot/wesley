@@ -217,6 +217,26 @@ describe("the hub", () => {
     expect(saved.at(-1)!.realm).toBe(1);
   });
 
+  it("gives a second connection the body and the progress of the first, and closes the first", () => {
+    const saved: Profile[] = [];
+    const hub = new Hub(1, pack, { save: (p) => saved.push(structuredClone(p)) }, true);
+    const onDisk = newProfile("wes", "Wesley");
+    let kicked = 0;
+    const first = hub.connect(structuredClone(onDisk), () => {}, () => kicked++)!;
+    // progress the first connection holds in memory and has not saved yet
+    const live = (hub as unknown as { sessions: Map<string, { profile: Profile }> }).sessions.get("wes")!.profile;
+    live.coins = 42;
+    const got: ServerMsg[] = [];
+    hub.connect(structuredClone(onDisk), (m) => got.push(m), () => {})!;
+    expect(kicked).toBe(1);
+    expect(hub.population).toBe(1);
+    const welcome = got.find((m) => m.t === "welcome");
+    expect(welcome?.t === "welcome" && welcome.profile.coins).toBe(42);
+    // the first connection can no longer move the body
+    first.handle({ t: "chat", text: "ghost" });
+    expect(got.some((m) => m.t === "chat")).toBe(false);
+  });
+
   it("carries chat and call signalling between two players, and nobody else", () => {
     const hub = new Hub(1, pack, { save() {} }, true);
     const a: ServerMsg[] = [];

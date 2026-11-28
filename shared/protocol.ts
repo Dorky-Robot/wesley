@@ -19,6 +19,10 @@ export interface Profile {
 }
 
 export const MAX_HP = 6; // three hearts, in halves
+export const ARROW_SPEED = 30;
+export const ARROW_RANGE = 34;
+export const SHOT_GAP = 0.38; // seconds between arrows
+export const SWING_GAP = 0.26;
 
 export const Anim = { idle: 0, run: 1, swing: 2, draw: 3, roll: 4, down: 5 } as const;
 
@@ -79,7 +83,8 @@ export type ServerMsg =
   | { t: "profile"; profile: Profile }
   | { t: "chat"; from: string; name: string; text: string }
   | { t: "rtc"; from: string; data: unknown }
-  | { t: "full" };
+  | { t: "full" }
+  | { t: "bye"; why: "elsewhere" | "revoked" };
 
 export function newProfile(id: string, name: string): Profile {
   return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, updated: Date.now() };
