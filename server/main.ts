@@ -108,6 +108,17 @@ function serveFile(req: IncomingMessage, res: ServerResponse, path: string): voi
   createReadStream(file).pipe(res);
 }
 
+/** A request from our own page, or one with no Origin at all. A header that does not parse is not ours. */
+function ownOrigin(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 function readJson(req: IncomingMessage, limit: number): Promise<unknown> {
   return new Promise((ok, fail) => {
     let size = 0;
@@ -170,7 +181,7 @@ const server = createServer(async (req, res) => {
     if (path === "/api/profile" && req.method === "POST") {
       const mine = store.playerFor(cookieOf(req));
       if (!mine) return send(res, 401, "{}", "application/json");
-      if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(res, 403, "{}", "application/json");
+      if (!ownOrigin(req)) return send(res, 403, "{}", "application/json");
       const theirs = (await readJson(req, 200_000)) as Profile;
       if (!theirs || typeof theirs !== "object" || typeof theirs.pages !== "object" || typeof theirs.mastery !== "object") {
         return send(res, 400, "{}", "application/json");
@@ -193,22 +204,32 @@ const server = createServer(async (req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
 server.on("upgrade", (req, socket, head) => {
-  const url = new URL(req.url ?? "/", "http://x");
-  const origin = req.headers.origin;
-  const sameSite = !origin || new URL(origin).host === req.headers.host;
-  const profile = url.pathname === "/ws" && sameSite ? store.playerFor(cookieOf(req)) : null;
-  if (!profile) {
+  // Anyone on the internet can send this request, so nothing in it may throw.
+  const refuse = () => {
     socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
-    return socket.destroy();
+    socket.destroy();
+  };
+  try {
+    const path = (req.url ?? "").split("?")[0];
+    const secret = cookieOf(req);
+    const profile = path === "/ws" && ownOrigin(req) ? store.playerFor(secret) : null;
+    if (!profile || !secret) return refuse();
+    wss.handleUpgrade(req, socket, head, (ws) => play(ws, profile, secret));
+  } catch (e) {
+    console.error("upgrade failed:", (e as Error).message);
+    refuse();
   }
-  wss.handleUpgrade(req, socket, head, (ws) => play(ws, profile));
 });
 
-function play(ws: WebSocket, profile: Profile): void {
+function play(ws: WebSocket, profile: Profile, secret: string): void {
   const out = (msg: ServerMsg) => {
     if (ws.readyState === ws.OPEN && ws.bufferedAmount < 1_000_000) ws.send(JSON.stringify(msg));
   };
-  const session = hub.connect(profile, out);
+  const bye = (why: "elsewhere" | "revoked") => {
+    out({ t: "bye", why });
+    ws.close(why === "revoked" ? 4001 : 4000, why);
+  };
+  const session = hub.connect(profile, out, () => bye("elsewhere"));
   if (!session) return ws.close(1013, "full");
   console.log(`play: ${profile.name} is in (${hub.population} playing)`);
   let budget = 120;
@@ -218,14 +239,22 @@ function play(ws: WebSocket, profile: Profile): void {
     try {
       const msg = JSON.parse(String(data)) as ClientMsg;
       if (msg && typeof msg.t === "string") session.handle(msg);
-    } catch {
-      /* a malformed message is dropped */
+    } catch (e) {
+      console.error(`play: a message from ${profile.name} was dropped: ${(e as Error).message}`);
     }
   });
-  const alive = setInterval(() => ws.readyState === ws.OPEN && ws.ping(), 25_000);
+  // A connection that stops answering is closed, and a revoked link ends the game it started.
+  let answered = true;
+  ws.on("pong", () => (answered = true));
+  const watch = setInterval(() => {
+    if (!store.stillWelcome(secret)) return bye("revoked");
+    if (!answered) return ws.terminate();
+    answered = false;
+    if (ws.readyState === ws.OPEN) ws.ping();
+  }, 15_000);
   ws.on("close", () => {
     clearInterval(refill);
-    clearInterval(alive);
+    clearInterval(watch);
     session.close();
     console.log(`play: ${profile.name} left (${hub.population} playing)`);
   });

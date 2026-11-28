@@ -68,7 +68,10 @@ export class Store {
 
   /** Revoking a link also signs out every device that used it. */
   revoke(nameOrToken: string): Invite[] {
-    const hit = this.invites().filter((i) => !i.revoked && (i.token.startsWith(nameOrToken) || i.name.toLowerCase() === nameOrToken.toLowerCase()));
+    // a name, or at least the first six characters of a link: a short name must never match a token by accident
+    const hit = this.invites().filter(
+      (i) => !i.revoked && (i.name.toLowerCase() === nameOrToken.toLowerCase() || (nameOrToken.length >= 6 && i.token.startsWith(nameOrToken))),
+    );
     for (const inv of hit) this.write("invites", inv.token, { ...inv, revoked: true });
     return hit;
   }
@@ -86,6 +89,13 @@ export class Store {
     const s = this.read<{ player: string; invite: string }>("sessions", sha(secret));
     if (!s || !this.findInvite(s.invite)) return null;
     return this.profile(s.player);
+  }
+
+  /** Is this device still signed in? Asked again while someone plays, so a revoked link ends their game too. */
+  stillWelcome(secret: string | undefined): boolean {
+    if (!secret || secret.length > 100) return false;
+    const s = this.read<{ invite: string }>("sessions", sha(secret));
+    return !!s && !!this.findInvite(s.invite);
   }
 
   // ---- profiles ----
