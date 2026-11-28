@@ -160,6 +160,7 @@ export class Room {
         return;
       }
       case "swing":
+        if (Number.isFinite(msg.yaw)) p.yaw = msg.yaw;
         return this.swing(p);
       case "shoot": {
         const now = Date.now();

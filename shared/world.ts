@@ -125,6 +125,13 @@ const SITE_PLAN: Array<[SiteKind, Subject]> = [
   ["stones", "math"],
 ];
 
+/** An island's name, without building the island. */
+export function realmName(seed: number, realm: number): string {
+  if (realm < PALETTES.length) return PALETTES[realm]!.name;
+  const r = new Rng((seed ^ Math.imul(realm + 7, 0x27d4eb2f)) >>> 0);
+  return r.pick(NAME_A) + r.pick(NAME_B);
+}
+
 export function generateWorld(seed: number, realm: number): WorldDef {
   const rng = new Rng((seed ^ Math.imul(realm + 1, 0x85ebca6b)) >>> 0);
   const ns = rng.int(1, 1 << 30);
@@ -150,7 +157,7 @@ export function generateWorld(seed: number, realm: number): WorldDef {
 
   const world: WorldDef = {
     seed, realm,
-    name: realm < PALETTES.length ? PALETTES[realm]!.name : rng.pick(NAME_A) + rng.pick(NAME_B),
+    name: realmName(seed, realm),
     size, res, cell, heights, moisture,
     palette: PALETTES[realm % PALETTES.length]!,
     spawn: { x: 0, z: 0, y: 0 },
@@ -259,6 +266,11 @@ export function generateWorld(seed: number, realm: number): WorldDef {
     const roll = rng.float();
     const scale = rng.range(0.8, 1.35);
     const rot = rng.range(0, Math.PI * 2);
+    // Keep the ground south of each site open: the camera looks from the south.
+    if (world.sites.some((s) => z > s.z && z - s.z < SITE_RADIUS + 15 && Math.abs(x - s.x) < 15)) {
+      if (roll < 0.25) addProp({ kind: "bush", x, z, y: h, r: 0, scale, rot });
+      continue;
+    }
     if (h < 1.1) {
       if (roll < 0.1) addProp({ kind: "palm", x, z, y: h, r: 0.5, scale, rot });
       else if (roll < 0.16) addProp({ kind: "rock", x, z, y: h, r: 0.9 * scale, scale, rot });
