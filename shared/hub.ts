@@ -58,8 +58,8 @@ export class Hub {
     // same adventure"). Alone, he is where he left off.
     const own = Math.min(Math.max(0, profile.realm | 0), profile.unlocked);
     const party = this.busiest();
+    // (a level that is full is never the one chosen for him: see `busiest`)
     let room = this.room(party ?? own);
-    if (room.players.size >= ROOM_LIMIT) room = this.room(own);
     if (room.players.size >= ROOM_LIMIT) {
       send({ t: "full" });
       return null;

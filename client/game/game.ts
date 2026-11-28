@@ -55,6 +55,7 @@ export class Game {
   private lessons: LessonHost;
   private lessonSeen = "";
   private sharer = new Sharer();
+  private followWho = "";
   private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
@@ -103,6 +104,8 @@ export class Game {
       if (!lesson || this.lessons.active || this.mini.active) return;
       hud.closeAtlas();
       this.audio.hush();
+      // a lesson played again is already his: being interrupted must not un-tell any lesson
+      this.lessonSeen = "";
       this.lessons.open(kind, lesson, () => {});
     };
     this.mini = new MiniHost(audio);
@@ -237,6 +240,8 @@ export class Game {
         this.hud.setNet(m.online ? null : "Playing offline. Your progress will be saved here.");
         this.hud.showCallTools(m.online);
         this.closeTalk();
+        // a new level: an offer to follow someone from the old one no longer points anywhere
+        this.hud.follow(null);
         this.intro();
         return;
       }
@@ -249,6 +254,8 @@ export class Game {
       case "boss":
         return this.bossEvent(m.ev, m.x, m.z);
       case "join":
+        // the friend he could have followed has come back to him: there is nowhere to follow them to
+        if (m.player.id === this.followWho) this.hud.follow(null);
         this.syncPlayers([m.player], true);
         return;
       case "leave":
@@ -272,7 +279,7 @@ export class Game {
         // A lesson gives way to a fight: it closes, the page it was holding comes up, and because he
         // did not get to finish it, it is told again the next time that kind of lock opens.
         if (this.lessons.active) {
-          localStorage.removeItem(this.lessonSeen);
+          if (this.lessonSeen) localStorage.removeItem(this.lessonSeen);
           this.lessons.close();
         }
         // and nobody goes on watching a friend while something is biting them
@@ -438,6 +445,7 @@ export class Game {
         if (!this.world) return;
         const where = realmName(this.world.seed, m.realm);
         this.hud.say(`${m.name} took the stairs to ${where}.`, true);
+        this.followWho = m.id;
         this.hud.follow(`Go with ${m.name}  ▸`, () => this.link?.send({ t: "travel", realm: m.realm }));
         return;
       }

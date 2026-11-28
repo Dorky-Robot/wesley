@@ -802,7 +802,9 @@ export class Room {
     b.shield = false;
     this.bossEvent("down");
     for (const p of this.players.values()) {
-      // the stairs open for the whole party, whoever struck the last blow and wherever the others were
+      // The stairs open for the whole party, whoever struck the last blow and wherever the others were.
+      // A guest who came down with a friend is carried up to here too: it is one adventure, and the
+      // levels between are ones the party has already been through.
       if (p.profile.unlocked > this.realm) continue;
       p.profile.unlocked = this.realm + 1;
       p.profile.coins += 25;
