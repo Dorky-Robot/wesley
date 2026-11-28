@@ -1,64 +1,101 @@
 {
-  "id": "story-2",
+  "id": "story-3",
   "title": "The Lost Atlas",
-  "keeper": "Quill",
+  "keeper": "Bento",
   "spark": "Ember",
   "shadow": "The Gray Keeper",
   "chapters": [
     {
-      "title": "The Fire That Remembers",
+      "title": "The Lens Grinder",
       "arrive": [
-        "There you are, Mapkeeper! I am Quill. I keep this fire burning so the village does not forget itself.",
-        "The Atlas was a book that held everything anyone ever figured out. Then the Hush came. A gray fog. Wherever it settles, the world forgets, and the color drains right out of it.",
-        "It tore the pages out of the Atlas and hid them in the places it blanked. But the Hush hates a light. So take this lantern. There is a spark inside named Ember. She talks. A lot."
+        "There you are, Mapkeeper. I am Bento. I grind lenses: glass that bends light, so you can see what was too small or too far away. I also keep this fire.",
+        "The Atlas held everything anyone ever figured out. Then the Hush rose out of the Deep: a gray fog. Where it settles, the world forgets. It tore out the pages and dragged them down below.",
+        "The way down is locked, room after room. Each lock is a small piece of how the world works. Understand it, and it opens. Take this lantern. The spark inside is named Ember. She talks. A lot.",
+        "One more thing. The Murks down there will come at you, and you will have to fight. But try not to hate them. I have a rule. Do not laugh at a thing, do not cry over it, do not hate it. Understand it."
       ],
       "beats": [
-        "Ha! Did you see that? The color came back! I'm Ember, by the way. I live in your lantern. You carry me, I light the way. Good deal, right?",
-        "Two pages! Quill says the last Mapkeeper was a girl named Wren. Best there ever was. Then one day she walked into the fog and never came out.",
-        "Psst. See how the Murks flinch when I shine on them? They're made of Hush. Somebody is making them. Fog doesn't build monsters all by itself.",
-        "I heard a voice in the fog just now. It said: 'Stop asking questions. It is so much quieter.' Creepy! One more page and we can head for the gate.",
-        "Five pages! Now the gate will... uh oh. Something huge just woke up at the gate. That's a Warden. It guards the way out. Good thing you've been practicing!",
-        "An extra page! You know we could have left already, right? I like that you finish things.",
-        "One more and this whole island glows. I can feel it.",
-        "Every single page! Greenhollow remembers everything. I'm so bright right now I can hardly stand myself."
+        "Ha! The door opened and the color came back! I'm Ember. I live in your lantern. You carry me, I light the way. Good deal, right?",
+        "Two pages! Bento says the last Mapkeeper was a girl named Wren. Best there ever was. One day she went down into the fog and never came back up.",
+        "Did you see that? Those Murks ran at us like WE were the monsters. Bento says everything tries to keep on being what it is. Even a Murk. Huh.",
+        "I heard a voice in the fog just now. It said: 'Stop asking questions. It is so much quieter.' Creepy! One more page and the last hall opens.",
+        "Five pages! Uh oh. Something huge just woke up by the stairs. That's a Warden. It guards the gate down. Good thing you've been practicing!",
+        "An extra page! We could have gone down already, you know. I like that you finish things.",
+        "One more and this whole level glows. I can feel it.",
+        "Every single page! The Gray Cellars remember everything. I'm so bright right now I can hardly stand myself."
       ],
       "warden": {
         "name": "Tally",
-        "title": "Warden of Greenhollow",
-        "taunt": "Little Mapkeeper. Turn around. Tally has never once lost count, and you will not get past it.",
+        "title": "Warden of the Gray Cellars",
+        "taunt": "Little Mapkeeper. Turn around. Tally was made to guard these stairs, and it has never once lost count.",
         "fall": "No matter. The fog is deeper where you are going.",
-        "after": "You beat a WARDEN! The gate is open! Did you hear that voice, though? I know I've heard it somewhere before."
+        "after": "You beat a WARDEN! The stairs are open! Did you hear that voice, though? I know I've heard it somewhere before.",
+        "ponder": {
+          "ask": "Before you go down, tell me something. Tally hurt you, and Tally blocked your way. Was Tally bad?",
+          "choices": [
+            {
+              "say": "Yes. It hurt me.",
+              "reply": "It was bad for you, that is true, and you were right to fight. But ask Tally, and it would say you were the bad one, breaking into its stairs. So: bad for whom?"
+            },
+            {
+              "say": "No. It was only doing what it was made to do.",
+              "reply": "Just so. Tally did not choose to be a Warden. Something made it one. When you know what makes a thing act the way it does, it is hard to stay angry at it."
+            },
+            {
+              "say": "It depends who you ask.",
+              "reply": "Ha! You have been reading my notebooks. Nothing is good or bad all by itself. It is good or bad for someone. Keep that. You will need it further down."
+            }
+          ]
+        }
       }
     },
     {
       "title": "The Voice in the Fog",
       "arrive": [
-        "Emberwood. The leaves here used to be the brightest in the world. Now look at them.",
-        "That voice you heard came this way. Whoever is making the Murks, their tracks lead through these trees."
+        "The Ember Vaults. Warm, at least. I got here before you. Lens grinders travel light.",
+        "That voice you heard came this way. Whoever is making the Murks, the trail leads down through these halls.",
+        "Here is something to chew on while you fight. Music is good for someone who is sad. It is bad for someone who badly needs quiet. And to someone who cannot hear, it is nothing at all. Same music."
       ],
       "beats": [
-        "There's a little bird scratched on this stone. Quill says that was Wren's mark. She was here before the fog took the place.",
-        "A page from a notebook! It says: 'The Hush does not take things. It only covers them. What is covered can be found.' Smart.",
-        "Another note from Wren: 'I got an answer wrong in front of everyone today. I never want to feel that again.' Aw. Everybody gets things wrong. I once set a hat on fire.",
-        "That voice again: 'If you never ask, you can never be wrong.' Okay, that is the worst advice I have ever heard.",
-        "Five! And right on time, something big and smoky just landed at the gate. Let's go say hello.",
+        "There's a little bird scratched on this wall. Bento says that was Wren's mark. She got this far.",
+        "A page from a notebook! It says: 'The Hush does not take things. It only covers them. What is covered can be found.' Smart girl.",
+        "Another note from Wren: 'I got an answer wrong in front of everyone today. They laughed. I never want to feel that again.' Aw. Everybody gets things wrong. I once set a hat on fire.",
+        "That voice again: 'If you never ask, you can never be wrong.' Okay. That is the worst advice I have ever heard.",
+        "Five! And right on time, something big and smoky just landed by the gate down. Let's go say hello.",
         "More of Wren's notes. This one is only a drawing of a leaf, with every vein counted. She really loved figuring things out.",
         "She wrote: 'If you can explain it to a friend, you will not lose it.' I think that's why the Echoes need you.",
-        "Emberwood is whole! The leaves are still turning, but now they remember why."
+        "The Ember Vaults are whole! Even the fires look happier."
       ],
       "warden": {
         "name": "Cinder",
-        "title": "Warden of Emberwood",
+        "title": "Warden of the Ember Vaults",
         "taunt": "You are stubborn. So was I, once. Cinder will teach you to be still.",
         "fall": "How do you keep getting it right? No. It does not matter.",
-        "after": "Wait. 'So was I, once'? Who IS that?"
+        "after": "Wait. 'So was I, once'? Who IS that?",
+        "ponder": {
+          "ask": "You got some of those locks wrong before you got them right. I was watching. Was getting them wrong bad?",
+          "choices": [
+            {
+              "say": "Yes. Wrong is wrong.",
+              "reply": "It felt bad, I know. But look what it did. Every wrong try showed you where the answer was not. A wrong answer you understand is worth more than a right one you guessed."
+            },
+            {
+              "say": "No. It helped me find the right way.",
+              "reply": "Exactly so. Being wrong was good for you today. It was the tool that opened the door. Someone down below has forgotten that."
+            },
+            {
+              "say": "It depends what I do next.",
+              "reply": "Oh, I like that. A mistake you run from stays a mistake. A mistake you look at closely turns into something you know."
+            }
+          ]
+        }
       }
     },
     {
       "title": "Wren's Secret",
       "arrive": [
-        "The Sunscar Dunes. People have been leaving their secrets in this sand for thousands of years.",
-        "Be careful. The fog is thick here, and that voice is close."
+        "The Sunken Sands. People have been leaving their secrets in this sand for thousands of years.",
+        "Careful now. The fog is thick here, and that voice is close.",
+        "A thought for the road. When something frightens you, look at it until you understand it. A fear you understand gets smaller. I have tested this on thunder, on dentists, and on angry neighbors."
       ],
       "beats": [
         "Wren's bird again. And footprints. Small ones. She came through here all alone.",
@@ -68,63 +105,115 @@
         "Five pages, and the Warden is awake at the gate. She's sending everything she has. That means we're getting close.",
         "Under the sand, a whole page in her handwriting: a list of things she wanted to learn. It's really long. I like her more and more.",
         "She wrote: 'Being wrong is how the map gets better.' Then she crossed it out. We need to show her she was right the first time.",
-        "The dunes remember everything now. Even the wind seems to know where it's going."
+        "The Sands remember everything now. Even the wind seems to know where it's going."
       ],
       "warden": {
         "name": "Mirage",
-        "title": "Warden of the Dunes",
+        "title": "Warden of the Sunken Sands",
         "taunt": "You know who I am now. Then you know I cannot let you come any closer.",
         "fall": "Please. Stop. It is safer in the quiet.",
-        "after": "She said please. Wardens don't say please. She's not a monster. She's just scared."
+        "after": "She said please. Wardens don't say please. She's not a monster. She's just scared.",
+        "ponder": {
+          "ask": "So the one behind all this is a frightened girl. She made the fog. She made the Wardens that hurt you. Is Wren bad?",
+          "choices": [
+            {
+              "say": "Yes. Look what she did.",
+              "reply": "What she did has been bad for a great many people. That is true, and it has to stop. But notice: you can stop a thing without hating the one who does it. Hate would only fog up your own lantern."
+            },
+            {
+              "say": "No. She is scared.",
+              "reply": "She is. And fear made her do all of it. That does not make the fog any thinner, mind you. Understanding why is not the same as saying it is fine. It is how you find the way to fix it."
+            },
+            {
+              "say": "What she did is bad. She is not.",
+              "reply": "That is as wise a thing as I have heard down here. The doing can be bad for everyone, and the doer can still be someone to help. Hold on to both."
+            }
+          ]
+        }
       }
     },
     {
       "title": "The First Question",
       "arrive": [
-        "Frostmere. This is where the Hush began. See how gray the snow is?",
-        "She is here. Go gently, Mapkeeper. And keep that lantern high."
+        "The Frozen Stair. This is where the Hush began. See how gray the ice is?",
+        "She is here. Go gently, Mapkeeper, and keep that lantern high.",
+        "A last thought. I think joy is what it feels like to grow stronger, and sadness is what it feels like to shrink. Wren has been shrinking for a long time. Go and remind her how to grow."
       ],
       "beats": [
-        "Footprints in the snow, going around and around in a circle. She's been walking here a long, long time.",
+        "Footprints in the frost, going around and around in a circle. She's been walking here a long, long time.",
         "A page frozen in the ice. Her handwriting. Just one word on it: 'Why?'",
         "That's the first page of the Atlas! It was never a fact. It was a question. Everything anyone ever learned started with somebody asking 'Why?'",
         "And she's the one who forgot it. The best Mapkeeper there ever was forgot how to ask.",
-        "Five pages. She's waiting at the gate, wrapped in all the fog there is. We're not here to beat her. We're here to remind her.",
+        "Five pages. She's waiting by the gate, wrapped in all the fog there is. We're not here to beat her. We're here to remind her.",
         "Wren is drawing a map again. She asked me to tell you that yours is better than her first one.",
-        "She wants to hear everything you learned on the way here. Start with your favorite.",
-        "Frostmere is whole and Wren is home. There are more islands than anyone has counted. Shall we?"
+        "She wants to hear everything you learned on the way down. Start with your favorite.",
+        "The Frozen Stair is whole and Wren is home. Bento says there is always further down. Shall we?"
       ],
       "warden": {
         "name": "The Gray Keeper",
         "title": "Wren, lost in the Hush",
         "taunt": "Do not make me remember. It hurts to remember being laughed at.",
-        "fall": "Why? Why did you come all this way for me? Oh. Oh! I asked a question.",
-        "after": "She asked 'Why?' and the fog just let go. Wren says being wrong is how the map gets better. I told her we already knew that."
+        "fall": "Why? Why did you come all this way down for me? Oh. Oh! I asked a question.",
+        "after": "She asked 'Why?' and the fog just let go. Wren says being wrong is how the map gets better. I told her we already knew that.",
+        "ponder": {
+          "ask": "It is done, and Wren is asking questions again. One last one from me. All that fog, all those years. Was any of it good?",
+          "choices": [
+            {
+              "say": "No. It was all bad.",
+              "reply": "A great deal of it was bad for a great many people, and I will not pretend otherwise. And yet it is how you came to know everything you know now. Even a bad thing can be good for something."
+            },
+            {
+              "say": "It made me stronger.",
+              "reply": "It did. You went down a child with a lantern and you came up a Mapkeeper. That is what joy is, I think: feeling yourself grow. I am glad I was here to see it."
+            },
+            {
+              "say": "It depends. Like everything.",
+              "reply": "Ha! Like everything. Now you sound like me, and people once threw me out of town for sounding like me. Ask anyway. Always ask."
+            }
+          ]
+        }
       }
     }
   ],
   "beyond": {
     "title": "The Unfinished Map",
     "arrive": [
-      "A new island, on no map but yours.",
+      "A new level, on no map but yours.",
       "Wren says hello. She is copying your pages into the Atlas as fast as you find them."
     ],
     "beats": [
-      "Another page! Somewhere, Wren is adding it to the Atlas.",
+      "Another page! Somewhere up above, Wren is adding it to the Atlas.",
       "The fog pulls back a little farther. It does not like being asked questions.",
-      "Wren sent a note by firelight: 'Keep asking why.'",
+      "Wren sent a note down by firelight: 'Keep asking why.'",
       "Even the Murks here look a little less gray.",
-      "Five pages, and an old Warden is grumbling at the gate. Some habits are hard to break.",
-      "You could have left by now. You stayed to finish. That's what a Mapkeeper does.",
+      "Five pages, and an old Warden is grumbling by the gate down. Some habits are hard to break.",
+      "You could have gone down by now. You stayed to finish. That's what a Mapkeeper does.",
       "Almost whole. One more.",
-      "Another island that remembers itself, because of you."
+      "Another level that remembers itself, because of you."
     ],
     "warden": {
       "name": "Leftover",
       "title": "A Warden nobody told to stop",
       "taunt": "Go back. Those were my orders. I have forgotten who gave them.",
       "fall": "Oh. Nobody is giving orders any more, are they.",
-      "after": "Poor thing. It only needed someone to tell it the Hush is over. Onward!"
+      "after": "Poor thing. It only needed someone to tell it the Hush is over. Onward!",
+      "ponder": {
+        "ask": "That one did not even know why it was guarding the stairs. Was it wrong to stop it?",
+        "choices": [
+          {
+            "say": "No. It was in the way.",
+            "reply": "It was in your way, and you had somewhere to be. Fair. And it is out of work now, which may be the kindest thing that has happened to it in years."
+          },
+          {
+            "say": "A little. It did not know better.",
+            "reply": "A soft heart and a sharp sword. Good. Keep both. One without the other makes a poor Mapkeeper."
+          },
+          {
+            "say": "It depends.",
+            "reply": "It always does. That is not a way of dodging the question. It is the start of answering it properly."
+          }
+        ]
+      }
     }
   }
 }

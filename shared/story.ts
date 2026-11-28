@@ -6,8 +6,16 @@
 // an island tells its first beat, the second its second, and so on, so the
 // tale always unfolds in order. The fifth wakes the island's Warden.
 //
-// Three voices tell it: the keeper of the village fire (arriving), the spark
+// Three voices tell it: the keeper of the camp fire (arriving), the spark
 // in his lantern (every beat), and a voice in the fog (at each Warden).
+//
+// The keeper is a lens grinder named Bento, and what he says is Spinoza's
+// (Felix, 2026-11-28: "the whole plot could be the philosophical exploration
+// of spinoza points of view of right or wrong and how it depends"): nothing
+// is good or bad in itself, only for someone; everything strives to keep on
+// being what it is; understand a thing instead of hating it; a fear you
+// understand grows smaller; joy is growing. After each Warden he asks a
+// question that has no wrong answer.
 
 export interface Warden {
   name: string;
@@ -15,6 +23,8 @@ export interface Warden {
   taunt: string; // the voice in the fog, as the Warden rises
   fall: string; // the same voice, as it falls
   after: string; // the spark, afterwards
+  /** What the keeper asks once it has fallen. There is no wrong answer: each one is met and turned over. */
+  ponder: { ask: string; choices: Array<{ say: string; reply: string }> };
 }
 
 export interface Chapter {
@@ -60,6 +70,8 @@ export function spokenLines(story: Story): Array<{ who: string; text: string }> 
     for (const text of ch.arrive) out.push({ who: story.keeper, text });
     for (const text of ch.beats) out.push({ who: story.spark, text });
     out.push({ who: story.shadow, text: ch.warden.taunt }, { who: story.shadow, text: ch.warden.fall }, { who: story.spark, text: ch.warden.after });
+    out.push({ who: story.keeper, text: ch.warden.ponder.ask });
+    for (const c of ch.warden.ponder.choices) out.push({ who: story.keeper, text: c.reply });
   }
   return out;
 }
@@ -72,7 +84,11 @@ export function validateStory(story: Story, pagesPerIsland: number, pagesToLeave
     if (!Array.isArray(ch.beats) || ch.beats.length !== pagesPerIsland) errs.push(`${at}: needs exactly ${pagesPerIsland} beats, one per page`);
     const w = ch.warden;
     if (!w || !w.name || !w.title) errs.push(`${at}: needs a Warden with a name and a title`);
-    for (const line of [...(ch.arrive ?? []), ...(ch.beats ?? []), w?.taunt, w?.fall, w?.after]) {
+    const pond = w?.ponder;
+    if (!pond || !Array.isArray(pond.choices) || pond.choices.length < 2 || pond.choices.length > 3 || pond.choices.some((c) => !c.say || c.say.length > 60)) {
+      errs.push(`${at}: the Warden's question needs 2 or 3 short answers, each with a reply`);
+    }
+    for (const line of [...(ch.arrive ?? []), ...(ch.beats ?? []), w?.taunt, w?.fall, w?.after, pond?.ask, ...(pond?.choices ?? []).map((c) => c.reply)]) {
       if (typeof line !== "string" || !line.trim() || line.length > 280) errs.push(`${at}: a line is empty or over 280 characters`);
     }
     // the beat that goes with the page that wakes the Warden must point him at the gate

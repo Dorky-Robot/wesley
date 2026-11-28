@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Pack } from "../shared/content";
@@ -25,7 +25,7 @@ const VOICES: Record<string, string> = {
 };
 // who speaks with which voice; an Echo not listed here gets River
 const CAST: Record<string, string> = {
-  Quill: "George", Ember: "Jessica", "The Gray Keeper": "Lily",
+  Bento: "George", Ember: "Jessica", "The Gray Keeper": "Lily",
   "egypt-hauler": "Callum", "egypt-scribe": "Matilda", "greece-runner": "Liam", "rome-engineer": "Sarah", "china-paper": "Eric",
   "maya-skywatcher": "Brian", "mali-trader": "Roger", "us-printer": "Will", "longhouse-builder": "River", "fossil-hunter": "Alice",
   "old-drip": "Chris", "wave-printer": "Bill", "cave-painter": "Harry", "inca-quipu-keeper": "River", "monet-painter": "Daniel", "kahlo-painter": "Laura",
@@ -76,6 +76,18 @@ for (const l of lines) {
   have.push(k);
   made++;
 }
+// a line nobody says any more does not keep its file
+const keep = new Set(lines.map((l) => `${voiceKey(l.text)}.mp3`));
+let dropped = 0;
+if (!dry) {
+  for (const f of readdirSync("public/voice")) {
+    if (!keep.has(f)) {
+      unlinkSync(join("public/voice", f));
+      dropped++;
+    }
+  }
+}
+if (dropped) console.log(`removed ${dropped} voices for lines that are gone`);
 // the game asks this list before it asks for a file, so a line never voiced is simply silent
 writeFileSync("client/voice.json", `${JSON.stringify([...new Set(have)].sort())}\n`);
 console.log(dry ? `would voice ${lines.length - have.length} lines, ${chars} characters` : `voiced ${made} new lines (${chars} characters); ${have.length} of ${lines.length} lines have a voice`);
