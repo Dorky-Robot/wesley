@@ -693,13 +693,13 @@ export class Room {
   private earn(p: Player, xp: number): void {
     const before = this.level(p);
     p.profile.xp = (p.profile.xp ?? 0) + xp;
-    this.dirty.add(p.id);
     const now = this.level(p);
     if (now > before) {
       p.hp = this.maxHp(p);
       p.send({ t: "level", level: now });
-      this.touch(p);
     }
+    // told at once, so the bar under his level moves with every kill (it used to wait for the next coin)
+    this.touch(p);
   }
 
   // ---- the Warden at the gate ----
