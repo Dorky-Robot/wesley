@@ -20,7 +20,7 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   play interactively." There is no shared stage: a lock is only itself, standing in its room.
   Some are worked in the room (the maze, the mirrors, the bridge, the totems). Others are
   games he steps into, each with its own screen and its own way of playing (`client/mini/`:
-  the Lantern Run cart race, the paint bench, an Echo's memory cards). The browser plays a
+  the Lantern Run cart race, the paint bench, an Echo's film strip). The browser plays a
   game; the room checks the result (`Room.mini`). Wesley likes racing cars: more of that.
 - **It is Wesley's game, made from what he asked for.** Felix: "its still feed generic, make it
   custom to wesley". In the game before this one he typed his wishes, and they are the spec:
@@ -31,6 +31,11 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   The people it knows by name are in `content/story.json` (`names`): a line may say `{name}`
   and is voiced once for each of them; the others are the crew he races. Who they are to
   him is not written down anywhere, so give them no role that guesses it.
+- **He sorts pictures, not only words.** Felix: "the games still feel lame. like the fixing the
+  order. maybe instead of words they are interactive sorting games or mini video lessons".
+  Every step of every order in a pack carries a picture (`icons`: an emoji, a color, a short
+  number), the gate refuses a set where two steps share one, and an Echo's memory is a strip
+  of film he puts back together and runs. A new set of steps comes with its pictures.
 - **Two trees, and what feeds each is the point** (`shared/skills.ts`). Skills (sword, bow,
   heart) are bought with levels, so with fighting. Tech (lantern, car) is bought with pages,
   so with what he works out at a lock. Nothing is handed to him by a level except a heart

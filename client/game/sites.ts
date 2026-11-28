@@ -228,9 +228,15 @@ function targets(spec: OrderSpec): Inner {
     },
     words(gfx, ox, oy, oz) {
       gfx.label(spec.prompt, ox, oy + 7.4, oz + TARGETS.z, { size: 0.95, ...SIGN });
+      // a totem carries its picture with its word, when the set has pictures that are not just a color
+      const word = (i: number) => {
+        const step = spec.shown[i]!;
+        const icon = spec.icons?.[step] ?? "";
+        return icon && !icon.startsWith("#") && !/^[0-9]+$/.test(icon) ? `${icon} ${spec.steps[step]}` : spec.steps[step]!;
+      };
       totems.forEach((t, i) => {
         const place = st.done.indexOf(i);
-        gfx.label(place >= 0 ? `${place + 1}. ${spec.steps[spec.shown[i]!]}` : spec.steps[spec.shown[i]!]!, ox + t.x, oy + 4.4, oz + t.z, {
+        gfx.label(place >= 0 ? `${place + 1}. ${word(i)}` : word(i), ox + t.x, oy + 4.4, oz + t.z, {
           size: 0.72, color: place >= 0 ? "#9dffb0" : "#fff", bg: "rgba(20,26,48,0.92)",
         });
       });

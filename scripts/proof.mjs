@@ -521,22 +521,28 @@ try {
     const first = await page.textContent("#dialog-text");
     for (let i = 0; i <= e.intro.length; i++) { await sleep(200); await page.keyboard.press("Enter"); }
     await until(page, () => !document.getElementById("mini").hidden && window.__mini?.debug()?.cards?.length === 4, null, 5000);
+    const still = () => until(page, () => { const m = window.__mini?.debug(); return !m || (!m.running && (m.finished || m.full === false || m.ask)); }, null, 6000);
     let hinted = true;
     if (tryWrong) {
-      // as dealt, the cards are never in order: ask anyway, and get a hint that narrows it down
+      // put the pictures on the film last to first, which is never right, and run it: it jumps at the
+      // first wrong frame, that frame and the rest fall back to the table, and the Echo says why
+      const m0 = await mini();
+      for (const step of [3, 2, 1, 0]) await tapMini(m0.cards[m0.carries.indexOf(step)]);
+      await shot(page, "9-film-strip");
       await tapMini((await mini()).ask);
-      hinted = (await mini()).note.includes(e.memory.why);
+      await until(page, () => window.__mini?.debug()?.tries === 1, null, 6000);
+      const m1 = await mini();
+      hinted = m1.note.includes(e.memory.why) && /The film jumps at picture 1/.test(m1.note) && m1.steps.every((x) => x === -1);
     }
-    // put each place right, left to right: tap the card that belongs there, then the place
+    // each picture in turn goes to the first empty frame: first, then second, then third, then last
     for (let k = 0; k < 4; k++) {
       const m = await mini();
-      const from = m.steps.indexOf(k);
-      if (from === k) continue;
-      await tapMini(m.cards[from]);
-      await tapMini(m.cards[k]);
+      if (m.steps[k] === k) continue;
+      await tapMini(m.cards[m.carries.indexOf(k)]);
     }
     const sorted = (await mini()).steps.join("") === "0123";
     await tapMini((await mini()).ask);
+    await still();
     return { e, first, hinted, sorted };
   };
   let ec = await site(page, "echo");
@@ -545,9 +551,9 @@ try {
   await around(ec, ec.x, ec.z + 12);
   const told = await helpEcho(ec, true);
   await shot(page, "9-memory-cards");
-  check("the Echo tells who they are, then lays their memories out as cards", told.first === told.e.intro[0]);
-  check("asking with the cards out of order gets a hint in the Echo's own voice", told.hinted);
-  check("tapping two cards swaps them, until they read first to last", told.sorted);
+  check("the Echo tells who they are, then lays their memory out as four pictures and an empty strip of film", told.first === told.e.intro[0]);
+  check("a film run out of order jumps at the first wrong picture, drops it back, and the Echo says why", told.hinted);
+  check("the pictures go back on the film first to last", told.sorted);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("helping the Echo remember earns their keepsake", (await page.textContent("#pagecard-title")) === told.e.gift.name && (await dismissPage(page)), told.e.gift.name);
 
