@@ -233,7 +233,10 @@ try {
   await walk(page, st.x + 10, st.z + 12, st.index);
   check("the room is full of things that come for him", (await dbg(page)).foes.filter((f) => f.st !== 5 && Math.abs(f.x - st.x) <= 17 && Math.abs(f.z - st.z) <= 17).length >= 4);
   await shot(page, "3-a-room-to-clear");
-  check("the lock sleeps while the room is fought over", /The lock sleeps while anything in this room is alive/.test(await page.textContent("#banner")) && /left here/.test(await page.textContent("#compass-text")));
+  // the banner and the needle are drawn on the next frame after he steps in, so give them one
+  const asleep = await until(page, () => /The lock sleeps while anything in this room is alive/.test(document.getElementById("banner").textContent) && /left here/.test(document.getElementById("compass-text").textContent), null, 3000);
+  const where = (await dbg(page)).me;
+  check("the lock sleeps while the room is fought over", asleep, asleep ? "" : `banner "${await page.textContent("#banner")}", needle "${await page.textContent("#compass-text")}", he is ${(where.x - st.x).toFixed(1)}, ${(where.z - st.z).toFixed(1)} from the lock`);
   check("and they fall to his sword", await clearRoom(st));
   check("fighting makes him stronger", (await dbg(page)).profile.xp > 0);
   const mazeDoor = await door(st);
