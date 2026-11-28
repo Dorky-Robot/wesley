@@ -17,6 +17,7 @@ import type { Hud } from "../ui/hud";
 import type { Media } from "../rtc/media";
 import { inLockRoom } from "../../shared/room";
 import { MiniHost } from "../mini/host";
+import { LessonHost } from "../lesson/host";
 import { raceGame } from "../mini/race";
 import { paintGame } from "../mini/paint";
 import { memoryGame } from "../mini/memory";
@@ -49,6 +50,7 @@ export class Game {
   private fx = new Fx();
   private freeze = 0;
   private mini: MiniHost;
+  private lessons: LessonHost;
   private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
@@ -92,7 +94,8 @@ export class Game {
     hud.onCar = () => this.toggleCar();
     hud.trees.onLearn = (id) => this.link?.send({ t: "learn", id });
     this.mini = new MiniHost(audio);
-    input.onKey = (k) => this.mini.key(k, true) || hud.key(k);
+    this.lessons = new LessonHost(audio, story.keeper);
+    input.onKey = (k) => this.lessons.key(k) || this.mini.key(k, true) || hud.key(k);
   }
 
   start(): void {
@@ -253,6 +256,8 @@ export class Game {
         if (m.why === "fainted") this.hud.say("You fainted. The village fire brought you back.", false);
         return;
       case "hurt": {
+        // a lesson gives way to a fight; the page it was holding comes up when the fight is over
+        if (this.lessons.active) this.lessons.close();
         if (this.mini.active) {
           // something found him while he was busy: back to the room, sword out
           this.mini.close(false);
@@ -325,8 +330,19 @@ export class Game {
           this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.spark, text: beat } : null);
           if (beat) this.audio.speak(beat);
         };
-        if (this.hud.talking) this.pendingPage = show;
-        else show();
+        // The first time a kind of lock opens, Bento says what the idea behind it is, and gives him a
+        // turn of his own; the page comes after. Once for each kind: a lecture heard twice is a chore.
+        const kind = site?.def.kind ?? "";
+        const lesson = story.lessons[kind];
+        const seen = `wesley.lesson.${this.profile?.id}.${kind}`;
+        const go = () => {
+          if (!m.first || !lesson || !LessonHost.has(kind) || localStorage.getItem(seen)) return show();
+          localStorage.setItem(seen, "1");
+          this.audio.hush();
+          this.lessons.open(kind, lesson, show);
+        };
+        if (this.hud.talking) this.pendingPage = go;
+        else go();
         return;
       }
       case "pickup": {
@@ -1115,7 +1131,7 @@ export class Game {
       return;
     }
     const w = this.world;
-    this.control(dt, this.hud.busy || this.mini.active);
+    this.control(dt, this.hud.busy || this.mini.active || this.lessons.active);
     this.context();
 
     const k = 1 - Math.exp(-dt * 12);
@@ -1315,6 +1331,7 @@ export class Game {
     this.hud.tick(real);
     this.gfx.render(t, real);
     this.mini.frame(real);
+    this.lessons.frame(real);
   }
 
   /** For proofs: where things are, so a test can play the game like a person would. */
@@ -1329,6 +1346,7 @@ export class Game {
       profile: this.profile,
       talking: this.hud.talking,
       mini: this.mini.active,
+      lesson: this.lessons.active,
       garage: this.world ? { x: this.world.spawn.x + GARAGE.door.x, z: this.world.spawn.z + GARAGE.door.z } : null,
     };
   }

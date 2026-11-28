@@ -80,6 +80,33 @@ const until = async (page, fn, arg, timeout = 8000) => {
 const shot = async (page, name) => shots && page.screenshot({ path: `proof-shots/${name}.png` });
 const swing = async (page) => { await sleep(280); await page.keyboard.press("Space"); await sleep(90); };
 const shoot = async (page) => { await page.keyboard.down("k"); await sleep(420); await page.keyboard.up("k"); await sleep(700); };
+/**
+ * Sit through Bento's lesson the way a child would: hear each line out, then do the turn at the end by
+ * tapping the picture. Returns what was on the screen along the way, or null if no lesson came up.
+ */
+const passLesson = async (page) => {
+  if (!(await until(page, () => window.__wesley.debug().lesson, null, 4000))) return null;
+  const seen = { title: await page.textContent("#lesson-title"), first: await page.textContent("#lesson-text"), held: false, stamp: "" };
+  for (let i = 0; i < 6; i++) {
+    const d = await page.evaluate(() => window.__lesson?.debug());
+    if (!d || d.turn) break;
+    await page.click("#lesson-next");
+    await sleep(160);
+  }
+  // his turn: there is no way on but to do it
+  seen.held = await page.isHidden("#lesson-next");
+  const box = await page.locator("#lesson-canvas").boundingBox();
+  for (let i = 0; i < 24; i++) {
+    const d = await page.evaluate(() => window.__lesson?.debug());
+    if (!d || d.won) break;
+    if (d.hint) await page.mouse.click(box.x + d.hint.x * box.width, box.y + d.hint.y * box.height);
+    await sleep(140);
+  }
+  if (await until(page, () => window.__lesson?.debug()?.won, null, 3000)) seen.stamp = await page.textContent("#lesson-stamp");
+  return seen;
+};
+const endLesson = async (page) => { await page.click("#lesson-next"); await sleep(200); };
+
 const dismissPage = async (page) => {
   const ok = await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   if (ok) { await sleep(250); await page.keyboard.press("Enter"); }
@@ -267,6 +294,17 @@ try {
   for (let i = end; i >= 0; i = prev.get(i)) path.unshift(i);
   if (mazeDoor) check("its far door is shut until the lock is worked", mazeDoor.shut === true);
   for (const i of path) await walk(page, ...tile(i), st.index);
+  // ---- Bento's lesson: the cut scene the first time a kind of lock opens ----
+  {
+    const l = await passLesson(page);
+    check("the first time a kind of lock opens, Bento teaches the idea behind it", !!l && l.title === story.lessons.stones.title && l.first === story.lessons.stones.lines[0], l ? l.title : "no lesson came up");
+    const voiced = await Promise.all([...story.lessons.stones.lines, story.lessons.stones.turn, story.lessons.stones.done].map((t) => fetch(`${s.url}/voice/${key(t)}.mp3`).then((r) => r.status === 200)));
+    check("in his own voice, made ahead of time", voiced.every(Boolean));
+    check("it ends with a turn of his own, and he goes on only by doing it", !!l && l.held && l.stamp === `Mastered: ${story.lessons.stones.skill}`, l ? `"${l.stamp}"` : "");
+    await shot(page, "4a-lesson");
+    check("the page waits behind the lesson", await page.isHidden("#pagecard"));
+    await endLesson(page);
+  }
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("the first page, wherever it is found, tells the story's first beat", /^Ember\s*Ha! The door opened/.test(await page.textContent("#pagecard-story")));
   check("and shows how what he just did is written down", /multiples of n|one value/.test(await page.textContent("#pagecard-formal")));
@@ -336,6 +374,11 @@ try {
   }
   check("a wrong gate stalls the cart and is counted", wrongOnce);
   check("the race is won by driving through the right gates", await until(page, () => window.__mini?.debug()?.over === "won" || document.getElementById("mini").hidden, null, 8000));
+  {
+    const l = await passLesson(page);
+    check("the race has its lesson: multiplying is adding in a hurry", l?.stamp === `Mastered: ${story.lessons.race.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
+    await endLesson(page);
+  }
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("winning the Lantern Run earns the page, and the game steps back out", (await page.isHidden("#mini")) && (await page.textContent("#pagecard-title")) === "The Lantern Run");
   await dismissPage(page);
@@ -379,6 +422,12 @@ try {
   await settle(fl, go[0], go[1] + 3.6);
   await walk(page, go[0], go[1] + 3.6, fl.index);
   await walk(page, ...go, fl.index);
+  {
+    const l = await passLesson(page);
+    await shot(page, "7a-lesson-integral");
+    check("the bridge has its lesson: speed added up is distance", l?.stamp === `Mastered: ${story.lessons.flow.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
+    await endLesson(page);
+  }
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("a plan of speeds that adds up carries the bridge across, and then he is shown the integral", /∫/.test(await page.textContent("#pagecard-formal")), `${plan.join(" + ")} = ${flow.gap}`);
   check("the rolling bridge earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[fl.key]);
@@ -429,6 +478,12 @@ try {
       await swing(page);
       await sleep(120);
     }
+  }
+  {
+    const l = await passLesson(page);
+    await shot(page, "8a-lesson-mirror");
+    check("the mirrors have their lesson: angle in is angle out", l?.stamp === `Mastered: ${story.lessons.mirrors.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
+    await endLesson(page);
   }
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("turning the mirrors to the right angles lights the crystal, and names the law", /angle in = angle out/.test(await page.textContent("#pagecard-formal")));
@@ -519,6 +574,11 @@ try {
       await shot(page, "10-paint-bench");
     }
     await tapMini((await mini()).brush);
+  }
+  {
+    const l = await passLesson(page);
+    check("the paint bench has its lesson: three colors make the rest", l?.stamp === `Mastered: ${story.lessons.mixing.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
+    await endLesson(page);
   }
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("mixing the right paints gives the statue its colors back", (await page.textContent("#pagecard-title")) === "The Gray Statue" && (await dismissPage(page)) && !!(await dbg(page)).profile.pages[mx.key]);

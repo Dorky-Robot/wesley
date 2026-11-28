@@ -35,6 +35,12 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   heart) are bought with levels, so with fighting. Tech (lantern, car) is bought with pages,
   so with what he works out at a lock. Nothing is handed to him by a level except a heart
   every second one; he chooses the rest. The room decides what he may learn.
+- **The first time a kind of lock opens, Bento teaches what was behind it** (`client/lesson/`,
+  the words in `content/story.json` under `lessons`). Felix: "a mini lecture, but deguised as
+  a video game skills he needs to master to keep moving forward". Each line has a picture
+  that moves under it and Bento's voice, made ahead; it ends with a turn that is the child's
+  own, and he goes on by doing it. It is drawn, not filmed, so it stays sharp, small and
+  free to play. Once for each kind of lock: a lecture heard twice is a chore.
 - **Bento speaks for Spinoza, accurately.** Nothing is good or bad in itself, only for
   someone; everything strives to keep being what it is; understand a thing rather than hate
   it. His question after each Warden has no wrong answer, and every reply takes the answer
