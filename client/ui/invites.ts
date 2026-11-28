@@ -8,7 +8,7 @@ import qrcode from "qrcode-generator";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-interface Person { name: string; token: string; admin: boolean }
+interface Person { name: string; token: string; admin: boolean; off: boolean; you: boolean; pages: number; level: number }
 
 const linkOf = (token: string) => `${location.origin}/join/${token}`;
 
@@ -70,7 +70,10 @@ export class Invites {
     }
   }
 
-  /** Everyone who has a link, each with a button that shows their code again (for a new tablet, say). */
+  /**
+   * Everyone who has a link. Each can be shown as a code again (a new tablet), renamed, or turned off;
+   * a link that is off is kept, with its player's progress, and can be turned back on.
+   */
   async refresh(): Promise<void> {
     const list = $("people-list");
     try {
@@ -78,21 +81,98 @@ export class Invites {
       if (!res.ok) throw new Error(String(res.status));
       const { people } = (await res.json()) as { people: Person[] };
       list.innerHTML = "";
-      for (const p of people) {
-        const row = document.createElement("div");
-        row.className = "person";
-        const who = document.createElement("span");
-        who.textContent = p.admin ? `${p.name} · can invite` : p.name;
-        const b = document.createElement("button");
-        b.textContent = "Show code";
-        b.onclick = () => this.show(p.name, p.token);
-        row.append(who, b);
-        list.appendChild(row);
+      for (const p of people.filter((x) => !x.off)) list.appendChild(this.row(p));
+      const off = people.filter((x) => x.off);
+      if (off.length) {
+        const h = document.createElement("h3");
+        h.textContent = "Turned off";
+        list.appendChild(h);
+        for (const p of off) list.appendChild(this.row(p));
       }
       this.note("");
     } catch {
       list.innerHTML = "";
       this.note("The list needs a connection. Try again in a moment.");
+    }
+  }
+
+  private row(p: Person): HTMLElement {
+    const row = document.createElement("div");
+    row.className = p.off ? "person off" : "person";
+    row.dataset.name = p.name;
+    const button = (label: string, fn: () => void, kind = "") => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      if (kind) b.className = kind;
+      b.onclick = fn;
+      return b;
+    };
+    const text = (tag: string, words: string, kind = "") => {
+      const el = document.createElement(tag);
+      el.textContent = words;
+      if (kind) el.className = kind;
+      return el;
+    };
+    const plain = () => {
+      const who = document.createElement("div");
+      who.className = "who";
+      const about = [p.you ? "you" : "", p.admin ? "can invite" : "", `level ${p.level}`, `${p.pages} ${p.pages === 1 ? "page" : "pages"}`].filter(Boolean).join(" · ");
+      who.append(text("b", p.name), text("span", about));
+      const acts = document.createElement("div");
+      acts.className = "acts";
+      if (p.off) acts.append(button("Turn back on", () => void this.change(p, { off: false })));
+      else {
+        acts.append(button("Show code", () => this.show(p.name, p.token)), button("Rename", rename));
+        // nobody turns off the link they came in by
+        if (!p.you) acts.append(button("Turn off", confirmOff));
+      }
+      row.replaceChildren(who, acts);
+    };
+    const rename = () => {
+      const form = document.createElement("form");
+      form.className = "edit";
+      const input = document.createElement("input");
+      input.maxLength = 16;
+      input.value = p.name;
+      input.setAttribute("aria-label", `A new name for ${p.name}`);
+      input.onfocus = () => this.onTyping(true);
+      input.onblur = () => this.onTyping(false);
+      input.onkeydown = (e) => e.stopPropagation();
+      const save = button("Save", () => {}, "primary");
+      save.type = "submit";
+      form.append(input, save, button("Cancel", plain));
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        input.blur();
+        void this.change(p, { name: input.value });
+      };
+      row.replaceChildren(form);
+      input.focus();
+      input.select();
+    };
+    const confirmOff = () => {
+      const ask = document.createElement("div");
+      ask.className = "ask";
+      ask.append(
+        text("p", `Turn off ${p.name}'s link? Every device signed in with it is signed out. Their pages and coins are kept, and you can turn it back on.`),
+        button("Turn it off", () => void this.change(p, { off: true }), "danger"),
+        button("Keep it", plain),
+      );
+      row.replaceChildren(ask);
+    };
+    plain();
+    return row;
+  }
+
+  private async change(p: Person, what: { name?: string; off?: boolean }): Promise<void> {
+    try {
+      const res = await fetch(`/api/invites/${p.token}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(what) });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      await this.refresh();
+      if (!res.ok) this.note(body.error ?? "That did not work. Try again in a moment.");
+    } catch {
+      this.note("That needs a connection. Try again in a moment.");
     }
   }
 

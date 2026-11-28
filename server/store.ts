@@ -88,6 +88,28 @@ export class Store {
     return s ? this.findInvite(s.invite) : null;
   }
 
+  /** A link by its token, on or off. */
+  anyInvite(token: string): Invite | null {
+    return this.read<Invite>("invites", token);
+  }
+
+  /**
+   * Turn one link off or back on. Off signs out every device that used it, and while it is off nobody
+   * can come in by it; the player's progress is kept, and turning it back on lets the same devices in.
+   */
+  setOff(token: string, off: boolean): Invite | null {
+    const inv = this.anyInvite(token);
+    if (!inv) return null;
+    const next = { ...inv, revoked: off };
+    this.write("invites", inv.token, next);
+    return next;
+  }
+
+  /** The name a link is listed under. The player's own name is their profile's; `saveProfile` keeps the two the same. */
+  private relabel(player: string, name: string): void {
+    for (const inv of this.invites()) if (inv.player === player && inv.name !== name) this.write("invites", inv.token, { ...inv, name });
+  }
+
   /** Revoking a link also signs out every device that used it. */
   revoke(nameOrToken: string): Invite[] {
     // a name, or at least the first six characters of a link: a short name must never match a token by accident
@@ -128,6 +150,9 @@ export class Store {
   }
 
   saveProfile(p: Profile): void {
+    // someone who changes their name is listed under the new one
+    const before = this.read<Profile>("players", p.id);
     this.write("players", p.id, p);
+    if (before && before.name !== p.name) this.relabel(p.id, p.name);
   }
 }

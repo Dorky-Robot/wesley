@@ -162,7 +162,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .empty { font-size: 14px; color: var(--ink-soft); font-weight: 600; }
 .skill { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 700; padding: 3px 0; }
 .skill em { font-style: normal; letter-spacing: 3px; color: var(--gold); }
-#atlas-me { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-bottom: 6px; }
+#atlas-me { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 0 4px; }
+#atlas-me label { font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-soft); }
 #me-name { font: inherit; font-weight: 800; font-size: 16px; padding: 8px 12px; border-radius: 10px; border: var(--edge); background: rgba(255, 255, 255, 0.06); color: var(--ink); width: 150px; user-select: text; -webkit-user-select: text; }
 #me-hues { display: flex; gap: 6px; }
 #me-hues button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #0b0f1c; box-shadow: 0 0 0 1.500px rgba(255, 255, 255, 0.2); }
@@ -197,7 +198,17 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* inviting people: only someone with admin rights ever sees this */
 #people-list { display: grid; gap: 6px; margin-bottom: 10px; }
-.person { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 6px 8px 6px 14px; font-weight: 700; }
+.person { background: rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 10px 10px 10px 14px; font-weight: 700; display: grid; gap: 8px; }
+.person.off { opacity: 0.7; }
+.person .who { display: grid; gap: 1px; }
+.person .who b { font-size: 17px; }
+.person .who span { font-size: 13px; color: var(--ink-soft); font-weight: 600; }
+.person .acts, .person .edit, .person .ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.person .ask p { margin: 0 0 2px; flex-basis: 100%; font-size: 14px; line-height: 1.4; font-weight: 600; }
+.person .edit input { flex: 1; min-width: 120px; min-height: 44px; border-radius: 12px; border: var(--edge); background: rgba(255, 255, 255, 0.06); color: var(--ink); padding: 0 14px; font: inherit; font-weight: 700; }
+.person button.primary { background: var(--gold); color: #2b1d08; }
+.person button.danger { background: #b3392f; color: #fff; }
+#people-list h3 { margin: 12px 0 2px; }
 .person button, #qr-copy { min-height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: var(--ink); font-weight: 800; }
 #people-new { display: flex; gap: 8px; }
 #people-new input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: var(--edge); background: rgba(255, 255, 255, 0.06); color: var(--ink); padding: 0 14px; font: inherit; font-weight: 700; }
@@ -215,3 +226,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .card.qr p { margin: 10px 0 0; font-weight: 600; }
 .card.qr .small { font-size: 13px; color: var(--ink-soft); word-break: break-all; }
 .card.qr .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+
+/* the Atlas on a phone held upright: one column that scrolls, not two squeezed side by side */
+@media (max-width: 640px) {
+  .spread { grid-template-columns: minmax(0, 1fr); overflow-y: auto; touch-action: pan-y; }
+  .spread .left, .spread .right { overflow: visible; }
+  #me-name { flex: 1; min-width: 0; min-height: 44px; }
+}

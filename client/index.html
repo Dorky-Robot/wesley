@@ -91,6 +91,12 @@
   <div id="atlas" class="sheet" hidden>
     <div class="card book">
       <header><h2 id="atlas-title">The Lost Atlas</h2><button id="atlas-close" aria-label="Close">×</button></header>
+      <div id="atlas-me">
+        <label for="me-name">Your name</label>
+        <input id="me-name" maxlength="16" enterkeyhint="done">
+        <div id="me-hues" aria-label="Your cloak color"></div>
+        <button id="me-install" hidden>Install as an app</button>
+      </div>
       <div class="spread">
         <div class="left">
           <canvas id="atlas-map" width="560" height="560"></canvas>
@@ -103,12 +109,6 @@
           <div id="atlas-pages"></div>
           <h3>What you are getting good at</h3>
           <div id="atlas-skills"></div>
-          <h3>You</h3>
-          <div id="atlas-me">
-            <input id="me-name" maxlength="16" aria-label="Your name">
-            <div id="me-hues"></div>
-            <button id="me-install" hidden>Install as an app</button>
-          </div>
 
         </div>
       </div>

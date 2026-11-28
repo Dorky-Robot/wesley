@@ -4,7 +4,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { Hub } from "../shared/hub";
 import { type Pack, mergePacks, validatePack } from "../shared/content";
-import { type ClientMsg, type Profile, type ServerMsg, mergeProfiles } from "../shared/protocol";
+import { type ClientMsg, type Profile, type ServerMsg, levelOf, mergeProfiles } from "../shared/protocol";
 import { MAX_INVITES, Store } from "./store";
 
 // The game's one server: it serves the built client, turns an invite link
@@ -180,22 +180,60 @@ const server = createServer(async (req, res) => {
 
     // A grown-up with admin rights invites people from inside the game: the link is shown as a code to
     // scan (Felix, 2026-11-28). Only a link marked admin on this box may ask, and only from our own page.
-    if (path === "/api/invites") {
+    if (path === "/api/invites" || path.startsWith("/api/invites/")) {
       const asker = store.inviteFor(cookieOf(req));
       if (!asker) return send(res, 401, "{}", "application/json");
       if (!asker.admin || !ownOrigin(req)) return send(res, 403, "{}", "application/json");
+      const json = (status: number, body: unknown) => send(res, status, JSON.stringify(body), "application/json");
       const live = () => store.invites().filter((i) => !i.revoked);
+      const nameOf = (v: unknown) => (typeof v === "string" ? v.replace(/[^\p{L}\p{N} '\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16) : "");
+      const full = () => json(409, { error: `There are already ${MAX_INVITES} links. Turn one off first.` });
+
+      // one person's link: rename them, turn the link off, or turn it back on
+      const one = path.match(/^\/api\/invites\/([A-Za-z0-9_-]{10,60})$/);
+      if (one) {
+        if (req.method !== "POST") return json(405, {});
+        const inv = store.anyInvite(one[1]!);
+        if (!inv) return json(404, { error: "That link is gone." });
+        const body = (await readJson(req, 2000)) as { name?: unknown; off?: unknown };
+        if (body?.name !== undefined) {
+          const name = nameOf(body.name);
+          if (!name) return json(400, { error: "A name needs at least one letter." });
+          // someone playing right now is renamed in their room; anyone else, where their progress is kept
+          if (!hub.rename(inv.player, name)) {
+            const p = store.profile(inv.player);
+            if (p) store.saveProfile({ ...p, name, updated: Date.now() });
+          }
+          console.log(`invite: ${asker.name} renamed ${inv.name} to ${name}`);
+        }
+        if (typeof body?.off === "boolean" && body.off !== inv.revoked) {
+          // nobody locks themself out: the last way in to this panel would go with them
+          if (body.off && inv.token === asker.token) return json(400, { error: "You cannot turn off your own link." });
+          if (!body.off && live().length >= MAX_INVITES) return full();
+          store.setOff(inv.token, body.off);
+          console.log(`invite: ${asker.name} turned ${inv.name}'s link ${body.off ? "off" : "back on"}`);
+        }
+        return json(200, { ok: true });
+      }
+
       if (req.method === "POST") {
-        const body = (await readJson(req, 2000)) as { name?: unknown };
-        const name = typeof body?.name === "string" ? body.name.replace(/[^\p{L}\p{N} '\-]/gu, "").trim().slice(0, 16) : "";
-        if (!name) return send(res, 400, JSON.stringify({ error: "Type the name of the person you are inviting." }), "application/json");
-        if (live().length >= MAX_INVITES) return send(res, 409, JSON.stringify({ error: `There are already ${MAX_INVITES} links. Turn one off first.` }), "application/json");
+        const name = nameOf(((await readJson(req, 2000)) as { name?: unknown })?.name);
+        if (!name) return json(400, { error: "Type the name of the person you are inviting." });
+        if (live().length >= MAX_INVITES) return full();
         const inv = store.invite(name);
         console.log(`invite: ${asker.name} invited ${inv.name}`);
-        return send(res, 200, JSON.stringify({ name: inv.name, token: inv.token }), "application/json");
+        return json(200, { name: inv.name, token: inv.token });
       }
-      if (req.method !== "GET") return send(res, 405, "{}", "application/json");
-      return send(res, 200, JSON.stringify({ people: live().map((i) => ({ name: i.name, token: i.token, admin: !!i.admin })) }), "application/json");
+      if (req.method !== "GET") return json(405, {});
+      return json(200, {
+        people: store.invites().map((i) => {
+          const p = hub.profileOf(i.player) ?? store.profile(i.player);
+          return {
+            name: p?.name ?? i.name, token: i.token, admin: !!i.admin, off: i.revoked, you: i.token === asker.token,
+            pages: p ? Object.keys(p.pages).length : 0, level: levelOf(p?.xp ?? 0),
+          };
+        }),
+      });
     }
 
     // Progress made with no connection comes home here and is merged, never overwritten.

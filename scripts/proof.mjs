@@ -648,7 +648,7 @@ try {
     check("someone with admin rights has an invite button on screen, big enough for a thumb", !!btn && btn.width >= 40 && btn.x >= 0 && btn.x + btn.width <= 412 && btn.y >= 0);
     await shot(dad, "16a-invite-button");
     await dad.tap("#tool-invite");
-    check("it opens the list of who can play", await until(dad, () => !document.getElementById("invite").hidden && /Wesley/.test(document.getElementById("people-list").textContent) && /Dad · can invite/.test(document.getElementById("people-list").textContent), null, 5000));
+    check("it opens the list of who can play", await until(dad, () => !document.getElementById("invite").hidden && /Wesley/.test(document.getElementById("people-list").textContent) && /Dad\s*you · can invite/.test(document.getElementById("people-list").textContent), null, 5000));
     await dad.fill("#people-name", "Avery");
     await dad.tap("#people-new button");
     check("inviting someone shows their link as a code", await until(dad, () => !document.getElementById("qr").hidden && /\/join\//.test(document.getElementById("qr-link").textContent), null, 5000));
@@ -678,12 +678,54 @@ try {
     check("and she is on the list from then on", await until(dad, () => /Avery/.test(document.getElementById("people-list").textContent), null, 5000));
     const empty = await dad.evaluate(() => fetch("/api/invites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "  " }) }).then((r) => r.status));
     check("an invite needs a name", empty === 400, `status ${empty}`);
+
+    // ---- managing who can play: rename, turn off, turn back on ----
+    const rowOf = (name) => dad.locator(`#people-list .person[data-name="${name}"]`);
+    await rowOf("Cousin Max").getByText("Rename").tap();
+    await rowOf("Cousin Max").locator("input").fill("Max");
+    await rowOf("Cousin Max").getByText("Save").tap();
+    check("renaming someone who is playing changes their name for everyone, at once", await until(page, () => window.__wesley.debug().others.some((o) => o.name === "Max"), null, 6000) && await until(dad, () => !!document.querySelector('#people-list .person[data-name="Max"]'), null, 5000));
+    const maxMe = await max.evaluate(() => fetch("/api/me").then((r) => r.json()));
+    check("and it is kept", maxMe.profile.name === "Max", maxMe.profile.name);
+    await rowOf("Avery").getByText("Turn off").tap();
+    check("turning a link off asks first, and says what it does", /Turn off Avery's link\? .*signed out.*kept/.test(await rowOf("Avery").textContent()));
+    await rowOf("Avery").getByText("Turn it off").tap();
+    await until(dad, () => !!document.querySelector('#people-list .person.off[data-name="Avery"]'), null, 5000);
+    const shutOut = await avery.evaluate(() => fetch("/api/me").then((r) => r.status));
+    check("a link that is turned off lets nobody in", shutOut === 401, `status ${shutOut}`);
+    await rowOf("Avery").getByText("Turn back on").tap();
+    await until(dad, () => !!document.querySelector('#people-list .person:not(.off)[data-name="Avery"]'), null, 5000);
+    const backIn = await avery.evaluate(() => fetch("/api/me").then((r) => r.json()));
+    check("and turned back on, the same device is in again with its progress", backIn.profile?.name === "Avery");
+    check("nobody is offered a way to turn off their own link", (await rowOf("Dad").getByText("Turn off").count()) === 0 && (await dad.evaluate(() => fetch("/api/invites").then((r) => r.json()).then((d) => fetch(`/api/invites/${d.people.find((p) => p.you).token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: true }) })).then((r) => r.status))) === 400);
+    const kidTries = await page.evaluate(() => fetch("/api/invites/aaaaaaaaaaaaaaaaaaaaaaaa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: true }) }).then((r) => r.status));
+    check("a player without admin rights can turn nothing off", kidTries === 403, `status ${kidTries}`);
+
+    // ---- anyone can change their own name, at the top of the Atlas ----
+    await dad.tap("#invite-close");
+    await dad.tap("#tool-atlas");
+    const nameBox = await dad.locator("#me-name").boundingBox();
+    check("the Atlas opens with his own name, ready to change", !!nameBox && nameBox.y < 300 && (await dad.inputValue("#me-name")) === "Dad");
+    await dad.fill("#me-name", "Uncle Felix");
+    await dad.locator("#me-name").press("Enter");
+    await dad.locator("#me-name").blur();
+    let renamed = false;
+    for (let i = 0; i < 30 && !renamed; i++) {
+      renamed = await dad.evaluate(() => fetch("/api/invites").then((r) => r.json()).then((d) => d.people.some((p) => p.you && p.name === "Uncle Felix")));
+      if (!renamed) await sleep(300);
+    }
+    check("he is who he says he is from then on", renamed);
+    await shot(dad, "17-your-name");
+    await dad.tap("#atlas-close");
+    await dad.tap("#tool-invite");
+    await until(dad, () => !!document.querySelector('#people-list .person[data-name="Uncle Felix"]'), null, 5000);
+    await shot(dad, "18-who-can-play");
     await averyCtx.close();
     await dadCtx.close();
   }
 
   // ---- a revoked link ----
-  s.admin("revoke", "Cousin Max");
+  s.admin("revoke", "Max");
   check("revoking a link ends that person's game while they are playing",
     await until(max, () => /invite link/.test(document.getElementById("cover-text").textContent) && !document.getElementById("cover").classList.contains("gone"), null, 25000));
   await max.reload();

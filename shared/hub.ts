@@ -26,7 +26,19 @@ export class Hub {
     return r;
   }
 
-  private sessions = new Map<string, { close(): void; kick?: () => void; profile: Profile }>();
+  private sessions = new Map<string, { handle(msg: ClientMsg): void; close(): void; kick?: () => void; profile: Profile }>();
+
+  /**
+   * Give someone who is playing right now a new name, as if they had typed it themself: the room
+   * tells everyone and keeps it. Returns false when they are not playing, and the caller saves it instead.
+   */
+  rename(playerId: string, name: string): boolean {
+    const s = this.sessions.get(playerId);
+    if (!s) return false;
+    s.handle({ t: "look", name, hue: s.profile.hue });
+    this.hooks.save(s.profile);
+    return true;
+  }
 
   /**
    * `kick` is called when this player connects again from somewhere else, so
@@ -76,6 +88,11 @@ export class Hub {
     };
     this.sessions.set(profile.id, session);
     return session;
+  }
+
+  /** The freshest copy of someone's progress, if they are playing right now. */
+  profileOf(playerId: string): Profile | null {
+    return this.sessions.get(playerId)?.profile ?? null;
   }
 
   tick(dt: number): void {
