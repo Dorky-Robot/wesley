@@ -631,6 +631,54 @@ try {
   const home = await page.evaluate(() => fetch("/api/me").then((r) => r.json()));
   check("and it comes home when the connection returns", Object.keys(home.profile.pages).length === 8);
 
+  // ---- inviting someone from inside the game, by a code to scan ----
+  {
+    await page.click("#cover-play");
+    await page.waitForFunction(() => window.__wesley?.debug().world, null, { timeout: 20000 });
+    await page.keyboard.press("m");
+    await sleep(400);
+    const kid = await page.evaluate(() => fetch("/api/invites").then((r) => r.status));
+    check("a player without admin rights is offered no way to invite, and is refused if he asks anyway", kid === 403 && (await page.isHidden("#people")), `status ${kid}`);
+    await page.keyboard.press("m");
+
+    const dadLink = s.invite("Dad");
+    s.admin("admin", "Dad");
+    const dadCtx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+    const dad = await enter(dadCtx, dadLink);
+    for (let i = 0; i < 6; i++) { await sleep(250); await dad.locator("#dialog-choices button").first().tap({ timeout: 800 }).catch(() => {}); }
+    await dad.tap("#tool-atlas");
+    check("someone with admin rights sees who can play", await until(dad, () => !document.getElementById("people").hidden && /Wesley/.test(document.getElementById("people-list").textContent) && /Dad · can invite/.test(document.getElementById("people-list").textContent), null, 5000));
+    await dad.fill("#people-name", "Avery");
+    await dad.tap("#people-new button");
+    check("inviting someone shows their link as a code", await until(dad, () => !document.getElementById("qr").hidden && /\/join\//.test(document.getElementById("qr-link").textContent), null, 5000));
+    await sleep(300);
+    await shot(dad, "16-invite-code");
+    // read the code the way a camera would
+    const img = await dad.evaluate(() => {
+      const c = document.getElementById("qr-code");
+      const small = document.createElement("canvas");
+      small.width = small.height = Math.round(c.width / 2);
+      const g = small.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      g.drawImage(c, 0, 0, small.width, small.height);
+      return { w: small.width, data: Array.from(g.getImageData(0, 0, small.width, small.height).data) };
+    });
+    const jsQR = (await import("jsqr")).default;
+    const scanned = jsQR(new Uint8ClampedArray(img.data), img.w, img.w)?.data ?? "";
+    const shown = await dad.textContent("#qr-link");
+    check("the code reads back as that link", scanned === shown && /\/join\/[A-Za-z0-9_-]{10,}$/.test(scanned), scanned ? "" : "nothing could be read from it");
+    const averyCtx = await browser.newContext({ viewport: { width: 900, height: 700 }, hasTouch: true, isMobile: true });
+    const avery = await enter(averyCtx, scanned || shown);
+    const who = await avery.evaluate(() => fetch("/api/me").then((r) => r.json()));
+    check("whoever scans it is signed in as the person invited, and the story knows her name", who.profile.name === "Avery" && !who.admin && /^There you are, Avery\./.test(await avery.textContent("#dialog-text")), who.profile.name);
+    await dad.tap("#qr-close");
+    check("and she is on the list from then on", await until(dad, () => /Avery/.test(document.getElementById("people-list").textContent), null, 5000));
+    const empty = await dad.evaluate(() => fetch("/api/invites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "  " }) }).then((r) => r.status));
+    check("an invite needs a name", empty === 400, `status ${empty}`);
+    await averyCtx.close();
+    await dadCtx.close();
+  }
+
   // ---- a revoked link ----
   s.admin("revoke", "Cousin Max");
   check("revoking a link ends that person's game while they are playing",

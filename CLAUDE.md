@@ -47,9 +47,12 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   story is new lines in that file, never text generated while he plays. Every spoken line
   is voiced ahead of time by `scripts/voice.ts` (ElevenLabs); after changing a line, run it
   and commit the new files. Playing must cost nothing.
-- **Only invited people.** There are no public rooms and no way in without a link made with
-  `wesley-admin invite`. Camera and microphone start off. Do not add anything that lets a
-  stranger reach him.
+- **Only invited people.** There are no public rooms and no way in without a link. A link is
+  made on the box with `wesley-admin invite`, or inside the game by someone whose own link
+  was marked `wesley-admin admin "<name>"`: their Atlas lists who can play and shows any link
+  as a QR code to scan. That mark lives on the link on the box, never in the profile, which
+  comes back from the browser. Camera and microphone start off. Do not add anything that
+  lets a stranger reach him, and do not give a child admin rights.
 - **The rules live once, in `shared/`.** The server and an offline browser run the same room.
   Anything both must agree on (the world, a challenge, damage) goes there, with a test in
   `tests/` that plays it through a room.
