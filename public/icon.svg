@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="sea" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#2f5a92"/><stop offset="1" stop-color="#16233a"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sea)"/>
+  <g transform="rotate(-7 256 256)">
+    <rect x="96" y="112" width="320" height="288" rx="26" fill="#f6ead0"/>
+    <path d="M168 300c-18-46 6-92 58-104 40-9 62 10 92 6 34-5 58 22 52 58-6 38-44 62-92 66-52 4-94 6-110-26z" fill="#6fb65a"/>
+    <path d="M196 292c20-30 46-22 62-44 14-20 40-22 62-10" fill="none" stroke="#d9483b" stroke-width="10" stroke-linecap="round" stroke-dasharray="4 22"/>
+    <path d="M318 222l26 26m0-26l-26 26" stroke="#d9483b" stroke-width="12" stroke-linecap="round"/>
+    <path d="M160 168l10 26 26 10-26 10-10 26-10-26-26-10 26-10z" fill="#d9a441"/>
+  </g>
+</svg>
