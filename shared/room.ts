@@ -1,0 +1,712 @@
+import { Rng } from "./rng";
+import { type WorldDef, type SiteDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld } from "./world";
+import { record } from "./curriculum";
+import type { Pack } from "./content";
+import {
+  type EchoSpec, type EchoState, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState,
+  type Spec, type State, type StonesSpec, type StonesState, type TargetsSpec, type TargetsState,
+  ECHO, MIRRORS, MIXING, STONES, TARGETS,
+  cellPos, dip, fountainPos, generate, mixName, pageFor, recipe, stoneAt, targetPos, traceBeam,
+} from "./challenges";
+import {
+  type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
+  Anim, MAX_HP, cleanName,
+} from "./protocol";
+
+// A room is one realm with the people in it: it owns the Murks, the
+// challenges and what drops on the ground. The server runs rooms for
+// everyone; a browser with no connection runs one for itself.
+
+type Send = (msg: ServerMsg) => void;
+
+interface Player {
+  id: string;
+  profile: Profile;
+  send: Send;
+  x: number;
+  z: number;
+  yaw: number;
+  anim: number;
+  hp: number;
+  brush: string[];
+  cam: boolean;
+  mic: boolean;
+  safe: number; // seconds of not being hurt again
+  swingAt: number;
+  shotAt: number;
+  tile: string;
+  fountain: number;
+  tried: Set<string>; // answers already counted once, so a retry is not counted twice
+}
+
+interface Enemy extends EnemyView {
+  camp: number;
+  hx: number;
+  hz: number;
+  timer: number;
+  target: string;
+  vx: number;
+  vz: number;
+  deadFor: number;
+}
+
+interface Arrow { id: number; by: string; x: number; z: number; dx: number; dz: number; left: number }
+interface Drop extends DropView { value: number; ttl: number }
+interface SiteRt { def: SiteDef; spec: Spec | null; state: State | null; solved: boolean; solvedFor: number; round: number }
+
+export interface RoomHooks {
+  /** a profile changed and should be kept */
+  save(profile: Profile): void;
+}
+
+const SWORD_REACH = 2.7;
+const ARROW_SPEED = 30;
+const ARROW_RANGE = 34;
+const WAKE = 48; // a site is generated when someone comes this close
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export class Room {
+  readonly world: WorldDef;
+  readonly players = new Map<string, Player>();
+  private sites: SiteRt[];
+  private enemies: Enemy[] = [];
+  private arrows: Arrow[] = [];
+  private drops: Drop[] = [];
+  private ids = 1;
+  private rng: Rng;
+  private snapIn = 0;
+  private dirty = new Set<string>();
+  private saveIn = 0;
+
+  constructor(readonly seed: number, readonly realm: number, private pack: Pack, private hooks: RoomHooks, private online: boolean, rngSeed = Date.now()) {
+    this.world = generateWorld(seed, realm);
+    this.rng = new Rng(rngSeed >>> 0);
+    this.sites = this.world.sites.map((def) => ({ def, spec: null, state: null, solved: false, solvedFor: 0, round: 0 }));
+    this.world.camps.forEach((c, ci) => {
+      for (let n = 0; n < c.count; n++) {
+        const a = (n / c.count) * Math.PI * 2;
+        const kind = n === 0 && c.count >= 4 ? "brute" : "murk";
+        const hx = c.x + Math.cos(a) * 2.5;
+        const hz = c.z + Math.sin(a) * 2.5;
+        this.enemies.push({
+          id: this.ids++, kind, x: hx, z: hz, yaw: a, st: 0, hp: kind === "brute" ? 5 : 2,
+          camp: ci, hx, hz, timer: this.rng.range(0, 2), target: "", vx: 0, vz: 0, deadFor: 0,
+        });
+      }
+    });
+  }
+
+  get empty(): boolean {
+    return this.players.size === 0;
+  }
+
+  // ---- people coming and going ----
+
+  join(profile: Profile, send: Send): void {
+    const w = this.world;
+    const p: Player = {
+      id: profile.id, profile, send,
+      x: w.spawn.x + this.rng.range(-2, 2), z: w.spawn.z + 4 + this.rng.range(-1, 1), yaw: Math.PI, anim: 0,
+      hp: MAX_HP, brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", fountain: -1, tried: new Set(),
+    };
+    profile.realm = this.realm;
+    this.players.set(p.id, p);
+    this.wakeSites(p);
+    send({
+      t: "welcome", you: p.id, profile, seed: this.seed, realm: this.realm, online: this.online,
+      players: [...this.players.values()].map(view),
+      sites: this.sites.filter((s) => s.spec).map(siteView),
+      enemies: this.enemies.map(enemyView),
+      drops: this.drops.map(dropView),
+    });
+    this.broadcast({ t: "join", player: view(p) }, p.id);
+  }
+
+  leave(id: string): void {
+    const p = this.players.get(id);
+    if (!p) return;
+    this.players.delete(id);
+    this.hooks.save(p.profile);
+    this.broadcast({ t: "leave", id });
+  }
+
+  private broadcast(msg: ServerMsg, except?: string): void {
+    for (const p of this.players.values()) if (p.id !== except) p.send(msg);
+  }
+
+  private touch(p: Player): void {
+    p.profile.updated = Date.now();
+    this.dirty.add(p.id);
+    p.send({ t: "profile", profile: p.profile });
+  }
+
+  // ---- what a player tells the room ----
+
+  handle(id: string, msg: ClientMsg): void {
+    const p = this.players.get(id);
+    if (!p) return;
+    switch (msg.t) {
+      case "move": {
+        if (![msg.x, msg.z, msg.yaw].every(Number.isFinite)) return;
+        // A player moves themself; the room only refuses a leap.
+        if (Math.hypot(msg.x - p.x, msg.z - p.z) > 12) {
+          p.send({ t: "zap", x: p.x, z: p.z, why: "fell" });
+          return;
+        }
+        p.x = msg.x;
+        p.z = msg.z;
+        p.yaw = msg.yaw;
+        p.anim = msg.anim | 0;
+        return;
+      }
+      case "swing":
+        return this.swing(p);
+      case "shoot": {
+        const now = Date.now();
+        if (now - p.shotAt < 380 || !Number.isFinite(msg.yaw)) return;
+        p.shotAt = now;
+        const a: Arrow = { id: this.ids++, by: p.id, x: p.x, z: p.z, dx: Math.sin(msg.yaw), dz: Math.cos(msg.yaw), left: ARROW_RANGE };
+        this.arrows.push(a);
+        this.broadcast({ t: "arrow", id: a.id, by: p.id, x: round2(a.x), z: round2(a.z), yaw: msg.yaw });
+        return;
+      }
+      case "answer":
+        return this.answer(p, msg.site, msg.q, msg.choice);
+      case "chat": {
+        const text = String(msg.text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+        if (text) this.broadcast({ t: "chat", from: p.id, name: p.profile.name, text });
+        return;
+      }
+      case "rtc": {
+        const to = this.players.get(String(msg.to));
+        if (to && to.id !== p.id) to.send({ t: "rtc", from: p.id, data: msg.data });
+        return;
+      }
+      case "media":
+        p.cam = !!msg.cam;
+        p.mic = !!msg.mic;
+        return;
+      case "look":
+        p.profile.name = cleanName(msg.name);
+        p.profile.hue = Math.min(1, Math.max(0, Number(msg.hue) || 0));
+        this.touch(p);
+        this.broadcast({ t: "join", player: view(p) }, p.id);
+        return;
+      case "travel":
+        return; // the hub moves people between rooms
+    }
+  }
+
+  // ---- sites ----
+
+  private local(s: SiteRt, x: number, z: number): { x: number; z: number } {
+    return { x: x - s.def.x, z: z - s.def.z };
+  }
+
+  private wakeSites(p: Player): void {
+    for (const s of this.sites) {
+      if (s.spec && !(s.solved && s.solvedFor > 25)) continue;
+      const d = Math.hypot(s.def.x - p.x, s.def.z - p.z);
+      if (s.spec && s.solved) {
+        // A solved site rests, then asks something new once everyone has stepped away.
+        if ([...this.players.values()].some((q) => Math.hypot(s.def.x - q.x, s.def.z - q.z) < SITE_RADIUS + 6)) continue;
+      }
+      if (d > WAKE) continue;
+      const made = generate(s.def, { rng: this.rng, mastery: p.profile.mastery, pack: this.pack, metEchoes: p.profile.echoes });
+      s.spec = made.spec;
+      s.state = made.state;
+      s.solved = false;
+      s.solvedFor = 0;
+      s.round++;
+      for (const q of this.players.values()) q.tried = new Set([...q.tried].filter((k) => !k.startsWith(`${s.def.index}:`)));
+      this.broadcast({ t: "site", site: siteView(s) });
+    }
+  }
+
+  private count(p: Player, s: SiteRt, what: string, skill: string, right: boolean): void {
+    const key = `${s.def.index}:${what}`;
+    if (p.tried.has(key)) return;
+    p.tried.add(key);
+    record(p.profile.mastery, skill, right);
+    this.dirty.add(p.id);
+  }
+
+  private changed(s: SiteRt): void {
+    this.broadcast({ t: "site", site: siteView(s) });
+  }
+
+  private solve(s: SiteRt): void {
+    if (s.solved || !s.spec) return;
+    s.solved = true;
+    s.solvedFor = 0;
+    this.changed(s);
+    for (const p of this.players.values()) {
+      if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 7) continue;
+      const first = !p.profile.pages[s.def.key];
+      const page = first ? pageFor(s.spec, s.def.subject, this.rng) : p.profile.pages[s.def.key]!;
+      const coins = first ? 10 : 4;
+      p.profile.coins += coins;
+      let unlocked = false;
+      if (first) {
+        p.profile.pages[s.def.key] = page;
+        if (s.spec.kind === "echo" && !p.profile.echoes.includes(s.spec.echo.id)) p.profile.echoes.push(s.spec.echo.id);
+        const here = Object.keys(p.profile.pages).filter((k) => k.startsWith(`r${this.realm}s`)).length;
+        if (here >= this.world.pagesToLeave && p.profile.unlocked <= this.realm) {
+          p.profile.unlocked = this.realm + 1;
+          unlocked = true;
+        }
+      }
+      p.hp = MAX_HP;
+      p.send({ t: "page", key: s.def.key, page, first, coins, unlocked });
+      this.touch(p);
+    }
+  }
+
+  private stepSites(p: Player): void {
+    for (const s of this.sites) {
+      if (!s.spec || !s.state || s.solved) continue;
+      if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS) continue;
+      const l = this.local(s, p.x, p.z);
+      if (s.spec.kind === "stones") {
+        const spec = s.spec as StonesSpec;
+        const st = s.state as StonesState;
+        const t = stoneAt(l.x, l.z);
+        const key = t ? `${s.def.index}:${t.c},${t.r}` : "";
+        if (key === p.tile) continue;
+        p.tile = key;
+        if (!t) continue;
+        const idx = t.r * STONES.cols + t.c;
+        const row = spec.rows[t.r]!;
+        const back = () => p.send({ t: "zap", x: s.def.x, z: s.def.z + STONES.startZ, why: "fell" });
+        if (st.broken.includes(idx)) {
+          p.x = s.def.x;
+          p.z = s.def.z + STONES.startZ;
+          p.tile = "";
+          back();
+        } else if (t.c === row.correct) {
+          this.count(p, s, `row${t.r}`, row.skill, true);
+          if (!st.lit[t.r]) {
+            st.lit[t.r] = true;
+            this.changed(s);
+            if (st.lit.every(Boolean)) this.solve(s);
+          }
+        } else {
+          this.count(p, s, `row${t.r}`, row.skill, false);
+          st.broken.push(idx);
+          this.changed(s);
+          p.send({ t: "say", site: s.def.index, text: row.why, good: false });
+          p.x = s.def.x;
+          p.z = s.def.z + STONES.startZ;
+          p.tile = "";
+          back();
+        }
+      } else if (s.spec.kind === "mixing") {
+        const spec = s.spec as MixingSpec;
+        let at = -1;
+        spec.paints.forEach((_, i) => {
+          const f = fountainPos(i, spec.paints.length);
+          if (Math.hypot(f.x - l.x, f.z - l.z) < MIXING.touch) at = i;
+        });
+        if (at !== p.fountain) {
+          p.fountain = at;
+          if (at >= 0) p.brush = dip(p.brush, spec.paints[at]!);
+        }
+      }
+    }
+  }
+
+  private swing(p: Player): void {
+    const now = Date.now();
+    if (now - p.swingAt < 260) return;
+    p.swingAt = now;
+    this.broadcast({ t: "swung", by: p.id }, p.id);
+    const fx = Math.sin(p.yaw);
+    const fz = Math.cos(p.yaw);
+    const inArc = (x: number, z: number, reach: number) => {
+      const dx = x - p.x;
+      const dz = z - p.z;
+      const d = Math.hypot(dx, dz);
+      return d < reach && (d < 0.9 || (dx * fx + dz * fz) / d > 0.2);
+    };
+    for (const e of this.enemies) {
+      if (e.st === 5 || !inArc(e.x, e.z, SWORD_REACH + (e.kind === "brute" ? 0.5 : 0))) continue;
+      this.strike(e, p, 1, fx, fz);
+    }
+    for (const s of this.sites) {
+      if (!s.spec || !s.state || s.solved) continue;
+      if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 2) continue;
+      const hit = (lx: number, lz: number, reach: number) => inArc(s.def.x + lx, s.def.z + lz, reach);
+      if (s.spec.kind === "mirrors") {
+        const spec = s.spec as MirrorsSpec;
+        const i = spec.mirrors.findIndex((m) => {
+          const c = cellPos(spec.n, m.i, m.j);
+          return hit(c.x, c.z, 2.3);
+        });
+        if (i >= 0) this.flipMirror(s, i, p);
+      } else if (s.spec.kind === "targets") {
+        const spec = s.spec as TargetsSpec;
+        const count = spec.rounds[0]!.options.length;
+        for (let i = 0; i < count; i++) {
+          const t = targetPos(i, count);
+          if (hit(t.x, t.z, 2.6)) {
+            this.hitTarget(s, i, p);
+            break;
+          }
+        }
+      } else if (s.spec.kind === "mixing") {
+        if (hit(0, 0, MIXING.statue + 2.2)) this.paintStatue(s, p);
+      }
+    }
+  }
+
+  private flipMirror(s: SiteRt, i: number, p: Player): void {
+    const spec = s.spec as MirrorsSpec;
+    const st = s.state as MirrorsState;
+    st.orient[i] = 1 - st.orient[i]!;
+    this.changed(s);
+    if (traceBeam(spec, st).hit) {
+      this.count(p, s, "solve", "sci.light", true);
+      this.solve(s);
+    }
+  }
+
+  private hitTarget(s: SiteRt, i: number, p: Player): void {
+    const spec = s.spec as TargetsSpec;
+    const st = s.state as TargetsState;
+    const pick = spec.rounds[st.round];
+    if (!pick || st.out.includes(i)) return;
+    if (i === pick.correct) {
+      this.count(p, s, `round${st.round}`, pick.skill, true);
+      st.round++;
+      st.out = [];
+      this.changed(s);
+      if (st.round >= spec.rounds.length) this.solve(s);
+    } else {
+      this.count(p, s, `round${st.round}`, pick.skill, false);
+      st.out.push(i);
+      this.changed(s);
+      p.send({ t: "say", site: s.def.index, text: pick.why, good: false });
+    }
+  }
+
+  private paintStatue(s: SiteRt, p: Player): void {
+    const spec = s.spec as MixingSpec;
+    const st = s.state as MixingState;
+    const r = spec.rounds[st.round];
+    if (!r) return;
+    if (p.brush.length === 0) {
+      p.send({ t: "say", site: s.def.index, text: "Your blade is dry. Walk through a paint fountain first.", good: false });
+      return;
+    }
+    const made = mixName(p.brush);
+    if (made === r.want) {
+      this.count(p, s, `round${st.round}`, r.skill, true);
+      p.send({ t: "say", site: s.def.index, text: `${p.brush.join(" and ")} make ${made}!`, good: true });
+      st.round++;
+      p.brush = [];
+      this.changed(s);
+      if (st.round >= spec.rounds.length) this.solve(s);
+    } else {
+      this.count(p, s, `round${st.round}`, r.skill, false);
+      const need = recipe(r.want);
+      const got = made === "nothing" ? "mud" : made;
+      p.send({
+        t: "say", site: s.def.index, good: false,
+        text: `That is ${got}. ${need.length > 1 ? `Try mixing two paints: one of them is ${need[0]}.` : `I need plain ${r.want}.`}`,
+      });
+      p.brush = [];
+    }
+  }
+
+  private answer(p: Player, index: number, q: number, choice: number): void {
+    const s = this.sites[index];
+    if (!s || !s.spec || s.spec.kind !== "echo" || s.solved) return;
+    if (Math.hypot(s.def.x + ECHO.x - p.x, s.def.z + ECHO.z - p.z) > ECHO.talk + 3) return;
+    const spec = s.spec as EchoSpec;
+    const st = s.state as EchoState;
+    const question = spec.echo.questions[q];
+    if (!question || q !== st.q || !Number.isInteger(choice) || choice < 0 || choice >= question.choices.length) return;
+    const right = choice === question.correct;
+    this.count(p, s, `q${q}`, spec.echo.skill, right);
+    p.send({ t: "say", site: index, text: question.replies[choice]!, good: right, who: spec.echo.who });
+    if (!right) return;
+    st.q++;
+    this.changed(s);
+    if (st.q >= spec.echo.questions.length) this.solve(s);
+  }
+
+  // ---- fighting ----
+
+  private strike(e: Enemy, p: Player, dmg: number, fx: number, fz: number): void {
+    e.hp -= dmg;
+    e.vx = fx * 9;
+    e.vz = fz * 9;
+    e.target = p.id;
+    if (e.hp <= 0) {
+      e.st = 5;
+      e.deadFor = 0;
+      p.profile.defeated++;
+      this.dirty.add(p.id);
+      const roll = this.rng.float();
+      if (roll < 0.3 && [...this.players.values()].some((q) => q.hp < MAX_HP)) this.drop("heart", e.x, e.z, 2);
+      else if (roll < 0.9) this.drop("coin", e.x, e.z, e.kind === "brute" ? 5 : this.rng.int(1, 3));
+    } else {
+      e.st = 4;
+      e.timer = 0.3;
+    }
+    this.broadcast({ t: "struck", enemy: e.id, x: round2(e.x), z: round2(e.z), dead: e.hp <= 0, by: p.id });
+  }
+
+  private drop(kind: "coin" | "heart", x: number, z: number, value: number): void {
+    this.drops.push({ id: this.ids++, kind, x: round2(x), z: round2(z), value, ttl: 40 });
+  }
+
+  /** Murks keep out of the village and out of every site: thinking places are calm. */
+  private calm(x: number, z: number): boolean {
+    const w = this.world;
+    if (Math.hypot(w.spawn.x - x, w.spawn.z - z) < 21) return true;
+    return w.sites.some((s) => Math.hypot(s.x - x, s.z - z) < SITE_RADIUS + 1.5);
+  }
+
+  private stepEnemy(e: Enemy, dt: number): void {
+    if (e.st === 5) {
+      e.deadFor += dt;
+      if (e.deadFor > 45 && ![...this.players.values()].some((p) => Math.hypot(p.x - e.hx, p.z - e.hz) < 36)) {
+        e.st = 0;
+        e.hp = e.kind === "brute" ? 5 : 2;
+        e.x = e.hx;
+        e.z = e.hz;
+      }
+      return;
+    }
+    // knockback bleeds off
+    if (e.vx || e.vz) {
+      const m = moveOnWorld(this.world, e.x, e.z, e.vx * dt, e.vz * dt, 0.6);
+      if (!this.calm(m.x, m.z)) {
+        e.x = m.x;
+        e.z = m.z;
+      }
+      const k = Math.max(0, 1 - dt * 7);
+      e.vx *= k;
+      e.vz *= k;
+      if (Math.abs(e.vx) + Math.abs(e.vz) < 0.3) e.vx = e.vz = 0;
+    }
+    if (e.st === 4) {
+      e.timer -= dt;
+      if (e.timer <= 0) e.st = 1;
+      return;
+    }
+    let target: Player | undefined = this.players.get(e.target);
+    let best = e.kind === "brute" ? 16 : 13;
+    if (!target || target.hp <= 0) {
+      target = undefined;
+      for (const p of this.players.values()) {
+        const d = Math.hypot(p.x - e.x, p.z - e.z);
+        if (d < best && !this.calm(p.x, p.z)) {
+          best = d;
+          target = p;
+        }
+      }
+      e.target = target?.id ?? "";
+    }
+    const speed = e.kind === "brute" ? 2.7 : 3.5;
+    const reach = e.kind === "brute" ? 2.3 : 1.8;
+    const goTo = (x: number, z: number, sp: number) => {
+      const dx = x - e.x;
+      const dz = z - e.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.05) return d;
+      e.yaw = Math.atan2(dx, dz);
+      const m = moveOnWorld(this.world, e.x, e.z, (dx / d) * sp * dt, (dz / d) * sp * dt, 0.6);
+      if (!this.calm(m.x, m.z)) {
+        e.x = m.x;
+        e.z = m.z;
+      }
+      return d;
+    };
+    if (target) {
+      const d = Math.hypot(target.x - e.x, target.z - e.z);
+      const far = Math.hypot(e.x - e.hx, e.z - e.hz) > 30;
+      if (d > 22 || far || this.calm(target.x, target.z)) {
+        e.target = "";
+        e.st = 0;
+        return;
+      }
+      if (e.st === 2) {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.st = 3;
+          e.timer = 0.9;
+          if (d < reach + 0.7 && target.safe <= 0 && target.hp > 0) this.hurt(target, e.kind === "brute" ? 2 : 1, e);
+        }
+        return;
+      }
+      if (e.st === 3) {
+        e.timer -= dt;
+        if (e.timer <= 0) e.st = 1;
+        return;
+      }
+      e.st = 1;
+      if (d < reach) {
+        e.st = 2;
+        e.timer = e.kind === "brute" ? 0.75 : 0.5;
+        e.yaw = Math.atan2(target.x - e.x, target.z - e.z);
+      } else goTo(target.x, target.z, speed);
+      return;
+    }
+    // nobody to chase: drift home, then wander a little
+    e.st = 0;
+    const home = Math.hypot(e.x - e.hx, e.z - e.hz);
+    if (home > 5) goTo(e.hx, e.hz, speed * 0.6);
+    else {
+      e.timer -= dt;
+      if (e.timer <= 0) {
+        e.timer = this.rng.range(1.5, 4);
+        e.yaw = this.rng.range(0, Math.PI * 2);
+      }
+      if (e.timer > 1.2) goTo(e.x + Math.sin(e.yaw) * 2, e.z + Math.cos(e.yaw) * 2, 0.8);
+    }
+  }
+
+  private hurt(p: Player, dmg: number, from: Enemy): void {
+    p.hp = Math.max(0, p.hp - dmg);
+    p.safe = 1.1;
+    if (p.hp <= 0) {
+      // Fainting costs nothing but the walk back: this is a game for learning.
+      const w = this.world;
+      p.hp = MAX_HP;
+      p.x = w.spawn.x;
+      p.z = w.spawn.z + 4;
+      p.safe = 3;
+      p.brush = [];
+      p.send({ t: "zap", x: p.x, z: p.z, why: "fainted" });
+      return;
+    }
+    p.send({ t: "hurt", hp: p.hp, x: round2(from.x), z: round2(from.z) });
+  }
+
+  private stepArrows(dt: number): void {
+    for (const a of this.arrows) {
+      let travel = ARROW_SPEED * dt;
+      let hit = false;
+      while (travel > 0 && a.left > 0 && !hit) {
+        const step = Math.min(0.5, travel);
+        travel -= step;
+        a.left -= step;
+        a.x += a.dx * step;
+        a.z += a.dz * step;
+        const p = this.players.get(a.by);
+        for (const e of this.enemies) {
+          if (e.st === 5) continue;
+          if (Math.hypot(e.x - a.x, e.z - a.z) < (e.kind === "brute" ? 1.3 : 0.95)) {
+            if (p) this.strike(e, p, 1, a.dx * 0.5, a.dz * 0.5);
+            hit = true;
+            break;
+          }
+        }
+        if (hit) break;
+        if (heightAt(this.world, a.x, a.z) > heightAt(this.world, a.x - a.dx, a.z - a.dz) + 1.4) hit = true;
+        for (const s of this.sites) {
+          if (hit || !s.spec || !s.state || s.solved || !p) continue;
+          if (Math.hypot(s.def.x - a.x, s.def.z - a.z) > SITE_RADIUS + 2) continue;
+          const lx = a.x - s.def.x;
+          const lz = a.z - s.def.z;
+          if (s.spec.kind === "targets") {
+            const count = s.spec.rounds[0]!.options.length;
+            for (let i = 0; i < count; i++) {
+              const t = targetPos(i, count);
+              if (Math.hypot(t.x - lx, t.z - lz) < TARGETS.radius) {
+                this.hitTarget(s, i, p);
+                hit = true;
+                break;
+              }
+            }
+          } else if (s.spec.kind === "mirrors") {
+            const spec = s.spec;
+            const i = spec.mirrors.findIndex((m) => {
+              const c = cellPos(spec.n, m.i, m.j);
+              return Math.hypot(c.x - lx, c.z - lz) < MIRRORS.radius;
+            });
+            if (i >= 0) {
+              this.flipMirror(s, i, p);
+              hit = true;
+            }
+          }
+        }
+        if (hit) break;
+        // trees and rocks stop arrows
+        const m = moveOnWorld(this.world, a.x, a.z, 0, 0, 0.05);
+        if (Math.hypot(m.x - a.x, m.z - a.z) > 0.01) hit = true;
+      }
+      if (hit || a.left <= 0) {
+        a.left = -1;
+        this.broadcast({ t: "arrowEnd", id: a.id, x: round2(a.x), z: round2(a.z), hit });
+      }
+    }
+    this.arrows = this.arrows.filter((a) => a.left > 0);
+  }
+
+  // ---- the clock ----
+
+  tick(dt: number): void {
+    if (this.players.size === 0) return;
+    for (const p of this.players.values()) {
+      p.safe = Math.max(0, p.safe - dt);
+      this.stepSites(p);
+      for (const d of this.drops) {
+        if (d.ttl > 0 && Math.hypot(d.x - p.x, d.z - p.z) < 1.5) {
+          d.ttl = 0;
+          if (d.kind === "coin") p.profile.coins += d.value;
+          else p.hp = Math.min(MAX_HP, p.hp + d.value);
+          p.send({ t: "pickup", kind: d.kind, x: d.x, z: d.z });
+          this.touch(p);
+        }
+      }
+    }
+    for (const s of this.sites) if (s.solved) s.solvedFor += dt;
+    for (const e of this.enemies) this.stepEnemy(e, dt);
+    this.stepArrows(dt);
+    for (const d of this.drops) d.ttl -= dt;
+    this.drops = this.drops.filter((d) => d.ttl > 0);
+
+    this.snapIn -= dt;
+    if (this.snapIn <= 0) {
+      this.snapIn = 0.1;
+      for (const p of this.players.values()) this.wakeSites(p);
+      const msg: ServerMsg = {
+        t: "snap",
+        players: [...this.players.values()].map(view),
+        enemies: this.enemies.map(enemyView),
+        drops: this.drops.map(dropView),
+      };
+      this.broadcast(msg);
+    }
+    this.saveIn -= dt;
+    if (this.saveIn <= 0) {
+      this.saveIn = 5;
+      for (const id of this.dirty) {
+        const p = this.players.get(id);
+        if (p) this.hooks.save(p.profile);
+      }
+      this.dirty.clear();
+    }
+  }
+}
+
+function view(p: Player): PlayerView {
+  return {
+    id: p.id, name: p.profile.name, hue: p.profile.hue, x: round2(p.x), z: round2(p.z), yaw: round2(p.yaw),
+    anim: p.anim, hp: p.hp, brush: p.brush, cam: p.cam, mic: p.mic,
+  };
+}
+function enemyView(e: Enemy): EnemyView {
+  return { id: e.id, kind: e.kind, x: round2(e.x), z: round2(e.z), yaw: round2(e.yaw), st: e.st, hp: e.hp };
+}
+function dropView(d: Drop): DropView {
+  return { id: d.id, kind: d.kind, x: d.x, z: d.z };
+}
+function siteView(s: SiteRt): SiteView {
+  return { index: s.def.index, spec: s.spec!, state: s.state!, solved: s.solved };
+}
+
+export { Anim };

@@ -1,0 +1,110 @@
+import type { Mastery } from "./curriculum";
+import type { PageInfo, Spec, State } from "./challenges";
+
+// The messages between a player and a room. The same messages travel over a
+// WebSocket to the server and, offline, straight into a room in the browser.
+
+export interface Profile {
+  id: string;
+  name: string;
+  hue: number; // cloak color, 0..1
+  coins: number;
+  pages: Record<string, PageInfo>; // by site key
+  mastery: Mastery;
+  echoes: string[]; // ids of the Echoes already helped
+  realm: number; // where they are
+  unlocked: number; // the furthest realm they may travel to
+  defeated: number;
+  updated: number;
+}
+
+export const MAX_HP = 6; // three hearts, in halves
+
+export const Anim = { idle: 0, run: 1, swing: 2, draw: 3, roll: 4, down: 5 } as const;
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  hue: number;
+  x: number;
+  z: number;
+  yaw: number;
+  anim: number;
+  hp: number;
+  brush: string[];
+  cam: boolean;
+  mic: boolean;
+}
+
+export interface EnemyView {
+  id: number;
+  kind: "murk" | "brute";
+  x: number;
+  z: number;
+  yaw: number;
+  st: number; // 0 idle, 1 chase, 2 windup, 3 strike, 4 hurt, 5 dead
+  hp: number;
+}
+
+export interface DropView { id: number; kind: "coin" | "heart"; x: number; z: number }
+
+export interface SiteView { index: number; spec: Spec; state: State; solved: boolean }
+
+export type ClientMsg =
+  | { t: "move"; x: number; z: number; yaw: number; anim: number }
+  | { t: "swing"; x: number; z: number; yaw: number }
+  | { t: "shoot"; x: number; z: number; yaw: number }
+  | { t: "answer"; site: number; q: number; choice: number }
+  | { t: "chat"; text: string }
+  | { t: "rtc"; to: string; data: unknown }
+  | { t: "media"; cam: boolean; mic: boolean }
+  | { t: "travel"; realm: number }
+  | { t: "look"; name: string; hue: number };
+
+export type ServerMsg =
+  | { t: "welcome"; you: string; profile: Profile; seed: number; realm: number; players: PlayerView[]; sites: SiteView[]; enemies: EnemyView[]; drops: DropView[]; online: boolean }
+  | { t: "snap"; players: PlayerView[]; enemies: EnemyView[]; drops: DropView[] }
+  | { t: "join"; player: PlayerView }
+  | { t: "leave"; id: string }
+  | { t: "site"; site: SiteView }
+  | { t: "zap"; x: number; z: number; why: "fell" | "fainted" }
+  | { t: "hurt"; hp: number; x: number; z: number }
+  | { t: "struck"; enemy: number; x: number; z: number; dead: boolean; by: string }
+  | { t: "arrow"; id: number; by: string; x: number; z: number; yaw: number }
+  | { t: "arrowEnd"; id: number; x: number; z: number; hit: boolean }
+  | { t: "swung"; by: string }
+  | { t: "say"; site: number; text: string; good: boolean; who?: string }
+  | { t: "page"; key: string; page: PageInfo; first: boolean; coins: number; unlocked: boolean }
+  | { t: "pickup"; kind: "coin" | "heart"; x: number; z: number }
+  | { t: "profile"; profile: Profile }
+  | { t: "chat"; from: string; name: string; text: string }
+  | { t: "rtc"; from: string; data: unknown }
+  | { t: "full" };
+
+export function newProfile(id: string, name: string): Profile {
+  return { id, name, hue: 0.58, coins: 0, pages: {}, mastery: {}, echoes: [], realm: 0, unlocked: 0, defeated: 0, updated: Date.now() };
+}
+
+export function cleanName(name: unknown): string {
+  return String(name ?? "").replace(/[^\p{L}\p{N} '\-]/gu, "").trim().slice(0, 16) || "Traveler";
+}
+
+/** Two copies of one player's progress (this device's and the server's): keep everything either one has. */
+export function mergeProfiles(a: Profile, b: Profile): Profile {
+  const newer = a.updated >= b.updated ? a : b;
+  const mastery: Mastery = {};
+  for (const k of new Set([...Object.keys(a.mastery), ...Object.keys(b.mastery)])) {
+    const x = a.mastery[k];
+    const y = b.mastery[k];
+    mastery[k] = !x ? y! : !y ? x : x.right + x.wrong >= y.right + y.wrong ? x : y;
+  }
+  return {
+    ...newer,
+    coins: Math.max(a.coins, b.coins),
+    pages: { ...b.pages, ...a.pages },
+    mastery,
+    echoes: [...new Set([...a.echoes, ...b.echoes])],
+    unlocked: Math.max(a.unlocked, b.unlocked),
+    defeated: Math.max(a.defeated, b.defeated),
+  };
+}
