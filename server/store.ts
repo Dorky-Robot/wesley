@@ -44,6 +44,9 @@ export class Store {
 
   invite(name: string): Invite {
     const player = newProfile(id(9), cleanName(name));
+    // each new person starts in a different cloak, so friends can tell each other apart
+    const hues = [0.58, 0.0, 0.33, 0.14, 0.88, 0.48, 0.08, 0.72];
+    player.hue = hues[this.invites().length % hues.length]!;
     this.saveProfile(player);
     const inv: Invite = { token: id(18), name: player.name, player: player.id, made: new Date().toISOString(), revoked: false };
     this.write("invites", inv.token, inv);

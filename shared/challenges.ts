@@ -323,7 +323,8 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
     case "mirrors":
       return { title: "The Hall of Light", subject, fact: "Light travels in straight lines. When it hits a mirror it bounces off at the same angle it arrived. That is reflection." };
     case "echo":
-      return { title: spec.echo.gift.name, subject, fact: spec.echo.gift.fact };
+      // an Echo's page belongs to what the Echo taught, whatever site they stood on
+      return { title: spec.echo.gift.name, subject: spec.echo.subject, fact: spec.echo.gift.fact };
     case "mixing": {
       const r = rng.pick(spec.rounds);
       const parts = recipe(r.want);
@@ -331,7 +332,7 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
         title: "The Gray Statue", subject,
         fact: r.skill === "art.complement"
           ? `Opposite colors on the color wheel are complements: red and green, blue and orange, yellow and purple. Side by side they make each other look brighter.`
-          : `${parts.join(" and ")} make ${r.want}. Red, yellow and blue are the primary colors; white makes a tint and black makes a shade.`,
+          : `${parts.join(" and ").replace(/^./, (c) => c.toUpperCase())} make ${r.want}. Red, yellow and blue are the primary colors; white makes a tint and black makes a shade.`,
       };
     }
   }
