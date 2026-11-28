@@ -14,7 +14,7 @@ import { grit, pixelTexture, rgb } from "./gfx";
 export interface Level {
   group: THREE.Group;
   /** where fires burn: the renderer lights the nearest few */
-  flames: Array<{ x: number; z: number }>;
+  flames: Array<{ x: number; z: number; y?: number }>;
   doors: THREE.Group[];
   /** a window through tall things between the camera and the player */
   hole: { at: THREE.Vector2; depth: { value: number }; radius: { value: number } };
@@ -70,6 +70,12 @@ export function buildLevel(world: WorldDef): Level {
       for (const r of world.rooms) {
         if (r.site < 0 || Math.abs(x - r.x) > r.half || Math.abs(z - r.z) > r.half) continue;
         c.lerp(tint.setHex(SUBJECT_HEX[world.sites[r.site]!.subject]), 0.1);
+      }
+      // a darker band of stone runs around the foot of every room's walls, and frames it
+      for (const r of world.rooms) {
+        const dx = Math.abs(x - r.x);
+        const dz = Math.abs(z - r.z);
+        if (dx <= r.half && dz <= r.half && (dx > r.half - 1.3 || dz > r.half - 1.3)) c.multiplyScalar(0.62);
       }
       const n = pos.length / 3;
       const h = cell / 2;
@@ -189,10 +195,112 @@ export function buildLevel(world: WorldDef): Level {
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  // ---- what hangs and stands along the tall walls: shelves of books, banners, torches ----
+  // (Felix, 2026-11-28: "i feel like the grpahics can be much nicer". The rooms were bare floor between
+  // four pillars. This is the library the Atlas came from: every room's far walls are dressed, and the
+  // torches on them are real fires, so the walls catch light.)
+  const dress: THREE.BufferGeometry[] = [];
+  const spines = [0x8a2f2f, 0x2f5d8a, 0x3f7a4a, 0xa8842e, 0x6a3f86, 0x8a5a2f, 0x2f7a7a, 0x9a9a8a].map((h) => new THREE.Color(h));
+  const shelfWood = new THREE.Color(0.2, 0.13, 0.08);
+  const iron = new THREE.Color(0.13, 0.12, 0.15);
+  const gold = new THREE.Color(0.85, 0.62, 0.22);
+  /** put a piece against a wall: `turn` is which way it faces (0 = south, into the room from its north wall) */
+  const against = (g: THREE.BufferGeometry, x: number, z: number, turn: number) => dress.push(g.rotateY(turn).translate(x, FLOOR, z));
+  const bookshelf = (x: number, z: number, turn: number) => {
+    const parts = [paint(at(new THREE.BoxGeometry(2.7, 3.0, 0.55), 0, 1.5, 0), shelfWood)];
+    for (let row = 0; row < 3; row++) {
+      let bx = -1.15;
+      while (bx < 1.05) {
+        const bw = rng.range(0.16, 0.3);
+        const bh = rng.range(0.52, 0.8);
+        // now and then a gap, or a book lying flat: a shelf somebody uses
+        if (rng.chance(0.12)) {
+          bx += bw + 0.1;
+          continue;
+        }
+        parts.push(paint(at(new THREE.BoxGeometry(bw, bh, 0.34), bx + bw / 2, 0.22 + row * 0.95 + bh / 2, 0.16), rng.pick(spines).clone().multiplyScalar(rng.range(0.8, 1.15))));
+        bx += bw + 0.03;
+      }
+      parts.push(paint(at(new THREE.BoxGeometry(2.6, 0.08, 0.5), 0, 0.16 + row * 0.95, 0.06), shelfWood.clone().multiplyScalar(1.5)));
+    }
+    against(mergeGeometries(parts), x, z, turn);
+  };
+  const banner = (x: number, z: number, turn: number, cloth: THREE.Color) => {
+    against(mergeGeometries([
+      paint(at(new THREE.BoxGeometry(1.9, 0.12, 0.12), 0, 3.5, 0.12), gold),
+      paint(at(new THREE.BoxGeometry(1.5, 2.3, 0.06), 0, 2.3, 0.1), cloth),
+      paint(at(new THREE.BoxGeometry(1.5, 0.16, 0.07), 0, 3.2, 0.11), gold),
+      // the page at its heart, and a tail cut to a point
+      paint(at(new THREE.BoxGeometry(0.62, 0.78, 0.07), 0, 2.45, 0.12), new THREE.Color(0.93, 0.88, 0.74)),
+      paint(at(new THREE.ConeGeometry(0.75, 0.6, 3, 1).rotateX(Math.PI).scale(1, 1, 0.06), 0, 0.86, 0.1), cloth),
+    ]), x, z, turn);
+  };
+  const torch = (x: number, z: number, turn: number) => {
+    against(mergeGeometries([
+      paint(at(new THREE.BoxGeometry(0.16, 0.5, 0.5), 0, 2.35, 0.25), iron),
+      paint(at(new THREE.CylinderGeometry(0.2, 0.1, 0.34, 6), 0, 2.62, 0.48), iron),
+    ]), x, z, turn);
+    // its fire stands a little off the wall, and is one of the fires the renderer lights
+    flames.push({ x: x + Math.sin(turn) * 0.48, z: z + Math.cos(turn) * 0.48, y: FLOOR + 3.15 });
+  };
+  for (const r of world.rooms) {
+    const cloth = new THREE.Color(r.kind === "warden" ? 0x5a2f86 : r.kind === "camp" ? 0xa8742e : r.site >= 0 ? SUBJECT_HEX[world.sites[r.site]!.subject] : 0x3a4a7a).multiplyScalar(0.75);
+    const edge = r.half + cell / 2;
+    // only the two walls the camera looks at; the doorways in their middles are left clear
+    for (const wall of ["north", "west"] as const) {
+      const place = (along: number): [number, number, number] => (wall === "north" ? [r.x + along, r.z - edge, 0] : [r.x - edge, r.z + along, Math.PI / 2]);
+      for (const side of [-1, 1]) {
+        // is there really a wall here, or does a corridor open through it?
+        const [wx, wz] = place(side * 10);
+        const beyond = wall === "north" ? isFloor(Math.round((wx + half) / cell), Math.round((wz - cell + half) / cell)) : isFloor(Math.round((wx - cell + half) / cell), Math.round((wz + half) / cell));
+        if (beyond) continue;
+        bookshelf(...place(side * 10.2));
+        banner(...place(side * 6.6), cloth);
+        torch(...place(side * 13.4));
+      }
+    }
+  }
+  // a runner of carpet through every doorway on the road: where the way on is, underfoot
+  for (const d of world.doors) {
+    const along = d.along === "x";
+    const strip = (w: number, y: number, color: THREE.Color) => dress.push(paint(new THREE.BoxGeometry(along ? 20 : w, 0.04, along ? w : 20), color).translate(d.x, FLOOR + y, d.z));
+    strip(2.6, 0.02, new THREE.Color(0.42, 0.1, 0.12));
+    strip(2.9, 0.012, gold.clone().multiplyScalar(0.7));
+  }
+  if (dress.length) {
+    const dressing = new THREE.Mesh(mergeGeometries(dress), new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }));
+    dressing.castShadow = true;
+    dressing.receiveShadow = true;
+    group.add(dressing);
+  }
+
   // the fires themselves: bright, unlit, flickering together
   const flameMat = new THREE.MeshBasicMaterial({ color: rgb(p.flame).multiplyScalar(1.6) });
   const flameMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.36, 0.95, 5), flameMat, flames.length + 1);
-  flames.forEach((f, n) => flameMesh.setMatrixAt(n, m4.compose(new THREE.Vector3(f.x, FLOOR + 2.1, f.z), q, new THREE.Vector3(1, 1, 1))));
+  flames.forEach((f, n) => flameMesh.setMatrixAt(n, m4.compose(new THREE.Vector3(f.x, f.y ?? FLOOR + 2.1, f.z), q, f.y ? new THREE.Vector3(0.7, 0.75, 0.7) : new THREE.Vector3(1, 1, 1))));
+  // embers: a few sparks climbing off every fire, one pixel each
+  const emberAt: number[] = [];
+  const emberPhase: number[] = [];
+  for (const f of [...flames, { x: world.spawn.x, z: world.spawn.z, y: FLOOR + 1.2 }]) {
+    for (let k = 0; k < 6; k++) {
+      emberAt.push(f.x, (f.y ?? FLOOR + 2.1) + 0.3, f.z);
+      emberPhase.push(rng.range(0, 1));
+    }
+  }
+  const emberGeo = new THREE.BufferGeometry();
+  emberGeo.setAttribute("position", new THREE.Float32BufferAttribute(emberAt, 3));
+  emberGeo.setAttribute("phase", new THREE.Float32BufferAttribute(emberPhase, 1));
+  const emberMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uColor: { value: rgb(p.flame) } },
+    vertexShader: `attribute float phase; uniform float uTime; varying float vLife;
+      void main(){ float life = fract(uTime * (0.35 + phase * 0.3) + phase * 7.0); vLife = life; vec3 q = position;
+        q.y += life * 2.4; q.x += sin(life * 9.0 + phase * 40.0) * 0.35 * life; q.z += cos(life * 7.0 + phase * 31.0) * 0.35 * life;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); gl_PointSize = 1.0; }`,
+    fragmentShader: `uniform vec3 uColor; varying float vLife; void main(){ gl_FragColor = vec4(uColor * 2.2 * (1.0 - vLife) * (1.0 - vLife), 1.0); }`,
+  });
+  const embers = new THREE.Points(emberGeo, emberMat);
+  embers.frustumCulled = false;
+  group.add(embers);
 
   // ---- the camp fire ----
   const { spawn, gate } = world;
@@ -277,6 +385,7 @@ export function buildLevel(world: WorldDef): Level {
     },
     tick(t) {
       dustMat.uniforms.uTime!.value = t;
+      emberMat.uniforms.uTime!.value = t;
       const k = 1.5 + Math.sin(t * 11) * 0.18 + Math.sin(t * 23) * 0.1;
       flameMat.color.copy(rgb(p.flame)).multiplyScalar(k);
       disc.rotation.z = t * 0.6;
