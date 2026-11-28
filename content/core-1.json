@@ -1,0 +1,459 @@
+{
+  "id": "core-1",
+  "grade": "3-4",
+  "picks": [
+    { "subject": "science", "skill": "sci.matter", "prompt": "Water turning into ice is called…", "options": ["freezing", "melting", "boiling", "condensing"], "correct": 0, "why": "Freezing is a liquid cooling into a solid. Melting is the other way around." },
+    { "subject": "science", "skill": "sci.matter", "prompt": "Which one is a gas?", "options": ["honey", "steam", "ice", "sand"], "correct": 1, "why": "Steam is water as a gas: it spreads out to fill any space it is in." },
+    { "subject": "science", "skill": "sci.matter", "prompt": "A puddle dries up in the sun. That is…", "options": ["erosion", "freezing", "evaporation", "melting"], "correct": 2, "why": "Evaporation: heat turns liquid water into a gas that drifts into the air." },
+    { "subject": "science", "skill": "sci.life", "prompt": "Which animal is a mammal?", "options": ["shark", "penguin", "frog", "dolphin"], "correct": 3, "why": "A dolphin breathes air and feeds its babies milk, so it is a mammal, not a fish." },
+    { "subject": "science", "skill": "sci.life", "prompt": "Plants make their food using…", "options": ["sunlight", "moonlight", "only soil", "wind"], "correct": 0, "why": "Plants use sunlight, water and air to make their own food. That is photosynthesis." },
+    { "subject": "science", "skill": "sci.life", "prompt": "Which comes first in a food chain?", "options": ["a hawk", "a plant", "a snake", "a mouse"], "correct": 1, "why": "Plants make food from sunlight, so every food chain starts with one." },
+    { "subject": "science", "skill": "sci.life", "prompt": "Which one is an insect?", "options": ["spider", "worm", "beetle", "snail"], "correct": 2, "why": "Insects have six legs. A spider has eight, so it is an arachnid." },
+    { "subject": "science", "skill": "sci.life", "prompt": "A caterpillar changes into a…", "options": ["tadpole", "beetle", "bird", "butterfly"], "correct": 3, "why": "A caterpillar becomes a butterfly or a moth. The big change is called metamorphosis." },
+    { "subject": "science", "skill": "sci.life", "prompt": "Animals that eat only plants are…", "options": ["herbivores", "carnivores", "omnivores", "predators"], "correct": 0, "why": "Herbivores eat plants, carnivores eat meat, and omnivores eat both." },
+    { "subject": "science", "skill": "sci.life", "prompt": "What keeps a polar bear warm?", "options": ["big ears", "thick fat and fur", "a long tail", "thin skin"], "correct": 1, "why": "Thick fat and fur trap heat. A body feature that helps an animal survive is an adaptation." },
+    { "subject": "science", "skill": "sci.forces", "prompt": "Which pulls everything toward Earth?", "options": ["friction", "magnetism", "gravity", "wind"], "correct": 2, "why": "Gravity pulls everything toward the center of the Earth. It is why things fall." },
+    { "subject": "science", "skill": "sci.forces", "prompt": "What will a magnet pick up?", "options": ["a wood stick", "a glass bead", "a rubber band", "an iron nail"], "correct": 3, "why": "Magnets pull on iron and a few other metals, but not wood, glass or rubber." },
+    { "subject": "science", "skill": "sci.forces", "prompt": "What slows a sled sliding on the ground?", "options": ["friction", "sunlight", "sound", "magnetism"], "correct": 0, "why": "Friction is the rubbing force between two surfaces. It slows sliding things down." },
+    { "subject": "science", "skill": "sci.forces", "prompt": "A ramp is the simple machine called…", "options": ["a pulley", "an inclined plane", "a lever", "a screw"], "correct": 1, "why": "An inclined plane is a slope. It lets you raise a heavy load with less force." },
+    { "subject": "science", "skill": "sci.forces", "prompt": "A seesaw is which simple machine?", "options": ["a pulley", "a wedge", "a lever", "a wheel"], "correct": 2, "why": "A lever is a bar that turns on a point called the fulcrum, just like a seesaw." },
+    { "subject": "science", "skill": "sci.energy", "prompt": "Which lets electricity flow through it?", "options": ["rubber", "plastic", "dry wood", "copper wire"], "correct": 3, "why": "Metals like copper are conductors. Rubber, plastic and wood are insulators." },
+    { "subject": "science", "skill": "sci.energy", "prompt": "Which one makes its own light?", "options": ["the Sun", "the Moon", "a mirror", "a window"], "correct": 0, "why": "The Sun makes light. The Moon and a mirror only reflect light that hits them." },
+    { "subject": "science", "skill": "sci.energy", "prompt": "Sound is made when something…", "options": ["freezes", "vibrates", "melts", "glows"], "correct": 1, "why": "Sound is made by vibrations: quick back-and-forth shaking that travels through the air." },
+    { "subject": "science", "skill": "sci.light", "prompt": "Light bouncing off a mirror is…", "options": ["absorption", "a shadow", "reflection", "refraction"], "correct": 2, "why": "Reflection is light bouncing off a surface. It leaves at the same angle it arrived." },
+    { "subject": "science", "skill": "sci.light", "prompt": "A shadow forms when light is…", "options": ["bent", "split", "doubled", "blocked"], "correct": 3, "why": "A shadow is the dark shape where an object blocks the light." },
+    { "subject": "science", "skill": "sci.earth", "prompt": "Rock made from cooled lava is…", "options": ["igneous", "sedimentary", "metamorphic", "a fossil"], "correct": 0, "why": "Igneous rock forms when melted rock cools and hardens." },
+    { "subject": "science", "skill": "sci.earth", "prompt": "Rain and snow falling from clouds is…", "options": ["evaporation", "precipitation", "condensation", "erosion"], "correct": 1, "why": "Precipitation is water falling from clouds as rain, snow, sleet or hail." },
+    { "subject": "science", "skill": "sci.earth", "prompt": "Wind and water wearing rock away is…", "options": ["an eruption", "evaporation", "erosion", "gravity"], "correct": 2, "why": "Erosion slowly carries away rock and soil. It carved the Grand Canyon." },
+    { "subject": "science", "skill": "sci.space", "prompt": "Which planet is closest to the Sun?", "options": ["Venus", "Earth", "Mars", "Mercury"], "correct": 3, "why": "Mercury is the closest planet to the Sun. Then come Venus, Earth and Mars." },
+    { "subject": "science", "skill": "sci.space", "prompt": "What gives us day and night?", "options": ["Earth spinning", "the Sun moving", "the Moon's shadow", "thick clouds"], "correct": 0, "why": "The Earth spins once every 24 hours. The side facing the Sun has day." },
+    { "subject": "science", "skill": "sci.space", "prompt": "Which is the biggest planet?", "options": ["Saturn", "Jupiter", "Earth", "Neptune"], "correct": 1, "why": "Jupiter is the biggest: more than a thousand Earths could fit inside it." },
+
+    { "subject": "art", "skill": "art.color", "prompt": "Which is a primary color?", "options": ["green", "orange", "red", "purple"], "correct": 2, "why": "Red, yellow and blue are the primary colors. Mixing them makes the others." },
+    { "subject": "art", "skill": "art.color", "prompt": "Which is a warm color?", "options": ["blue", "green", "purple", "orange"], "correct": 3, "why": "Red, orange and yellow are warm colors, like fire and sunshine." },
+    { "subject": "art", "skill": "art.color", "prompt": "Which is a cool color?", "options": ["blue", "red", "yellow", "orange"], "correct": 0, "why": "Blue, green and purple are cool colors, like water and shade." },
+    { "subject": "art", "skill": "art.color", "prompt": "Adding white to a color makes a…", "options": ["shade", "tint", "shadow", "stripe"], "correct": 1, "why": "A tint is a color plus white, like pink. A shade is a color plus black." },
+    { "subject": "art", "skill": "art.elements", "prompt": "A shape that matches on both sides has…", "options": ["texture", "contrast", "symmetry", "shadow"], "correct": 2, "why": "Symmetry: one half is the mirror image of the other, like a butterfly." },
+    { "subject": "art", "skill": "art.elements", "prompt": "How rough or smooth a surface looks is its…", "options": ["line", "hue", "space", "texture"], "correct": 3, "why": "Texture is how something feels, or how an artist makes it look like it feels." },
+    { "subject": "art", "skill": "art.forms", "prompt": "Art that is carved or shaped is…", "options": ["sculpture", "a portrait", "a landscape", "a print"], "correct": 0, "why": "A sculpture has height, width and depth: you can walk around it." },
+    { "subject": "art", "skill": "art.forms", "prompt": "A picture of one person is a…", "options": ["landscape", "portrait", "still life", "mural"], "correct": 1, "why": "A portrait shows a person. A landscape shows land, and a still life shows objects." },
+    { "subject": "art", "skill": "art.forms", "prompt": "A picture made of tiny tiles is a…", "options": ["sketch", "print", "mosaic", "weaving"], "correct": 2, "why": "A mosaic is built from many small pieces of tile, stone or glass." },
+    { "subject": "art", "skill": "art.artists", "prompt": "Who painted The Starry Night?", "options": ["Claude Monet", "Pablo Picasso", "Frida Kahlo", "Vincent van Gogh"], "correct": 3, "why": "Vincent van Gogh painted The Starry Night in 1889, with swirling brushstrokes." },
+    { "subject": "art", "skill": "art.artists", "prompt": "Who painted the Mona Lisa?", "options": ["Leonardo da Vinci", "Michelangelo", "Rembrandt", "Georgia O'Keeffe"], "correct": 0, "why": "Leonardo da Vinci painted the Mona Lisa in Italy about 500 years ago." },
+
+    { "subject": "history", "skill": "hist.egypt", "prompt": "Egyptian picture writing is called…", "options": ["runes", "hieroglyphs", "an alphabet", "cuneiform"], "correct": 1, "why": "Hieroglyphs are the picture signs ancient Egyptians carved and painted." },
+    { "subject": "history", "skill": "hist.egypt", "prompt": "Ancient Egypt grew along which river?", "options": ["the Amazon", "the Tiber", "the Nile", "the Yangtze"], "correct": 2, "why": "The Nile flooded each year and left rich soil for Egypt's farms." },
+    { "subject": "history", "skill": "hist.greece", "prompt": "The first Olympic Games were held in…", "options": ["Egypt", "China", "Rome", "Greece"], "correct": 3, "why": "The Olympic Games began at Olympia in Greece in 776 BCE." },
+    { "subject": "history", "skill": "hist.rome", "prompt": "Romans carried water to cities with…", "options": ["aqueducts", "pyramids", "canoes", "windmills"], "correct": 0, "why": "Aqueducts were long stone channels that let water flow downhill into the city." },
+    { "subject": "history", "skill": "hist.china", "prompt": "The Great Wall was built in…", "options": ["India", "China", "Greece", "Peru"], "correct": 1, "why": "China's Great Wall was built over many centuries to guard its northern border." },
+    { "subject": "history", "skill": "hist.us", "prompt": "The Declaration of Independence: what year?", "options": ["1492", "1620", "1776", "1865"], "correct": 2, "why": "The Declaration of Independence was approved on July 4, 1776." },
+    { "subject": "history", "skill": "hist.us", "prompt": "Who was the first U.S. president?", "options": ["Abraham Lincoln", "Thomas Jefferson", "Ben Franklin", "George Washington"], "correct": 3, "why": "George Washington became the first president in 1789." },
+    { "subject": "history", "skill": "hist.maya", "prompt": "The Maya built stone pyramids in…", "options": ["Central America", "Egypt", "Australia", "Iceland"], "correct": 0, "why": "The Maya built great cities in what is now Mexico and Central America." },
+    { "subject": "history", "skill": "hist.explore", "prompt": "A person who makes maps is a…", "options": ["blacksmith", "cartographer", "scribe", "astronomer"], "correct": 1, "why": "A cartographer draws maps. You are becoming one yourself." }
+  ],
+  "echoes": [
+    {
+      "id": "egypt-hauler", "subject": "history", "skill": "hist.egypt", "hue": 0.11,
+      "who": "Nefer, a stone hauler", "where": "Giza, Egypt, about 4,500 years ago",
+      "intro": [
+        "Oh! A traveler with color still in them. I am Nefer. I haul stone for the Great Pyramid.",
+        "Every block is as heavy as a hippo. And the Hush has made me forget how we lift them!"
+      ],
+      "questions": [
+        {
+          "ask": "Help me remember. How do we get those blocks all the way up?",
+          "choices": ["Drag them up long ramps", "Lift them with engines", "Float them up on clouds"],
+          "correct": 0,
+          "replies": [
+            "Ramps! Yes! A long slope lets many hands raise a block a little at a time. We even wet the sand so the sledges slide.",
+            "Engines? I have never seen such a thing. We have rope, wooden sledges and many strong friends. Think again.",
+            "Ha! If only stone floated. Think of a long, gentle slope."
+          ]
+        },
+        {
+          "ask": "And who is this mountain of stone for?",
+          "choices": ["Farmers, to store grain", "A pharaoh, as a tomb", "Soldiers, as a fort"],
+          "correct": 1,
+          "replies": [
+            "Grain goes in a granary, friend. This is for someone the whole kingdom serves.",
+            "Yes, for Pharaoh Khufu. It will keep his tomb safe for thousands of years.",
+            "No fort here. No one fights from a pyramid. It guards one person's rest."
+          ]
+        }
+      ],
+      "gift": { "name": "Hauler's Rope", "fact": "The Great Pyramid at Giza was built about 4,500 years ago as a tomb for the pharaoh Khufu, from more than two million stone blocks hauled on sledges and ramps." }
+    },
+    {
+      "id": "egypt-scribe", "subject": "history", "skill": "hist.egypt", "hue": 0.14,
+      "who": "Meryt, a scribe", "where": "Thebes, Egypt, about 3,400 years ago",
+      "intro": [
+        "Careful, the ink is wet. I am Meryt, and I write down everything: harvests, stories, even jokes.",
+        "But the Hush smudged my memory like a wet thumb."
+      ],
+      "questions": [
+        {
+          "ask": "What do we scribes write on?",
+          "choices": ["Sheets of ice", "Screens that glow", "Papyrus, made from river reeds"],
+          "correct": 2,
+          "replies": [
+            "Ice! In Egypt! It would be a puddle before I finished my name.",
+            "A glowing screen? What a strange and wonderful idea. Not in my time, though.",
+            "Papyrus! We slice the reeds, press them flat and dry them in the sun. Your word 'paper' comes from it."
+          ]
+        },
+        {
+          "ask": "Every year the Nile floods its banks. Why does that make us glad?",
+          "choices": ["It leaves rich mud for our crops", "It washes our houses away", "It brings snow"],
+          "correct": 0,
+          "replies": [
+            "Exactly. The flood leaves dark, rich mud, and our wheat grows tall in it.",
+            "We build above the flood line for that very reason! No, the flood brings us a gift.",
+            "Snow? I have never seen it. The flood leaves something our farms need."
+          ]
+        }
+      ],
+      "gift": { "name": "Reed Pen", "fact": "Ancient Egyptians wrote in picture signs called hieroglyphs on papyrus, a kind of paper made from reeds that grew along the Nile." }
+    },
+    {
+      "id": "greece-runner", "subject": "history", "skill": "hist.greece", "hue": 0.58,
+      "who": "Kallias, a runner", "where": "Olympia, Greece, about 2,800 years ago",
+      "intro": [
+        "Out of my way! No, wait. I have forgotten where the finish line is.",
+        "I am Kallias. I came to Olympia to race in the very first Games."
+      ],
+      "questions": [
+        {
+          "ask": "If I win, what prize will they place on my head?",
+          "choices": ["A gold medal", "A crown of olive leaves", "A bag of coins"],
+          "correct": 1,
+          "replies": [
+            "Medals are from your time, not mine. My prize grows on a tree.",
+            "An olive crown! Just leaves, and yet it is the greatest honor in all of Greece.",
+            "No coins. A winner here gets glory, and something green."
+          ]
+        },
+        {
+          "ask": "Back home in Athens, the citizens vote on their own laws. What is that called?",
+          "choices": ["Democracy", "Monarchy", "Astronomy"],
+          "correct": 0,
+          "replies": [
+            "Democracy: rule by the people. In my day only some people may vote. I hear your time made it fairer.",
+            "A monarchy is ruled by a king or queen. In Athens the citizens decide together.",
+            "Astronomy is the study of the stars. Fine work, but it passes no laws."
+          ]
+        }
+      ],
+      "gift": { "name": "Olive Crown", "fact": "The first Olympic Games were held at Olympia in Greece in 776 BCE, and winners were crowned with olive leaves. The Greeks of Athens also invented democracy." }
+    },
+    {
+      "id": "rome-engineer", "subject": "history", "skill": "hist.rome", "hue": 0.02,
+      "who": "Livia, an aqueduct builder", "where": "Rome, about 2,000 years ago",
+      "intro": [
+        "Mind the mortar! I am Livia. A million Romans are thirsty and I am building the thing that brings their water.",
+        "It comes from springs in the hills, many miles away. And we have no pumps."
+      ],
+      "questions": [
+        {
+          "ask": "So how must my water channel run, from the hills to the city?",
+          "choices": ["Perfectly flat", "Uphill, to make the water strong", "Sloping gently downhill all the way"],
+          "correct": 2,
+          "replies": [
+            "On a flat channel the water just sits there. Something has to pull it along.",
+            "Water never runs uphill without help, and we have no pumps. What pulls water along?",
+            "Yes! Gravity does the work. A tiny slope the whole way, and the water walks itself to Rome."
+          ]
+        },
+        {
+          "ask": "My channel has to cross a deep valley. What shape will hold it up?",
+          "choices": ["The arch", "A flat plank", "A tall pole"],
+          "correct": 0,
+          "replies": [
+            "The arch! It pushes the weight out and down into the ground. Ours will stand for two thousand years.",
+            "A plank that long would snap in the middle. We need a shape that spreads the weight.",
+            "One pole would wobble and fall. Think of a curved shape made of stone."
+          ]
+        }
+      ],
+      "gift": { "name": "Plumb Line", "fact": "Roman aqueducts carried water for miles using only gravity: the channel sloped gently downhill the whole way, held up across valleys by stone arches." }
+    },
+    {
+      "id": "china-paper", "subject": "history", "skill": "hist.china", "hue": 0.95,
+      "who": "Cai, a paper maker", "where": "Luoyang, China, about 1,900 years ago",
+      "intro": [
+        "Shh, it is drying. I have made something new: thin, light, and you can write on it.",
+        "Before this we wrote on heavy bamboo strips or costly silk. Now, what did I put in the pot?"
+      ],
+      "questions": [
+        {
+          "ask": "What do I mash up to make my paper?",
+          "choices": ["Thin slices of stone", "Bark, rags and old fishing nets", "Woven hair"],
+          "correct": 1,
+          "replies": [
+            "Stone would make a very heavy letter. I use soft things that fall apart in water.",
+            "Yes! Soak them, pound them to mush, lift a thin layer on a screen and let it dry. Paper!",
+            "Hair does not mash. I use plant fibers and worn-out cloth."
+          ]
+        },
+        {
+          "ask": "Paper is not our only invention. Which of these also came from China?",
+          "choices": ["The compass", "The telephone", "The steam engine"],
+          "correct": 0,
+          "replies": [
+            "The compass! A magnet that always points the same way, so travelers never lose north.",
+            "The telephone came much later, and far from here.",
+            "The steam engine came many centuries later, in another land."
+          ]
+        }
+      ],
+      "gift": { "name": "First Sheet of Paper", "fact": "Paper was invented in China about 1,900 years ago, from mashed bark, rags and old fishing nets. China also gave the world the compass, printing and gunpowder." }
+    },
+    {
+      "id": "maya-skywatcher", "subject": "history", "skill": "hist.maya", "hue": 0.45,
+      "who": "A Maya sky watcher", "where": "The Maya lands of Central America, about 1,300 years ago",
+      "intro": [
+        "Look up. I have counted the days of Venus from the top of this pyramid my whole life.",
+        "The Hush cannot take the stars. But it took my numbers."
+      ],
+      "questions": [
+        {
+          "ask": "We Maya use a number that most of the world has not thought of yet. We draw it as a shell. Which is it?",
+          "choices": ["Seven", "One hundred", "Zero"],
+          "correct": 2,
+          "replies": [
+            "Everyone has seven. Ours is a number for 'nothing at all'.",
+            "A fine big number, but not the special one. Ours stands for nothing.",
+            "Zero! A sign for nothing, and with it you can write any number, however large."
+          ]
+        },
+        {
+          "ask": "We count by twenties, not by tens. So how much is three twenties?",
+          "choices": ["23", "60", "30"],
+          "correct": 1,
+          "replies": [
+            "That is twenty and three more. I need three whole twenties.",
+            "Sixty. 20 + 20 + 20. You would make a fine sky watcher.",
+            "That is three tens. We count in twenties here."
+          ]
+        }
+      ],
+      "gift": { "name": "Shell of Zero", "fact": "The Maya of Mexico and Central America built stone cities, kept careful calendars by watching the sky, and wrote zero as a shell, long before most of the world used it." }
+    },
+    {
+      "id": "mali-trader", "subject": "history", "skill": "hist.mali", "hue": 0.09,
+      "who": "A caravan trader", "where": "Timbuktu, the Mali Empire, about 700 years ago",
+      "intro": [
+        "Peace to you, traveler. My camels and I have just crossed the great Sahara. Forty days of sand.",
+        "I carried gold north, and brought back something worth nearly as much. If only I could remember what."
+      ],
+      "questions": [
+        {
+          "ask": "What do we trade our gold for, out in the desert?",
+          "choices": ["Salt", "Sand", "Snow"],
+          "correct": 0,
+          "replies": [
+            "Salt! In this heat a body needs it to live, and it keeps food from spoiling. Here it is worth nearly its weight in gold.",
+            "Ha! Sand is the one thing the Sahara gives away for free.",
+            "Snow would never survive the trip. I mean something you sprinkle on food."
+          ]
+        },
+        {
+          "ask": "And my city, Timbuktu. People travel across the world for its…",
+          "choices": ["Ice castles", "Sea ports", "Libraries and schools"],
+          "correct": 2,
+          "replies": [
+            "Ice, on the edge of the desert? No. They come here to learn.",
+            "The sea is very far from here. Travelers come to Timbuktu to study.",
+            "Yes. Thousands of students, and more books than you could read in a lifetime."
+          ]
+        }
+      ],
+      "gift": { "name": "Slab of Salt", "fact": "The Mali Empire in West Africa grew rich by trading gold for salt across the Sahara. Its city Timbuktu was a famous center of learning, with great libraries." }
+    },
+    {
+      "id": "us-printer", "subject": "history", "skill": "hist.us", "hue": 0.62,
+      "who": "Ben, a printer's helper", "where": "Philadelphia, July 1776",
+      "intro": [
+        "Don't touch, the ink is fresh! We have been printing all night.",
+        "It is the biggest news there ever was, and now I cannot remember a word of it."
+      ],
+      "questions": [
+        {
+          "ask": "The colonies have just declared that they are free. Free from which country's king?",
+          "choices": ["France", "Great Britain", "Spain"],
+          "correct": 1,
+          "replies": [
+            "France will soon be our friend in this fight. Our quarrel is with another king.",
+            "Great Britain, and King George the Third. The Declaration of Independence says we will govern ourselves.",
+            "Not Spain. The king we mean rules from London."
+          ]
+        },
+        {
+          "ask": "How many colonies are joining together to make this new country?",
+          "choices": ["13", "50", "7"],
+          "correct": 0,
+          "replies": [
+            "Thirteen. That is why your flag still has thirteen stripes.",
+            "Fifty states is your time. In 1776 there are far fewer.",
+            "More than seven. Count the stripes on the flag."
+          ]
+        }
+      ],
+      "gift": { "name": "Printer's Letter", "fact": "On July 4, 1776, the thirteen American colonies approved the Declaration of Independence, declaring themselves free from Great Britain." }
+    },
+    {
+      "id": "longhouse-builder", "subject": "history", "skill": "hist.us", "hue": 0.3,
+      "who": "A Haudenosaunee builder", "where": "The northeastern woodlands, about 600 years ago",
+      "intro": [
+        "Welcome. Sit by the fire. Many families share this home of ours, all under one long roof.",
+        "The Hush has taken the names of things from me. Help me find them."
+      ],
+      "questions": [
+        {
+          "ask": "Our home is long, framed with poles and covered in bark. What is it called?",
+          "choices": ["An igloo", "A castle", "A longhouse"],
+          "correct": 2,
+          "replies": [
+            "An igloo is built of snow, far to the north. Ours is built of wood and bark.",
+            "No stone walls here. Our home is named for its shape.",
+            "A longhouse. Some stretch longer than twenty canoes, with a row of fires down the middle."
+          ]
+        },
+        {
+          "ask": "We plant three crops together, and they help each other grow. Corn, beans and…",
+          "choices": ["Squash", "Rice", "Bananas"],
+          "correct": 0,
+          "replies": [
+            "Squash. The corn is a pole for the beans, the beans feed the soil, and the squash leaves shade the ground. We call them the Three Sisters.",
+            "Rice needs a flooded field. The third sister spreads wide leaves over the ground.",
+            "Bananas need a much hotter land. The third sister grows on a vine along the ground."
+          ]
+        }
+      ],
+      "gift": { "name": "Three Sisters Seeds", "fact": "The Haudenosaunee (Iroquois) lived in bark-covered longhouses and planted corn, beans and squash together. The Three Sisters help each other grow." }
+    },
+    {
+      "id": "fossil-hunter", "subject": "science", "skill": "sci.earth", "hue": 0.52,
+      "who": "Mary Anning, a fossil hunter", "where": "Lyme Regis, England, about 200 years ago",
+      "intro": [
+        "Watch your step, the cliff crumbles. I am Mary. I have dug creatures out of these rocks since I was a girl.",
+        "When I was twelve I uncovered a sea monster as long as a rowboat. Now the Hush has muddled what I know."
+      ],
+      "questions": [
+        {
+          "ask": "First things first. What is a fossil?",
+          "choices": ["A rock that fell from the Moon", "The remains of a living thing, turned to stone", "A shell painted by the sea"],
+          "correct": 1,
+          "replies": [
+            "No, these never fell from the sky. They were once alive, right here.",
+            "Yes. Over millions of years, minerals slowly take the place of bone and shell.",
+            "The sea did not paint them. They were living creatures once."
+          ]
+        },
+        {
+          "ask": "My sea monster had fins and enormous eyes, and it lived when the dinosaurs did. It was a…",
+          "choices": ["Reptile that swam", "Kind of whale", "Giant frog"],
+          "correct": 0,
+          "replies": [
+            "An ichthyosaur, a swimming reptile. It looked a bit like a dolphin, but it was no mammal.",
+            "It looked like one! But whales are mammals and came much, much later.",
+            "Far too big and far too toothy for a frog. It was a cousin of lizards."
+          ]
+        }
+      ],
+      "gift": { "name": "Ammonite", "fact": "Mary Anning dug up an ichthyosaur, a giant swimming reptile, when she was twelve. Fossils are the remains or traces of ancient living things preserved in rock." }
+    },
+    {
+      "id": "old-drip", "subject": "science", "skill": "sci.earth", "hue": 0.55,
+      "who": "Old Drip, a drop of water", "where": "Everywhere, for about four billion years",
+      "intro": [
+        "Don't mind me, I am only passing through. I always am.",
+        "I have been a cloud, a river, a snowflake and a dinosaur's drink. But I forget what each trip is called."
+      ],
+      "questions": [
+        {
+          "ask": "The sun warms the sea and I rise into the air as a gas. What is that called?",
+          "choices": ["Hibernation", "Precipitation", "Evaporation"],
+          "correct": 2,
+          "replies": [
+            "Hibernation is a bear's long winter sleep. I am wide awake and rising.",
+            "That one is my trip back down. What is the trip up?",
+            "Evaporation! Up I go, too small to see."
+          ]
+        },
+        {
+          "ask": "High up I cool into a cloud. Then I fall as rain or snow. That fall is called…",
+          "choices": ["Precipitation", "Evaporation", "Migration"],
+          "correct": 0,
+          "replies": [
+            "Precipitation. Down to the ground, into a river, back to the sea, and around again. Forever.",
+            "That was the trip up. Now I am coming down.",
+            "Migration is what geese do. I only fall."
+          ]
+        }
+      ],
+      "gift": { "name": "Raindrop in a Bottle", "fact": "Water travels in a cycle that never ends: it evaporates, condenses into clouds, falls as precipitation and flows back to the sea. The water you drink is as old as the dinosaurs' water." }
+    },
+    {
+      "id": "wave-printer", "subject": "art", "skill": "art.forms", "hue": 0.6,
+      "who": "Hokusai, a printmaker", "where": "Edo, Japan, about 190 years ago",
+      "intro": [
+        "I have drawn every day since I was six, and I am seventy now. I am only just getting good.",
+        "I am making a picture of a great wave, taller than the mountain behind it. But how do I make it?"
+      ],
+      "questions": [
+        {
+          "ask": "I carve the picture into a block of wood, roll ink on it, and press paper on top. What is this art called?",
+          "choices": ["Sculpture", "Printmaking", "Weaving"],
+          "correct": 1,
+          "replies": [
+            "A sculpture is the carving itself. I carve the wood only so it can leave its mark on paper.",
+            "Printmaking. The block is like a giant stamp.",
+            "Weaving is done with thread. I work with wood, ink and paper."
+          ]
+        },
+        {
+          "ask": "Why carve a block, instead of painting each picture by hand?",
+          "choices": ["One block can print many copies", "Wood is softer than paper", "Ink only sticks to wood"],
+          "correct": 0,
+          "replies": [
+            "Yes. Thousands of copies, so that anyone can own a picture, not only the rich.",
+            "It is not about softness. Think about what a stamp lets you do again and again.",
+            "Ink sticks to paper perfectly well. Think about what a stamp lets you do again and again."
+          ]
+        }
+      ],
+      "gift": { "name": "Carved Wave Block", "fact": "Hokusai made The Great Wave around 1831 as a woodblock print: the picture is carved into wood, inked and pressed onto paper, so one carving makes many copies." }
+    },
+    {
+      "id": "cave-painter", "subject": "art", "skill": "art.forms", "hue": 0.05,
+      "who": "A cave painter", "where": "Lascaux, France, about 17,000 years ago",
+      "intro": [
+        "Hold the torch higher. I want the wall to remember what my eyes have seen.",
+        "My hands still know the shapes. But I have lost the making of the colors."
+      ],
+      "questions": [
+        {
+          "ask": "There are no shops in my time. What do we make our paint from?",
+          "choices": ["Melted crayons", "Flower juice from a jar", "Crushed rock and charcoal"],
+          "correct": 2,
+          "replies": [
+            "I do not know that word. We have only what the earth and the fire give us.",
+            "No jars here, friend. We grind something hard into powder.",
+            "Yes. Red and yellow rock called ochre, ground to powder, and black charcoal from the fire."
+          ]
+        },
+        {
+          "ask": "And what do we paint, more than anything else?",
+          "choices": ["Animals, like horses and bulls", "Castles and knights", "Ships on the sea"],
+          "correct": 0,
+          "replies": [
+            "The herds. Horses, bulls and deer, running across the stone as they run across the plain.",
+            "Those will not exist for many thousands of years. We paint what we follow and hunt.",
+            "We have never seen a ship. We paint what runs on four legs."
+          ]
+        }
+      ],
+      "gift": { "name": "Ochre Stone", "fact": "The cave paintings at Lascaux in France are about 17,000 years old. The artists ground red and yellow ochre and charcoal into paint and drew horses, bulls and deer." }
+    }
+  ]
+}
