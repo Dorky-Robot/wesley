@@ -90,6 +90,7 @@ export type ClientMsg =
   | { t: "move"; x: number; z: number; yaw: number; anim: number }
   | { t: "swing"; x: number; z: number; yaw: number }
   | { t: "shoot"; x: number; z: number; yaw: number }
+  | { t: "mini"; site: number; result: unknown }
   | { t: "chat"; text: string }
   | { t: "rtc"; to: string; data: unknown }
   | { t: "media"; cam: boolean; mic: boolean }

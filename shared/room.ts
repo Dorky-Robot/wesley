@@ -4,9 +4,9 @@ import { type Pick, mathAsk, mathPick, record } from "./curriculum";
 import type { Pack } from "./content";
 import {
   type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
-  type ScaleSpec, type ScaleState, type Spec, type State, type StonesSpec, type StonesState,
-  ECHO, FLOW, MIRRORS, MIXING, SCALE, STONES, TARGETS,
-  type FlowSpec, type FlowState, dip, flowFault, flowPos, fountainPos, generate, memoryPos, mixName, pageFor, platePos, recipe, scaleSum, stoneAt, takeStep, targetPos, traceBeam,
+  type Spec, type State, type StonesSpec, type StonesState,
+  FLOW, MIRRORS, RACE, STONES, TARGETS,
+  type FlowSpec, type FlowState, type RaceSpec, flowFault, flowPos, generate, mixName, pageFor, stoneAt, takeStep, targetPos, traceBeam,
 } from "./challenges";
 import {
   type BossView, type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
@@ -221,6 +221,8 @@ export class Room {
         }
         return;
       }
+      case "mini":
+        return this.mini(p, msg.site | 0, msg.result);
       case "chat": {
         const text = String(msg.text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
         if (text) this.broadcast({ t: "chat", from: p.id, name: p.profile.name, text });
@@ -380,21 +382,6 @@ export class Room {
           p.send({ t: "say", site: s.def.index, text: cell.note, good: false });
           back();
         }
-      } else if (s.spec.kind === "scale") {
-        const spec = s.spec as ScaleSpec;
-        const st = s.state as ScaleState;
-        const i = nearest(spec.plates.length, (k) => platePos(k, spec.plates.length), SCALE.touch);
-        if (!on(i >= 0 ? `plate${i}` : "")) continue;
-        st.on = st.on.includes(i) ? st.on.filter((k) => k !== i) : [...st.on, i];
-        this.changed(s);
-        const sum = scaleSum(spec, st);
-        if (sum === spec.target) {
-          this.count(p, s, "sum", spec.skill, true);
-          this.solve(s);
-        } else if (sum > spec.target) {
-          this.count(p, s, "sum", spec.skill, false);
-          p.send({ t: "say", site: s.def.index, text: `That makes ${sum}, which is ${sum - spec.target} too many. Step on a lit stone again to put it out.`, good: false });
-        }
       } else if (s.spec.kind === "flow") {
         const spec = s.spec as FlowSpec;
         const st = s.state as FlowState;
@@ -414,15 +401,6 @@ export class Room {
         } else if (fault === "jump") {
           p.send({ t: "say", site: s.def.index, text: `That adds up to ${spec.gap}, but nothing changes speed all at once. The cart starts from rest and can only speed up or slow down by 1 each second.`, good: false });
         }
-      } else if (s.spec.kind === "echo") {
-        const spec = s.spec as EchoSpec;
-        const i = nearest(spec.shown.length, memoryPos, ECHO.touch);
-        if (!on(i >= 0 ? `memory${i}` : "")) continue;
-        this.order(s, spec.shown, i, p, spec.echo.skill, spec.echo.memory.why, spec.echo.who);
-      } else if (s.spec.kind === "mixing") {
-        const spec = s.spec as MixingSpec;
-        const i = nearest(spec.paints.length, (k) => fountainPos(k, spec.paints.length), MIXING.touch);
-        if (on(i >= 0 ? `paint${i}` : "")) p.brush = dip(p.brush, spec.paints[i]!);
       }
     }
   }
@@ -489,8 +467,6 @@ export class Room {
             break;
           }
         }
-      } else if (s.spec.kind === "mixing") {
-        if (hit(0, 0, MIXING.statue + 2.2)) this.paintStatue(s, p);
       }
     }
   }
@@ -507,32 +483,45 @@ export class Room {
     }
   }
 
-  private paintStatue(s: SiteRt, p: Player): void {
-    const spec = s.spec as MixingSpec;
-    const st = s.state as MixingState;
-    const r = spec.rounds[st.round];
-    if (!r) return;
-    if (p.brush.length === 0) {
-      p.send({ t: "say", site: s.def.index, text: "Your blade is dry. Walk through a paint fountain first.", good: false });
-      return;
-    }
-    const made = mixName(p.brush);
-    if (made === r.want) {
-      this.count(p, s, `round${st.round}`, r.skill, true);
-      p.send({ t: "say", site: s.def.index, text: `${p.brush.join(" and ").replace(/^./, (c) => c.toUpperCase())} make ${made}!`, good: true });
-      st.round++;
-      p.brush = [];
-      this.changed(s);
-      if (st.round >= spec.rounds.length) this.solve(s);
-    } else {
-      this.count(p, s, `round${st.round}`, r.skill, false);
-      const need = recipe(r.want);
-      const got = made === "nothing" ? "mud" : made;
-      p.send({
-        t: "say", site: s.def.index, good: false,
-        text: `That is ${got}. ${need.length > 1 ? `Try mixing two paints: one of them is ${need[0]}.` : `I need plain ${r.want}.`}`,
+  // ---- the locks that are games of their own ----
+
+  /**
+   * He stepped into a game and came out with a result. The room checks it against the lock's own
+   * spec: the browser plays the game, but the room decides whether the door opens.
+   */
+  private mini(p: Player, index: number, result: unknown): void {
+    const s = this.sites[index];
+    if (!s || !s.spec || s.solved || this.asleep(s)) return;
+    if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 6) return;
+    const r = (result ?? {}) as { answers?: unknown; won?: unknown; mixes?: unknown; order?: unknown; tries?: unknown };
+    const tries = Number(r.tries) || 0;
+    if (s.spec.kind === "race") {
+      const spec = s.spec as RaceSpec;
+      const answers = Array.isArray(r.answers) ? r.answers.slice(0, spec.gates.length) : [];
+      let right = 0;
+      spec.gates.forEach((g, i) => {
+        if (typeof answers[i] !== "number") return;
+        const ok = answers[i] === g.correct;
+        if (ok) right++;
+        this.count(p, s, `gate${i}`, g.skill, ok);
       });
-      p.brush = [];
+      if (r.won === true && right >= RACE.needRight) this.solve(s);
+    } else if (s.spec.kind === "mixing") {
+      const spec = s.spec as MixingSpec;
+      const mixes = Array.isArray(r.mixes) ? r.mixes : [];
+      const ok = spec.rounds.every((round, i) => Array.isArray(mixes[i]) && mixName((mixes[i] as unknown[]).map(String).filter((c) => spec.paints.includes(c)).slice(0, 2)) === round.want);
+      spec.rounds.forEach((round, i) => this.count(p, s, `round${i}`, round.skill, ok && tries === 0));
+      if (ok) {
+        (s.state as MixingState).round = spec.rounds.length;
+        this.solve(s);
+      }
+    } else if (s.spec.kind === "echo") {
+      const spec = s.spec as EchoSpec;
+      const order = Array.isArray(r.order) ? r.order : [];
+      // order[k] is which card he put in place k; shown[card] is the step that card carries
+      const ok = order.length === spec.shown.length && order.every((card, k) => spec.shown[card as number] === k);
+      this.count(p, s, "order", spec.echo.skill, ok && tries === 0);
+      if (ok) this.solve(s);
     }
   }
 
@@ -910,7 +899,6 @@ export class Room {
       p.x = back.x;
       p.z = back.z;
       p.safe = 4;
-      p.brush = [];
       p.send({ t: "zap", x: p.x, z: p.z, why: "fainted" });
       return;
     }

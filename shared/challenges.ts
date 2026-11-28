@@ -1,5 +1,5 @@
 import { Rng } from "./rng";
-import { type Mastery, level, need } from "./curriculum";
+import { type Mastery, type Pick, level, mathAsk, mathPick, need } from "./curriculum";
 import type { Echo, Pack } from "./content";
 import type { SiteDef, Subject } from "./world";
 
@@ -11,12 +11,14 @@ import type { SiteDef, Subject } from "./world";
 // and then does with his body:
 //
 //   stones   a number maze: find a path across, stepping only on stones that fit the rule
-//   scale    light the stones whose numbers add up to exactly the target
 //   targets  shoot four totems in the right order (smallest to largest, first to last)
 //   mirrors  turn mirrors so a beam of light bounces onto the crystal, at real angles
 //   flow     choose a cart's speed for each second so the distance adds up (the integral, alive)
 //   echo     walk a person's scattered memories back into order
-//   mixing   mix paint on his blade and give the statue its color back
+//   mixing   mix paint at a bench until the statue has its colors back   (a game he steps into)
+//   race     a cart race against a Murk, with a gate of answers every stretch  (a game he steps into)
+//
+// The Echo's memories are also a game he steps into: cards to put in order.
 //
 // Everything here is plain data and pure functions, so the server and an
 // offline browser run exactly the same rules.
@@ -24,9 +26,6 @@ import type { SiteDef, Subject } from "./world";
 export interface MazeCell { label: string; ok: boolean; note: string }
 export interface StonesSpec { kind: "stones"; rule: string; cells: MazeCell[]; skill: string; why: string }
 export interface StonesState { lit: number[]; broken: number[] }
-
-export interface ScaleSpec { kind: "scale"; target: number; plates: number[]; skill: string }
-export interface ScaleState { on: number[] }
 
 /** steps are in the right order; shown[i] says which step totem (or plate) i carries */
 export interface OrderSpec { kind: "targets"; prompt: string; steps: string[]; shown: number[]; skill: string; why: string }
@@ -54,8 +53,20 @@ export interface MixRound { want: string; ask: string; skill: string }
 export interface MixingSpec { kind: "mixing"; paints: string[]; rounds: MixRound[] }
 export interface MixingState { round: number }
 
-export type Spec = StonesSpec | ScaleSpec | FlowSpec | OrderSpec | MirrorsSpec | EchoSpec | MixingSpec;
-export type State = StonesState | ScaleState | FlowState | OrderState | MirrorsState | MixingState;
+/**
+ * A cart race against a Murk, played as a game of its own. Gates stand across the three lanes,
+ * each carrying an answer; the right gate is a burst of speed, a wrong one a stall.
+ */
+export interface RaceSpec { kind: "race"; gates: Pick[] }
+export interface RaceState { won: boolean }
+export const RACE = { gates: 6, needRight: 4 };
+
+/** Some locks are worked in the room. These are stepped into and played. */
+export const MINI_KINDS = ["race", "mixing", "echo"] as const;
+export const isMini = (kind: string): boolean => (MINI_KINDS as readonly string[]).includes(kind);
+
+export type Spec = RaceSpec | StonesSpec | FlowSpec | OrderSpec | MirrorsSpec | EchoSpec | MixingSpec;
+export type State = RaceState | StonesState | FlowState | OrderState | MirrorsState | MixingState;
 
 /** A page of the Atlas. `formal` is how a mathematician or scientist writes down what he just did. */
 export interface PageInfo { title: string; subject: Subject; fact: string; formal?: string }
@@ -71,12 +82,6 @@ export function stoneAt(x: number, z: number): { c: number; r: number } | null {
   const r = Math.floor(2.5 - z / STONES.tile);
   if (c < 0 || c >= STONES.cols || r < 0 || r >= STONES.rows) return null;
   return { c, r };
-}
-
-export const SCALE = { ring: 6.6, touch: 1.5 };
-export function platePos(i: number, count: number): { x: number; z: number } {
-  const a = -Math.PI / 2 + ((i + 0.5) / count) * Math.PI * 2;
-  return { x: Math.cos(a) * SCALE.ring, z: Math.sin(a) * SCALE.ring };
 }
 
 export const TARGETS = { z: -7.5, spread: 4.2, radius: 1.25, standZ: 6 };
@@ -416,31 +421,6 @@ export function mazeSolvable(spec: StonesSpec): boolean {
   return false;
 }
 
-// ---- the sum stones ----
-
-function makeScale(rng: Rng, mastery: Mastery): { spec: ScaleSpec; state: ScaleState } {
-  const lvl = level(mastery, "math.addsub");
-  const count = 6;
-  const need_ = lvl === 0 ? 2 : 3;
-  const max = lvl === 0 ? 12 : lvl === 1 ? 25 : 60;
-  for (;;) {
-    const plates: number[] = [];
-    while (plates.length < count) {
-      const v = rng.int(lvl === 0 ? 2 : 4, max);
-      if (!plates.includes(v)) plates.push(v);
-    }
-    const chosen = rng.shuffle(plates).slice(0, need_);
-    const target = chosen.reduce((a, b) => a + b, 0);
-    // no single stone may be the answer by itself: that would be reading, not adding
-    if (plates.includes(target)) continue;
-    return { spec: { kind: "scale", target, plates, skill: "math.addsub" }, state: { on: [] } };
-  }
-}
-
-export function scaleSum(spec: ScaleSpec, state: ScaleState): number {
-  return state.on.reduce((a, i) => a + spec.plates[i]!, 0);
-}
-
 // ---- putting things in order ----
 
 function mathOrder(rng: Rng, mastery: Mastery): Omit<OrderSpec, "kind" | "shown"> {
@@ -510,8 +490,6 @@ export function generate(site: { kind: SiteDef["kind"]; subject: Subject }, ctx:
   switch (site.kind) {
     case "stones":
       return makeMaze(rng, mastery);
-    case "scale":
-      return makeScale(rng, mastery);
     case "targets": {
       const pool = ctx.pack.orders.filter((o) => o.subject === site.subject);
       if (site.subject === "math" || pool.length === 0) {
@@ -519,6 +497,17 @@ export function generate(site: { kind: SiteDef["kind"]; subject: Subject }, ctx:
       }
       const o = rng.weighted(pool, (q) => need(mastery, q.skill));
       return { spec: { kind: "targets", prompt: o.prompt, steps: o.steps, skill: o.skill, why: o.why, shown: scramble(rng, 4) }, state: { next: 0, done: [] } };
+    }
+    case "race": {
+      const gates: Pick[] = [];
+      const seen = new Set<string>();
+      for (let guard = 0; gates.length < RACE.gates && guard < 80; guard++) {
+        const p = mathPick(rng, mastery, 3);
+        if (seen.has(p.prompt)) continue;
+        seen.add(p.prompt);
+        gates.push({ ...p, prompt: mathAsk(p) });
+      }
+      return { spec: { kind: "race", gates }, state: { won: false } };
     }
     case "mirrors":
       return makeMirrors(rng, level(mastery, "sci.light"));
@@ -553,12 +542,10 @@ export function banner(spec: Spec, state: State): string {
   switch (spec.kind) {
     case "stones":
       return `${spec.rule}. Find a way across.`;
-    case "scale": {
-      const sum = scaleSum(spec, state as ScaleState);
-      return `Light stones that add up to exactly ${spec.target}.  Now: ${sum}`;
-    }
     case "targets":
       return `Shoot them in order: ${spec.prompt}.`;
+    case "race":
+      return "The Lantern Run: beat the Murk to the far gate. Drive through the right answers for a burst of speed.";
     case "mirrors":
       return "Strike a mirror to turn it. Light leaves a mirror at the same angle it arrived.";
     case "flow": {
@@ -566,11 +553,11 @@ export function banner(spec: Spec, state: State): string {
       return `Set the cart's speed for each second so it rolls exactly ${spec.gap} steps.  Now: ${total}`;
     }
     case "echo":
-      return `${spec.echo.memory.ask}`;
+      return `${spec.echo.who} has forgotten something. Go and help.`;
     case "mixing": {
       const s = state as MixingState;
       const r = spec.rounds[Math.min(s.round, spec.rounds.length - 1)]!;
-      return `${r.ask}.  Walk through the paint, then strike the statue.`;
+      return `The gray statue wants its colors back. Go to the paint bench.`;
     }
   }
 }
@@ -579,8 +566,6 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
   switch (spec.kind) {
     case "stones":
       return { title: "The Number Maze", subject, fact: spec.why, formal: /multiples of (\d+)/.test(spec.rule) ? `multiples of n:  n × 1, n × 2, n × 3, …` : `different expressions, one value:  3 × 8 = 30 − 6 = 24` };
-    case "scale":
-      return { title: "The Counting Stones", subject, fact: `There is often more than one way to make a number. Today you made ${spec.target} by adding.`, formal: `a + b + c = ${spec.target}   (an equation: find numbers that make it true)` };
     case "flow":
       return {
         title: "The Rolling Bridge", subject,
@@ -589,6 +574,10 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
       };
     case "targets":
       return { title: "The Totem Range", subject, fact: `${spec.steps.join(", then ")}. ${spec.why}`, formal: /^[\d/ ,.×]+$/.test(spec.steps.join("")) ? spec.steps.join("  <  ") : spec.steps.join("  →  ") };
+    case "race": {
+      const g = rng.pick(spec.gates);
+      return { title: "The Lantern Run", subject, fact: g.why, formal: `${g.prompt.replace(" = ?", "")} = ${g.options[g.correct]}` };
+    }
     case "mirrors":
       return {
         title: "The Hall of Light", subject,

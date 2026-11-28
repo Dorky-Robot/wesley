@@ -13,7 +13,7 @@ import { Rng } from "./rng";
 // Three more rooms hang off the road for whoever wants everything. Every
 // room and corridor past the camp has monsters in it.
 
-export type SiteKind = "stones" | "scale" | "flow" | "targets" | "mirrors" | "echo" | "mixing";
+export type SiteKind = "stones" | "flow" | "targets" | "mirrors" | "echo" | "mixing" | "race";
 export type Subject = "math" | "science" | "history" | "art";
 
 export interface SiteDef {
@@ -125,7 +125,7 @@ const SITE_PLAN: Array<[SiteKind, Subject]> = [
   ["targets", "science"],
   ["echo", "history"],
   ["flow", "math"],
-  ["scale", "math"],
+  ["race", "math"],
 ];
 
 /** A level's name, without building the level. */

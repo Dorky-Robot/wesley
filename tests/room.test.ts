@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Hub } from "../shared/hub";
 import { Room } from "../shared/room";
 import { newProfile, type ClientMsg, type Profile, type ServerMsg, MAX_HP } from "../shared/protocol";
-import { MIRRORS, STONES, stoneCenter, targetPos, flowFault, flowPos, fountainPos, memoryPos, platePos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
+import { MIRRORS, STONES, generate, stoneCenter, targetPos, flowFault, flowPos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
+import { Rng } from "../shared/rng";
 import type { Pack } from "../shared/content";
 import type { SiteKind } from "../shared/world";
 import core from "../content/core-1.json";
@@ -100,52 +101,6 @@ describe("a room", () => {
     expect(p.profile.mastery[site.spec.skill]).toEqual({ right: 0, wrong: 1, streak: 0 });
   });
 
-  it("opens when the lit stones add up to the target, and says so when they go over", () => {
-    const { room, def } = roomWith("scale");
-    const p = seat(room, "wes");
-    p.walkTo(def.x, def.z + 11);
-    const spec = p.sites.get(def.index)!.spec;
-    if (spec.kind !== "scale") throw new Error("kind");
-    const n = spec.plates.length;
-    // around the outside of the ring from stone to stone: a straight line across would step on others
-    let at = 0;
-    const step = (i: number) => {
-      while (at !== i) {
-        at = (at + 1) % n;
-        const o = platePos(at, n);
-        p.walkTo(def.x + o.x * 1.7, def.z + o.z * 1.7);
-      }
-      const q = platePos(i, n);
-      p.walkTo(def.x + q.x, def.z + q.z);
-      p.walkTo(def.x + q.x * 1.7, def.z + q.z * 1.7);
-    };
-    // come at the ring from outside, so no stone is crossed by accident on the way in
-    p.walkTo(def.x + 12, def.z);
-    const o0 = platePos(0, n);
-    p.walkTo(def.x + o0.x * 1.7, def.z + o0.z * 1.7);
-    let answer: number[] = [];
-    for (let mask = 1; mask < 1 << n; mask++) {
-      const on = spec.plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
-      if (on.reduce((a, i) => a + spec.plates[i]!, 0) === spec.target) { answer = on; break; }
-    }
-    // the biggest stones first, until it is too much: he is told by how many, and can put them out again
-    const big = spec.plates.map((v, i) => [v, i] as const).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
-    const lit: number[] = [];
-    for (const i of big) {
-      step(i);
-      lit.push(i);
-      if (lit.reduce((a, k) => a + spec.plates[k]!, 0) >= spec.target) break;
-    }
-    if (!p.sites.get(def.index)!.solved) {
-      expect(p.seen.some((m) => m.t === "say" && /too many/.test(m.text))).toBe(true);
-      for (const i of lit) step(i);
-      expect((p.sites.get(def.index)!.state as { on: number[] }).on).toEqual([]);
-      for (const i of answer) step(i);
-    }
-    expect(p.sites.get(def.index)!.solved).toBe(true);
-    expect(p.profile.pages[def.key]!.title).toBe("The Counting Stones");
-  });
-
   it("opens the totem range to arrows shot in the right order, and resets on a wrong one", () => {
     const { room, def } = roomWith("targets");
     const p = seat(room, "wes");
@@ -236,49 +191,58 @@ describe("a room", () => {
     expect(p.profile.pages[def.key]!.formal).toContain("∫");
   });
 
-  it("gives the statue its colors back", () => {
+  it("opens the paint bench's lock only for mixes that really make the colors asked for", () => {
     const { room, def } = roomWith("mixing");
     const p = seat(room, "wes");
-    p.walkTo(def.x, def.z + 11);
+    p.walkTo(def.x, def.z + 6);
     const spec = p.sites.get(def.index)!.spec;
     if (spec.kind !== "mixing") throw new Error("kind");
-    for (const r of spec.rounds) {
-      for (const paint of recipe(r.want)) {
-        const f = fountainPos(spec.paints.indexOf(paint), spec.paints.length);
-        p.walkTo(def.x + f.x, def.z + f.z);
-        p.walkTo(def.x + f.x * 0.5, def.z + f.z * 0.5);
-      }
-      p.walkTo(def.x, def.z + 2.5);
-      const here = p.where();
-      room.handle("wes", { t: "move", x: here.x, z: here.z, yaw: Math.PI, anim: 0 });
-      const until = Date.now() + 280;
-      while (Date.now() < until);
-      p.send({ t: "swing", x: here.x, z: here.z, yaw: Math.PI });
-    }
-    expect(p.seen.filter((m) => m.t === "say" && m.good).length).toBe(3);
+    p.send({ t: "mini", site: def.index, result: { mixes: spec.rounds.map(() => ["red"]), tries: 0 } });
+    expect(p.sites.get(def.index)!.solved, "one paint is not orange, green and purple").toBe(false);
+    p.send({ t: "mini", site: def.index, result: { mixes: spec.rounds.map((r) => recipe(r.want)), tries: 1 } });
     expect(p.sites.get(def.index)!.solved).toBe(true);
+    expect(p.profile.pages[def.key]!.title).toBe("The Gray Statue");
+    // he needed a second try at each of the three, so this visit does not count as knowing it yet
+    expect(p.profile.mastery["art.mix.secondary"]).toEqual({ right: 0, wrong: 3, streak: 0 });
   });
 
-  it("lets an Echo be helped by walking their memories into order, and a wrong step teaches", () => {
+  it("opens an Echo's lock only when the cards are in the true order", () => {
     const { room, def } = roomWith("echo");
     const p = seat(room, "wes");
-    p.walkTo(def.x, def.z + 9);
+    p.walkTo(def.x, def.z + 2);
     const spec = p.sites.get(def.index)!.spec;
     if (spec.kind !== "echo") throw new Error("kind");
-    const stepOn = (i: number) => {
-      const q = memoryPos(i);
-      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
-      p.walkTo(def.x + q.x, def.z + q.z);
-      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
-    };
+    p.send({ t: "mini", site: def.index, result: { order: [0, 1, 2, 3], tries: 0 } });
+    expect(p.sites.get(def.index)!.solved, "the cards as they were dealt are never in order").toBe(false);
     const order = [0, 1, 2, 3].map((step) => spec.shown.indexOf(step));
-    stepOn(order[1]!);
-    const hint = p.seen.find((m) => m.t === "say" && !m.good);
-    expect(hint && hint.t === "say" && hint.who).toBe(spec.echo.who);
-    for (const i of order) stepOn(i);
+    p.send({ t: "mini", site: def.index, result: { order, tries: 0 } });
     expect(p.sites.get(def.index)!.solved).toBe(true);
     expect(p.profile.echoes).toEqual([spec.echo.id]);
     expect(p.profile.pages[def.key]!.title).toBe(spec.echo.gift.name);
+  });
+
+  it("opens the Lantern Run's lock only for a race won with enough right gates, and not from across the level", () => {
+    const { room, def } = roomWith("race");
+    const p = seat(room, "wes");
+    const spec0 = generate({ kind: "race", subject: "math" }, { rng: new Rng(3), mastery: {}, pack, metEchoes: [] }).spec;
+    if (spec0.kind !== "race") throw new Error("kind");
+    expect(spec0.gates.length).toBe(6);
+    for (const g of spec0.gates) expect(g.options.length).toBe(3);
+    // from the camp, far away, a result is not believed (the lock is not even awake yet)
+    p.send({ t: "mini", site: def.index, result: { answers: [0, 0, 0, 0, 0, 0], won: true } });
+    expect(p.sites.get(def.index)?.solved ?? false).toBe(false);
+    p.walkTo(def.x, def.z + 6);
+    const spec = p.sites.get(def.index)!.spec;
+    if (spec.kind !== "race") throw new Error("kind");
+    const right = spec.gates.map((g) => g.correct);
+    const wrong = spec.gates.map((g) => (g.correct + 1) % 3);
+    p.send({ t: "mini", site: def.index, result: { answers: right, won: false } });
+    expect(p.sites.get(def.index)!.solved, "right answers but a lost race").toBe(false);
+    p.send({ t: "mini", site: def.index, result: { answers: wrong, won: true } });
+    expect(p.sites.get(def.index)!.solved, "a claim to have won with every gate wrong").toBe(false);
+    p.send({ t: "mini", site: def.index, result: { answers: [...right.slice(0, 4), ...wrong.slice(4)], won: true } });
+    expect(p.sites.get(def.index)!.solved).toBe(true);
+    expect(p.profile.pages[def.key]!.title).toBe("The Lantern Run");
   });
 
   it("is full of things that come for him, fall to his sword, make him stronger, and stay out of the camp", () => {

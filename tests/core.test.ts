@@ -3,7 +3,7 @@ import { Rng } from "../shared/rng";
 import { generateWorld, heightAt, walkable, roomAt, SITE_RADIUS } from "../shared/world";
 import { MATH_SKILLS, mathPick, record, level, type Mastery } from "../shared/curriculum";
 import { validatePack, type Pack } from "../shared/content";
-import { generate, traceBeam, mixName, dip, recipe, stoneAt, stoneCenter, mazeSolvable, scaleSum, takeStep, flowFault, STONES, MIRRORS, type MirrorsSpec, type MirrorsState } from "../shared/challenges";
+import { generate, traceBeam, mixName, dip, recipe, stoneAt, stoneCenter, mazeSolvable, takeStep, flowFault, STONES, MIRRORS, type MirrorsSpec, type MirrorsState } from "../shared/challenges";
 import core from "../content/core-1.json";
 
 const pack = core as Pack;
@@ -217,20 +217,6 @@ describe("challenges", () => {
         expect(fits, `seed ${seed}: ${spec.rule}: ${cell.label}`).toBe(cell.ok);
         if (!cell.ok) expect(cell.note.length).toBeGreaterThan(8);
       }
-    }
-  });
-
-  it("the sum stones can be solved, and never by one stone alone", () => {
-    for (let seed = 1; seed < 300; seed++) {
-      const { spec } = generate({ kind: "scale", subject: "math" }, { ...ctx(seed), mastery: seed % 2 ? {} : { "math.addsub": { right: 9, wrong: 0, streak: 9 } } });
-      if (spec.kind !== "scale") throw new Error("kind");
-      expect(spec.plates).not.toContain(spec.target);
-      let found = false;
-      for (let mask = 1; mask < 1 << spec.plates.length; mask++) {
-        const on = spec.plates.map((_, i) => i).filter((i) => (mask >> i) & 1);
-        if (scaleSum(spec, { on }) === spec.target) found = true;
-      }
-      expect(found, `seed ${seed}`).toBe(true);
     }
   });
 
