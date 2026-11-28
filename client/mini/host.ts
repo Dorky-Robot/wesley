@@ -70,6 +70,7 @@ export class MiniHost {
   private g = this.canvas.getContext("2d")!;
   private t = 0;
   private leave: (() => void) | null = null;
+  private turn = 0;
 
   constructor(private audio: Audio) {
     document.getElementById("mini-leave")!.onclick = () => this.close(true);
@@ -102,9 +103,12 @@ export class MiniHost {
     this.t = 0;
     this.leave = onLeave ?? null;
     const { w, h } = this.size();
+    const turn = ++this.turn;
     const ctx: MiniCtx = {
       g: this.g, w, h, audio: this.audio,
       done: (result) => {
+        // a game that has already been left has nothing more to say
+        if (turn !== this.turn || !this.game) return;
         onDone(result);
         this.close(false);
       },
@@ -116,6 +120,7 @@ export class MiniHost {
   close(left: boolean): void {
     if (!this.game) return;
     this.game = null;
+    this.turn++;
     this.root.hidden = true;
     (window as unknown as { __mini: unknown }).__mini = null;
     if (left) this.leave?.();

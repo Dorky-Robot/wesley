@@ -240,6 +240,9 @@ describe("a room", () => {
     expect(p.sites.get(def.index)!.solved, "right answers but a lost race").toBe(false);
     p.send({ t: "mini", site: def.index, result: { answers: wrong, won: true } });
     expect(p.sites.get(def.index)!.solved, "a claim to have won with every gate wrong").toBe(false);
+    // a straggler walks in as he crosses the line: the race he won is still won
+    const foes = (room as unknown as { enemies: Array<Record<string, unknown>> }).enemies;
+    foes.push({ id: 9999, kind: "mote", x: def.x + 10, z: def.z + 10, hx: def.x + 10, hz: def.z + 10, yaw: 0, st: 0, hp: 1, camp: 0, timer: 9, target: "", vx: 0, vz: 0, deadFor: 0, homing: false });
     p.send({ t: "mini", site: def.index, result: { answers: [...right.slice(0, 4), ...wrong.slice(4)], won: true } });
     expect(p.sites.get(def.index)!.solved).toBe(true);
     expect(p.profile.pages[def.key]!.title).toBe("The Lantern Run");

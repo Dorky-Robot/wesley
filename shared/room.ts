@@ -491,7 +491,9 @@ export class Room {
    */
   private mini(p: Player, index: number, result: unknown): void {
     const s = this.sites[index];
-    if (!s || !s.spec || s.solved || this.asleep(s)) return;
+    // Not refused for being asleep: he could only step in while the room was quiet, and a game he has
+    // finished stays finished even if something wandered in as he did.
+    if (!s || !s.spec || s.solved) return;
     if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 6) return;
     const r = (result ?? {}) as { answers?: unknown; won?: unknown; mixes?: unknown; order?: unknown; tries?: unknown };
     const tries = Number(r.tries) || 0;

@@ -1,4 +1,4 @@
-import type { RaceSpec } from "../../shared/challenges";
+import { type RaceSpec, RACE } from "../../shared/challenges";
 import { type MiniCtx, type MiniGame, FONT, GOLD, INK, PANEL, SOFT, button, inside, wrap } from "./host";
 
 // The Lantern Run. An old mine cart, a rail that drops away into the Deep,
@@ -37,6 +37,7 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
   const answers: number[] = [];
   let again: ReturnType<typeof button> | null = null;
   let shake = 0;
+  let short = false; // got there first, but with too few right gates
   // which gate of each row carries which answer: the right one is never always in the middle
   const rows = spec.gates.map((gate, i) => ({ gate, z: 170 + i * STRETCH, passed: false }));
   const things: Thing[] = [];
@@ -53,6 +54,7 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
     s = rival = x = boost = stall = coins = next = 0;
     lane = 1;
     over = null;
+    short = false;
     countdown = 3.2;
     answers.length = 0;
     for (const r of rows) r.passed = false;
@@ -130,7 +132,10 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
         }
         if (s >= length || rival >= length) {
           const right = answers.filter((a, i) => a === spec.gates[i]!.correct).length;
-          over = s >= length && s >= rival ? "won" : "lost";
+          // First through the gate is not enough: the lock wants the answers too, and the screen must agree
+          // with the room about what a win is.
+          short = s >= length && s >= rival && right < RACE.needRight;
+          over = s >= length && s >= rival && !short ? "won" : "lost";
           if (over === "won") {
             ctx.audio.play("page");
             setTimeout(() => ctx.done({ answers: answers.slice(), won: true, coins, right }), 1500);
@@ -390,11 +395,11 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec): MiniGame {
         g.fillRect(0, 0, w, h);
         g.fillStyle = over === "won" ? "#9dffb0" : INK;
         g.font = `800 ${Math.min(56, w * 0.09)}px ${FONT}`;
-        g.fillText(over === "won" ? "You won the Lantern Run!" : "The Murk got there first.", w / 2, h * 0.36);
+        g.fillText(over === "won" ? "You won the Lantern Run!" : short ? "First! But the gate stays shut." : "The Murk got there first.", w / 2, h * 0.36);
         const right = answers.filter((a, i) => a === spec.gates[i]!.correct).length;
         g.fillStyle = SOFT;
         g.font = `700 ${Math.min(22, w * 0.04)}px ${FONT}`;
-        g.fillText(`${right} of ${spec.gates.length} gates right. Every right gate is a burst of speed.`, w / 2, h * 0.36 + 54);
+        g.fillText(short ? `${right} of ${spec.gates.length} gates right. It opens for ${RACE.needRight}.` : `${right} of ${spec.gates.length} gates right. Every right gate is a burst of speed.`, w / 2, h * 0.36 + 54);
         again = over === "lost" ? button(g, "Race again", w / 2 - 120, h * 0.56, 240, 64) : null;
       }
     },
