@@ -41,6 +41,10 @@ export async function launch(kind = "chromium") {
       "--mute-audio",
       "--use-fake-ui-for-media-stream",
       "--use-fake-device-for-media-stream",
+      // Two headless browsers on one box: the box's firewall drops their calls to
+      // each other on its LAN address, so let a call run over loopback.
+      "--allow-loopback-in-peer-connection",
+      "--disable-features=WebRtcHideLocalIpsWithMdns",
       "--enable-unsafe-swiftshader",
       "--ignore-gpu-blocklist",
       "--use-angle=metal",
