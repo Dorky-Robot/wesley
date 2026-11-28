@@ -879,6 +879,46 @@ try {
     await dadCtx.close();
   }
 
+  // ---- an iPhone: Safari's engine, a phone's screen, real touches ----
+  {
+    const { devices } = await import("playwright");
+    const safari = await launch("webkit");
+    try {
+      const ctx = await safari.newContext({ ...devices["iPhone 15 Pro Max"] });
+      const phone = await enter(ctx, s.invite("Sara"));
+      for (let i = 0; i < 6; i++) { await sleep(250); await phone.locator("#dialog-choices button").first().tap({ timeout: 600 }).catch(() => {}); }
+      await sleep(600);
+      const box = async (id) => phone.locator(`#${id}`).boundingBox();
+      const [stick, sword, bow, dash] = [await box("stick"), await box("btn-sword"), await box("btn-bow"), await box("btn-dash")];
+      const tall = phone.viewportSize().height;
+      check("on an iPhone the stick and the three buttons are on the screen, clear of the bottom edge", [stick, sword, bow, dash].every((b) => b && b.x >= 0 && b.y >= 0 && b.y + b.height <= tall - 40), JSON.stringify([stick, sword].map((b) => b && Math.round(tall - b.y - b.height))));
+      // the button for whatever is next to him sits above the thumbs, not somewhere else on the screen
+      const act = await phone.locator("#act").boundingBox();
+      check("the action button is low on the screen, above the thumb controls", !act || (act.y > tall * 0.55 && act.y + act.height < tall), act ? `top ${Math.round(act.y)} of ${tall}` : "not showing");
+      await phone.touchscreen.tap(sword.x + sword.width / 2, sword.y + sword.height / 2);
+      let swung = false;
+      for (let i = 0; i < 12 && !swung; i++) { swung = await phone.evaluate(() => window.__wesley.debug().me.swing > 0); await sleep(20); }
+      check("a touch on the sword swings it", swung);
+      const from = (await dbg(phone)).me;
+      await phone.evaluate(([cx, cy]) => {
+        const el = document.getElementById("stick");
+        const ev = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true, isPrimary: true }));
+        el.setPointerCapture = () => {};
+        ev("pointerdown", cx, cy);
+        ev("pointermove", cx + 50, cy);
+        window.__lift = () => ev("pointerup", cx + 50, cy);
+      }, [stick.x + stick.width / 2, stick.y + stick.height / 2]);
+      await sleep(800);
+      await phone.evaluate(() => window.__lift());
+      const to = (await dbg(phone)).me;
+      check("a thumb held on the stick walks him", Math.hypot(to.x - from.x, to.z - from.z) > 2.5, `${Math.hypot(to.x - from.x, to.z - from.z).toFixed(1)} steps`);
+      await shot(phone, "19-iphone");
+      check("no errors in Safari's engine", phone.errors.length === 0, phone.errors.slice(0, 3).join(" | "));
+    } finally {
+      await safari.close();
+    }
+  }
+
   // ---- a revoked link ----
   s.admin("revoke", "Max");
   check("revoking a link ends that person's game while they are playing",

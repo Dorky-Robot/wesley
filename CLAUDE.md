@@ -6,6 +6,11 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   kind. A mistake costs a walk, never progress, and always comes with the reason.
 - **Touch first.** He plays on a tablet. Nothing may need a keyboard or a mouse; every action
   has a button a thumb can hit (44 px or more). Keys and a gamepad are extras.
+- **An iPhone is not a small Android.** Safari keeps a touch for itself (scroll, swipe back,
+  zoom, select) unless the page claims it touch by touch: `touch-action` in the styles is not
+  enough, so `client/game/input.ts` claims the touches of anything held or dragged, and the
+  proof plays a few steps in Safari's engine at a phone's size. A new control that is held or
+  dragged is added to that list; one that is tapped once keeps its `click`.
 - **It is a dungeon crawl, and the fighting is the game.** A level is one road of rooms full
   of monsters (`shared/world.ts`). Felix: "its should feel more like diablo, where im killing
   a bunch of monster and stuff, but along the way i have to answer or solve actual things".
