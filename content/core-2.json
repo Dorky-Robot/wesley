@@ -1,0 +1,367 @@
+{
+  "id": "core-2",
+  "grade": "3-4",
+  "picks": [
+    {
+      "subject": "science",
+      "skill": "sci.weather",
+      "prompt": "A cloud is made of…",
+      "options": [
+        "tiny water drops",
+        "smoke from fires",
+        "soft white cotton",
+        "dust from space"
+      ],
+      "correct": 0,
+      "why": "Clouds are made of billions of tiny water drops or bits of ice floating in the air. They are so light that they stay up high."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.weather",
+      "prompt": "Which sky sign most likely means rain is coming?",
+      "options": [
+        "a clear blue sky",
+        "dark, thick clouds",
+        "a few white puffs",
+        "a sky full of stars"
+      ],
+      "correct": 1,
+      "why": "Thick, dark clouds are packed with lots of water drops. When the drops grow heavy, they fall as rain."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.plants",
+      "prompt": "Which part of a plant soaks up water from the soil?",
+      "options": [
+        "leaves",
+        "flowers",
+        "roots",
+        "fruit"
+      ],
+      "correct": 2,
+      "why": "Roots grow down into the soil and drink up water. They also hold the plant in place so it does not fall over."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.plants",
+      "prompt": "A seed needs which two things to start growing?",
+      "options": [
+        "sugar and sand",
+        "ice and wind",
+        "paint and glue",
+        "water and warmth"
+      ],
+      "correct": 3,
+      "why": "A seed wakes up and sprouts when it gets water and enough warmth. Then its first root and shoot push out."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.plants",
+      "prompt": "After a flower is pollinated, it helps the plant make…",
+      "options": [
+        "soil",
+        "seeds",
+        "bark",
+        "rain"
+      ],
+      "correct": 1,
+      "why": "Flowers make seeds, often inside a fruit. Each seed can grow into a brand new plant."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.circuits",
+      "prompt": "A bulb lights up only when the circuit is…",
+      "options": [
+        "a complete loop",
+        "broken in two",
+        "made of plastic",
+        "open at one end"
+      ],
+      "correct": 0,
+      "why": "Electricity needs a full circle to travel around, from the battery, through the bulb and back. Any gap stops it."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.circuits",
+      "prompt": "Flipping a switch off turns a lamp off by…",
+      "options": [
+        "heating the bulb",
+        "making power stronger",
+        "adding more wire",
+        "breaking the loop"
+      ],
+      "correct": 3,
+      "why": "A switch opens a gap in the loop. With no complete path, electricity stops and the lamp goes dark."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.body",
+      "prompt": "Which organ pumps blood around your body?",
+      "options": [
+        "stomach",
+        "heart",
+        "lungs",
+        "brain"
+      ],
+      "correct": 1,
+      "why": "Your heart is a strong muscle that squeezes again and again. Each squeeze pushes blood to every part of you."
+    },
+    {
+      "subject": "science",
+      "skill": "sci.body",
+      "prompt": "Your bones help your body by…",
+      "options": [
+        "pumping blood",
+        "digesting food",
+        "giving you shape",
+        "hearing sounds"
+      ],
+      "correct": 2,
+      "why": "Your bones make up your skeleton. It holds you up, lets you move, and protects soft parts like your brain."
+    },
+    {
+      "subject": "history",
+      "skill": "hist.inca",
+      "prompt": "The Inca kept records using knotted strings called…",
+      "options": [
+        "scrolls",
+        "tablets",
+        "quipus",
+        "stamps"
+      ],
+      "correct": 2,
+      "why": "A quipu is a set of strings with knots. The spot and style of each knot stood for a number, so the Inca could count people, crops and llamas."
+    },
+    {
+      "subject": "history",
+      "skill": "hist.inca",
+      "prompt": "The Inca farmed steep mountains by cutting flat steps called…",
+      "options": [
+        "tunnels",
+        "terraces",
+        "docks",
+        "bridges"
+      ],
+      "correct": 1,
+      "why": "Terraces turn a steep slope into flat steps. They keep soil and water from sliding down, so crops can grow on a mountainside."
+    },
+    {
+      "subject": "history",
+      "skill": "hist.vikings",
+      "prompt": "The Vikings sailed out from which part of the world?",
+      "options": [
+        "northern Europe",
+        "southern Africa",
+        "central Asia",
+        "South America"
+      ],
+      "correct": 0,
+      "why": "The Vikings came from Scandinavia, in the north of Europe. Today that is Norway, Sweden and Denmark."
+    },
+    {
+      "subject": "art",
+      "skill": "art.monet",
+      "prompt": "Monet painted outside to catch how what changed all day?",
+      "options": [
+        "the frame",
+        "the canvas",
+        "the paint tubes",
+        "the light"
+      ],
+      "correct": 3,
+      "why": "Light changes from morning to evening, and so do the colors it makes. Monet painted quickly outdoors to catch each look."
+    },
+    {
+      "subject": "art",
+      "skill": "art.kahlo",
+      "prompt": "Frida Kahlo is famous for painting many…",
+      "options": [
+        "maps",
+        "self-portraits",
+        "road signs",
+        "cartoon strips"
+      ],
+      "correct": 1,
+      "why": "A self-portrait is a picture an artist makes of themselves. Frida Kahlo painted more than 50 of them, full of color and symbols."
+    },
+    {
+      "subject": "art",
+      "skill": "art.patterns",
+      "prompt": "Stripe, dot, stripe, dot, stripe… What comes next?",
+      "options": [
+        "star",
+        "triangle",
+        "dot",
+        "square"
+      ],
+      "correct": 2,
+      "why": "A pattern repeats in the same order. After a stripe comes a dot, then a stripe again, and so on."
+    },
+    {
+      "subject": "art",
+      "skill": "art.patterns",
+      "prompt": "Which shape fits on a floor with no gaps, like tiles?",
+      "options": [
+        "circles",
+        "ovals",
+        "stars",
+        "squares"
+      ],
+      "correct": 3,
+      "why": "Squares have straight sides and square corners, so they fit edge to edge. Round shapes always leave little gaps between them."
+    },
+    {
+      "subject": "art",
+      "skill": "art.patterns",
+      "prompt": "Using the same shape again and again in art is called…",
+      "options": [
+        "contrast",
+        "balance",
+        "scale",
+        "repetition"
+      ],
+      "correct": 3,
+      "why": "Repetition means a shape, line or color shows up again and again. It can make a pattern with a steady beat, like music."
+    }
+  ],
+  "echoes": [
+    {
+      "id": "inca-quipu-keeper",
+      "subject": "history",
+      "skill": "hist.inca",
+      "hue": 0.02,
+      "who": "A quipu keeper",
+      "where": "Cusco, the Inca Empire, about 550 years ago",
+      "intro": [
+        "Hello, bright traveler! I keep the knotted strings for our mountain town. At least I did, before the Hush.",
+        "I hold a string full of knots and cannot remember what they say. Can you help me?"
+      ],
+      "questions": [
+        {
+          "ask": "My strings have knots in rows. What do the knots tell me?",
+          "choices": [
+            "Jokes to tell at night",
+            "Numbers, like how many llamas or bags of corn",
+            "Which way is north"
+          ],
+          "correct": 1,
+          "replies": [
+            "Ha! I would love that, but I use these strings for keeping track of things. What does a town need to keep track of?",
+            "Yes! Where a knot sits and how it is tied gives a number. Colors on the string tell me what was counted.",
+            "North is found with the sun and the mountains. These strings are for counting. What do we have lots of to count?"
+          ]
+        },
+        {
+          "ask": "Our roads cross deep canyons. How do we get over?",
+          "choices": [
+            "On bridges woven from grass",
+            "On giant boats",
+            "In flying baskets"
+          ],
+          "correct": 0,
+          "replies": [
+            "Yes! We twist grass into ropes, then twist ropes into thick cables. Many hands weave a bridge that can hold people and llamas.",
+            "A boat in a dry canyon? Ha! Think of what grows all around us on the mountain and can be twisted.",
+            "Flying baskets would be wonderful! But we only have what the mountain gives us. What grows all around that we can twist?"
+          ]
+        }
+      ],
+      "gift": {
+        "name": "Knotted Quipu",
+        "fact": "The Inca Empire, about 550 years ago, kept counts on quipus. These were knotted strings where the place and kind of each knot stood for a number."
+      }
+    },
+    {
+      "id": "monet-painter",
+      "subject": "art",
+      "skill": "art.monet",
+      "hue": 0.5,
+      "who": "Claude Monet, a painter",
+      "where": "Giverny, France, about 130 years ago",
+      "intro": [
+        "Bonjour! I am Monet. I paint my garden pond, with its water lilies and a little green bridge.",
+        "But the Hush blew away my ideas. Can you help me remember how I paint what I see?"
+      ],
+      "questions": [
+        {
+          "ask": "I paint one haystack in the morning, then again at sunset. Why paint it twice?",
+          "choices": [
+            "Haystacks grow very fast",
+            "The light changes, so the colors change",
+            "I keep forgetting I painted it"
+          ],
+          "correct": 1,
+          "replies": [
+            "Haystacks do not grow! Look at the sky instead. What changes from morning to night?",
+            "Yes! Same haystack, new light, new colors. I am really painting the light.",
+            "Ha! The Hush may do that. But look at the sky. What changes from morning to sunset?"
+          ]
+        },
+        {
+          "ask": "I paint in quick little dabs. Why does my pond look real from far away?",
+          "choices": [
+            "Your eyes blend the dabs into one picture",
+            "The paint melts together on the wall",
+            "The canvas gets bigger when you step back"
+          ],
+          "correct": 0,
+          "replies": [
+            "Yes! Up close it is dots and dashes. Step back and your eyes mix them into shimmering water.",
+            "My paint stays put once it dries! Try stepping back and think about your eyes.",
+            "A canvas never grows. It is your eyes that do the work."
+          ]
+        }
+      ],
+      "gift": {
+        "name": "Monet's Brush",
+        "fact": "Claude Monet painted outdoors in quick dabs of color to catch how light changes. He painted the same haystacks and water lilies again and again in different light."
+      }
+    },
+    {
+      "id": "kahlo-painter",
+      "subject": "art",
+      "skill": "art.kahlo",
+      "hue": 0.9,
+      "who": "Frida Kahlo, a painter",
+      "where": "Mexico City, about 85 years ago",
+      "intro": [
+        "Hola! I am Frida. I live in a bright blue house with parrots, monkeys and a pet deer.",
+        "The Hush made me forget what I paint most of all. Will you help me remember?"
+      ],
+      "questions": [
+        {
+          "ask": "I have a mirror and an easel in my studio. What do I paint most?",
+          "choices": [
+            "Kings and queens",
+            "Far away mountains",
+            "Myself, in self-portraits"
+          ],
+          "correct": 2,
+          "replies": [
+            "Kings are not in my house! Think of who is in my studio every single day.",
+            "Mountains are lovely, but I paint what is close by. Who is always in my studio?",
+            "Yes! More than fifty of my paintings show me. I paint my face and what I feel inside."
+          ]
+        },
+        {
+          "ask": "A monkey or a parrot often sits beside me in my paintings. Why?",
+          "choices": [
+            "They show where I buy my food",
+            "They are my pets and friends, so they belong in my story",
+            "They count the animals of Mexico"
+          ],
+          "correct": 1,
+          "replies": [
+            "Not groceries! Think about who lives in my house with me.",
+            "Yes! My pets were like family. I also paint plants and bright colors from Mexican folk art.",
+            "I am not counting! A painting can tell about my life. Who lives with me?"
+          ]
+        }
+      ],
+      "gift": {
+        "name": "Frida's Parrot",
+        "fact": "Frida Kahlo painted more than 50 self-portraits, often with her pet monkeys, parrots and plants, using bright colors from Mexican folk art."
+      }
+    }
+  ]
+}
