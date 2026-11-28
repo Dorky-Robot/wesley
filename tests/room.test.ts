@@ -643,3 +643,75 @@ describe("his cars", () => {
     expect(p.hp).toBe(MAX_HP - 1);
   });
 });
+
+describe("one adventure, shared", () => {
+  it("brings a newcomer to the level the others are on, and lets him follow them down the stairs", () => {
+    const hub = new Hub(20261128, pack, { save() {} }, true);
+    const wes = { ...newProfile("wes", "Wesley"), unlocked: 2, realm: 2 };
+    const uncle = newProfile("uncle", "Uncle Felix"); // has opened nothing himself
+    const got: Record<string, ServerMsg[]> = { wes: [], uncle: [] };
+    const w = hub.connect(wes, (m) => got.wes!.push(m))!;
+    const u = hub.connect(uncle, (m) => got.uncle!.push(m))!;
+    const realmOf = (who: string) => [...got[who]!].reverse().find((m) => m.t === "welcome")!;
+    expect((realmOf("wes") as { realm: number }).realm).toBe(2);
+    expect((realmOf("uncle") as { realm: number }).realm).toBe(2); // with Wesley, not back on the first level
+    // Wesley goes up a level: the one left behind is told where, and may go too
+    w.handle({ t: "travel", realm: 1 });
+    const went = got.uncle!.find((m) => m.t === "went");
+    expect(went).toMatchObject({ id: "wes", name: "Wesley", realm: 1 });
+    u.handle({ t: "travel", realm: 1 });
+    expect((realmOf("uncle") as { realm: number }).realm).toBe(1);
+    // but a level nobody is on, and he has not opened, stays shut to him
+    u.handle({ t: "travel", realm: 2 });
+    expect((realmOf("uncle") as { realm: number }).realm).toBe(1);
+    w.close();
+    u.close();
+  });
+
+  it("counts a lock opened by one for everyone on the level, and opens the stairs for the whole party", () => {
+    const { room, def } = roomWith("flow");
+    const a = seat(room, "wes");
+    const b = seat(room, "uncle"); // stays by the camp fire, far from the bridge
+    a.walkTo(def.x, def.z + 11);
+    (room as unknown as { solve(s: unknown): void; sites: Array<{ def: { index: number } }> }).solve((room as unknown as { sites: Array<{ def: { index: number } }> }).sites.find((s) => s.def.index === def.index));
+    a.pump();
+    b.pump();
+    const page = (who: typeof a) => who.seen.find((m) => m.t === "page") as { near: boolean; first: boolean } | undefined;
+    expect(page(a)).toMatchObject({ near: true, first: true });
+    expect(page(b)).toMatchObject({ near: false, first: true });
+    expect(Object.keys(b.profile.pages)).toEqual([def.key]);
+    // the Warden falls: the stairs are open for both, wherever each stood
+    const r = room as unknown as { bossDown(b: unknown): void };
+    r.bossDown({ st: 0, timer: 0, shield: true, x: def.x, z: def.z, helpers: new Set(), tried: new Set() });
+    expect([a.profile.unlocked, b.profile.unlocked]).toEqual([1, 1]);
+  });
+
+  it("lets the others watch an activity and point at it, and passes on nothing that is not a small picture", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    (room as unknown as { enemies: unknown[] }).enemies = [];
+    const a = seat(room, "wes");
+    const b = seat(room, "uncle");
+    const c = seat(room, "avery");
+    const frame = `data:image/jpeg;base64,${"A".repeat(2000)}`;
+    a.send({ t: "show", title: "The Lantern Run", frame, caption: "" });
+    b.pump();
+    c.pump();
+    expect(b.seen.find((m) => m.t === "show")).toMatchObject({ from: "wes", name: "wes", title: "The Lantern Run", frame });
+    expect(a.seen.some((m) => m.t === "show")).toBe(false); // not back to himself
+    const before = b.seen.filter((m) => m.t === "show").length;
+    a.send({ t: "show", title: "x", frame: "<script>" as never });
+    a.send({ t: "show", title: "x", frame: `data:image/jpeg;base64,${"A".repeat(70_000)}` });
+    b.pump();
+    expect(b.seen.filter((m) => m.t === "show").length).toBe(before);
+    // pointing reaches the one playing and everyone watching, with the pointer's name, kept inside the picture
+    b.send({ t: "point", to: "wes", x: 0.25, y: 7 });
+    a.pump();
+    c.pump();
+    expect(a.seen.find((m) => m.t === "point")).toMatchObject({ from: "uncle", x: 0.25, y: 1 });
+    expect(c.seen.some((m) => m.t === "point")).toBe(true);
+    // and the end of the activity is passed on too
+    a.send({ t: "show", title: "The Lantern Run", frame: null });
+    b.pump();
+    expect(b.seen.filter((m) => m.t === "show").at(-1)).toMatchObject({ frame: null });
+  });
+});

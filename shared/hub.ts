@@ -53,8 +53,13 @@ export class Hub {
       old.close();
       old.kick?.();
     }
-    const realm = Math.min(Math.max(0, profile.realm | 0), profile.unlocked);
-    let room = this.room(realm);
+    // One adventure: whoever comes in joins the others where they are, even on a level he has not
+    // reached himself (Felix, 2026-11-28: "when we're playing multiplayer we should be sharing the
+    // same adventure"). Alone, he is where he left off.
+    const own = Math.min(Math.max(0, profile.realm | 0), profile.unlocked);
+    const party = this.busiest();
+    let room = this.room(party ?? own);
+    if (room.players.size >= ROOM_LIMIT) room = this.room(own);
     if (room.players.size >= ROOM_LIMIT) {
       send({ t: "full" });
       return null;
@@ -68,9 +73,13 @@ export class Hub {
         if (!open) return;
         if (msg.t === "travel") {
           const to = msg.realm | 0;
-          if (to < 0 || to > profile.unlocked || to === room.realm) return;
+          // a level he has opened himself, or one a friend is already on: he may go with them
+          const withFriend = (this.rooms.get(to)?.players.size ?? 0) > 0;
+          if (to < 0 || to === room.realm || (to > profile.unlocked && !withFriend)) return;
           const next = this.room(to);
           if (next.players.size >= ROOM_LIMIT) return send({ t: "full" });
+          // the ones left behind are told where he went, so they can follow
+          room.notify({ t: "went", id: profile.id, name: profile.name, realm: to }, profile.id);
           room.leave(profile.id);
           room = next;
           room.join(profile, send);
@@ -88,6 +97,19 @@ export class Hub {
     };
     this.sessions.set(profile.id, session);
     return session;
+  }
+
+  /** The level with the most people on it, if anyone is playing: where a newcomer joins. */
+  private busiest(): number | null {
+    let best: number | null = null;
+    let most = 0;
+    for (const [realm, r] of this.rooms) {
+      if (r.players.size > most && r.players.size < ROOM_LIMIT) {
+        most = r.players.size;
+        best = realm;
+      }
+    }
+    return best;
   }
 
   /** End someone's game from this side, if they are playing: used when their link is deleted. */

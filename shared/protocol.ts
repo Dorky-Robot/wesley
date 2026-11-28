@@ -25,6 +25,9 @@ export interface Profile {
   updated: number;
 }
 
+/** the most characters one shared picture may be: it has to fit the socket's 64 KB message, with room to spare */
+export const SHOW_MAX = 56_000;
+
 export const MAX_HP = 6; // three hearts, in halves: what a new Mapkeeper starts with
 
 /** Killing things makes him stronger: the level a pile of experience is worth. */
@@ -101,6 +104,10 @@ export type ClientMsg =
   | { t: "ride"; car: string } // "" to get out
   | { t: "honk" }
   | { t: "learn"; id: string }
+  // what is on my screen while I am in a game or a lesson, for the others to watch: a small picture, a few times a second
+  | { t: "show"; title: string; frame: string | null; caption?: string }
+  // "look here": a watcher points at a spot on someone's activity (x and y are fractions of the picture)
+  | { t: "point"; to: string; x: number; y: number }
   | { t: "chat"; text: string }
   | { t: "rtc"; to: string; data: unknown }
   | { t: "media"; cam: boolean; mic: boolean }
@@ -121,7 +128,8 @@ export type ServerMsg =
   | { t: "arrowEnd"; id: number; x: number; z: number; hit: boolean }
   | { t: "swung"; by: string }
   | { t: "say"; site: number; text: string; good: boolean; who?: string }
-  | { t: "page"; key: string; page: PageInfo; first: boolean; coins: number; unlocked: boolean }
+  /** near: he was at the lock when it opened (false: a friend opened it elsewhere on the level, and it is his too) */
+  | { t: "page"; key: string; page: PageInfo; first: boolean; coins: number; unlocked: boolean; near: boolean }
   | { t: "pickup"; kind: "coin" | "heart"; x: number; z: number }
   | { t: "profile"; profile: Profile }
   | { t: "chat"; from: string; name: string; text: string }
@@ -130,6 +138,10 @@ export type ServerMsg =
   | { t: "ride"; car: string; why: "in" | "out" | "empty" | "lock" | "down" }
   | { t: "bought"; car: string }
   | { t: "learned"; id: string }
+  | { t: "show"; from: string; name: string; title: string; frame: string | null; caption: string }
+  | { t: "point"; from: string; name: string; x: number; y: number }
+  // someone took the stairs: the others may go with them
+  | { t: "went"; id: string; name: string; realm: number }
   | { t: "honk"; by: string }
   | { t: "rammed"; x: number; z: number }
   | { t: "full" }

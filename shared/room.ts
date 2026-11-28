@@ -12,7 +12,7 @@ import {
 } from "./challenges";
 import {
   type BossView, type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
-  ARROW_RANGE, ARROW_SPEED, Anim, SHOT_GAP, SWING_GAP, cleanName, levelOf,
+  ARROW_RANGE, ARROW_SPEED, Anim, SHOT_GAP, SHOW_MAX, SWING_GAP, cleanName, levelOf,
 } from "./protocol";
 
 // A room is one realm with the people in it: it owns the Murks, the
@@ -42,6 +42,8 @@ interface Player {
   charge: number; // its battery, 0 to 1
   rolling: number; // seconds since he was last seen moving fast enough to ram
   mendIn: number; // seconds until his lantern mends him again
+  showAt: number; // when he last sent a picture of his activity
+  pointAt: number; // when he last pointed at someone's
 }
 
 interface Enemy extends EnemyView {
@@ -153,7 +155,7 @@ export class Room {
     const p: Player = {
       id: profile.id, profile, send,
       x: w.spawn.x + this.rng.range(-2, 2), z: w.spawn.z + 4 + this.rng.range(-1, 1), yaw: Math.PI, anim: 0,
-      hp: maxHpOf(profile), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(), car: "", charge: 1, rolling: 0, mendIn: 0,
+      hp: maxHpOf(profile), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(), car: "", charge: 1, rolling: 0, mendIn: 0, showAt: 0, pointAt: 0,
     };
     profile.realm = this.realm;
     profile.cars ??= [];
@@ -183,6 +185,11 @@ export class Room {
     this.players.delete(id);
     this.hooks.save(p.profile);
     this.broadcast({ t: "leave", id });
+  }
+
+  /** Tell everyone on this level something from outside the room (the hub: someone took the stairs). */
+  notify(msg: ServerMsg, except?: string): void {
+    this.broadcast(msg, except);
   }
 
   private broadcast(msg: ServerMsg, except?: string): void {
@@ -226,6 +233,28 @@ export class Room {
         return this.ride(p, String(msg.car ?? ""));
       case "learn":
         return this.learn(p, String(msg.id));
+      case "show": {
+        // One adventure, shared: what he is doing in a game or a lesson, the others on the level may
+        // watch (Felix, 2026-11-28: "there should be a way for us to all see the same activity so we
+        // could help"). The room only passes the picture on; it must be a small JPEG and not too often.
+        const now = Date.now();
+        const frame = msg.frame === null ? null : typeof msg.frame === "string" && msg.frame.length <= SHOW_MAX && msg.frame.startsWith("data:image/jpeg;base64,") ? msg.frame : undefined;
+        if (frame === undefined || (frame !== null && now - p.showAt < 110)) return;
+        p.showAt = now;
+        const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+        this.broadcast({ t: "show", from: p.id, name: p.profile.name, title: clip(msg.title, 60), frame, caption: clip(msg.caption, 300) }, p.id);
+        return;
+      }
+      case "point": {
+        const to = this.players.get(String(msg.to));
+        const now = Date.now();
+        if (!to || to.id === p.id || now - p.pointAt < 150 || ![msg.x, msg.y].every(Number.isFinite)) return;
+        p.pointAt = now;
+        const unit = (v: number) => Math.min(1, Math.max(0, v));
+        // the one who is playing sees it, and so does everyone watching with them
+        this.broadcast({ t: "point", from: p.id, name: p.profile.name, x: unit(msg.x), y: unit(msg.y) }, p.id);
+        return;
+      }
       case "honk":
         if (p.car) this.broadcast({ t: "honk", by: p.id }, p.id);
         return;
@@ -313,8 +342,10 @@ export class Room {
     s.solved = true;
     s.solvedFor = 0;
     this.changed(s);
+    // One adventure: a lock opened by anyone is opened for everyone on the level, wherever they stand.
+    // (It used to count only for those within a few steps of it.)
     for (const p of this.players.values()) {
-      if (Math.hypot(s.def.x - p.x, s.def.z - p.z) > SITE_RADIUS + 7) continue;
+      const near = Math.hypot(s.def.x - p.x, s.def.z - p.z) <= SITE_RADIUS + 7;
       const first = !p.profile.pages[s.def.key];
       // What was just done is what the card shows, also on a second visit.
       const page = pageFor(s.spec, s.def.subject, this.rng);
@@ -332,8 +363,8 @@ export class Room {
       const fresh = first || !!newEcho;
       const coins = fresh ? 10 : 4;
       p.profile.coins += coins;
-      p.hp = this.maxHp(p);
-      p.send({ t: "page", key: s.def.key, page, first: fresh, coins, unlocked });
+      if (near) p.hp = this.maxHp(p);
+      p.send({ t: "page", key: s.def.key, page, first: fresh, coins, unlocked, near });
       this.touch(p);
       this.hooks.save(p.profile); // a page is never left waiting for the next timed save
     }
@@ -771,7 +802,8 @@ export class Room {
     b.shield = false;
     this.bossEvent("down");
     for (const p of this.players.values()) {
-      if (!this.wantsBoss(p) || Math.hypot(p.x - b.x, p.z - b.z) > 45) continue;
+      // the stairs open for the whole party, whoever struck the last blow and wherever the others were
+      if (p.profile.unlocked > this.realm) continue;
       p.profile.unlocked = this.realm + 1;
       p.profile.coins += 25;
       this.earn(p, 60);
