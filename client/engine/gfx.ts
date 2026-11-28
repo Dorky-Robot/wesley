@@ -236,7 +236,9 @@ export class Gfx {
   clearing(c: Clearing): void {
     this.clearings.push(c);
   }
-  label(text: string, x: number, y: number, z: number, opts: { size?: number; color?: string; bg?: string | null; alpha?: number } = {}): void {
+  private frames = 0;
+  private covered: Array<{ x0: number; x1: number; y0: number; y1: number }> = [];
+    label(text: string, x: number, y: number, z: number, opts: { size?: number; color?: string; bg?: string | null; alpha?: number } = {}): void {
     this.labels.push({ text, x, y, z, size: opts.size ?? 1, color: opts.color ?? "#fff", bg: opts.bg === undefined ? null : opts.bg, alpha: opts.alpha ?? 1 });
   }
 
@@ -285,13 +287,22 @@ export class Gfx {
     g.textBaseline = "middle";
     g.lineJoin = "round";
     const v = new THREE.Vector3();
+    // Words in the world must not be written across the hearts, the coins or the map: on a phone held
+    // upright those cover much of the top, and a price tag over the coin count reads as neither.
+    if (this.frames++ % 20 === 0) {
+      const k = W / innerWidth;
+      this.covered = ["stats", "topright"].map((id) => {
+        const r = document.getElementById(id)?.getBoundingClientRect();
+        return r && r.width ? { x0: (r.left - 8) * k, x1: (r.right + 8) * k, y0: (r.top - 8) * k, y1: (r.bottom + 8) * k } : null;
+      }).filter((r) => r !== null);
+    }
     for (const l of this.labels) {
       v.set(l.x, l.y, l.z).project(this.camera);
       if (v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) continue;
       const sx = (v.x * 0.5 + 0.5) * W;
       const sy = (-v.y * 0.5 + 0.5) * H;
       const px = Math.max(11, l.size * perUnit);
-      g.globalAlpha = l.alpha;
+      g.globalAlpha = this.covered.some((r) => sx > r.x0 && sx < r.x1 && sy > r.y0 && sy < r.y1) ? l.alpha * 0.1 : l.alpha;
       g.font = `800 ${px}px ui-rounded, "SF Pro Rounded", "Trebuchet MS", system-ui, sans-serif`;
       const lines = l.text.split("\n");
       if (l.bg) {
