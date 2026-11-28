@@ -36,6 +36,7 @@
       <div id="compass" hidden><i id="needle"></i><span id="compass-text"></span></div>
       <div id="tools">
         <button id="tool-atlas" title="Atlas (M)"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500z"/><path d="M4 20.500A2.500 2.500 0 0 0 6.500 21H20v-3"/></svg></button>
+        <button id="tool-skills" title="Skills and tech (P)"><svg viewBox="0 0 24 24"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"/></svg><em id="skills-badge" hidden></em></button>
         <button id="tool-invite" title="Invite someone" hidden><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/><path d="M19 7v6M16 10h6"/></svg></button>
         <button id="tool-chat" title="Chat (Enter)"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button>
         <button id="tool-cam" title="Camera"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/></svg></button>
@@ -112,6 +113,13 @@
 
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="skills" class="sheet" hidden>
+    <div class="card trees">
+      <header><h2>What you can learn</h2><button id="skills-close" aria-label="Close">×</button></header>
+      <div id="skills-body"></div>
     </div>
   </div>
 

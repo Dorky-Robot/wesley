@@ -271,6 +271,29 @@ try {
   check("the first page, wherever it is found, tells the story's first beat", /^Ember\s*Ha! The door opened/.test(await page.textContent("#pagecard-story")));
   check("and shows how what he just did is written down", /multiples of n|one value/.test(await page.textContent("#pagecard-formal")));
   check("finding a way across the number maze earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[st.key]);
+
+  // ---- the two trees: a page is a point of tech, a level a point of skill ----
+  {
+    check("the star shows he has something to spend", await until(page, () => !document.getElementById("skills-badge").hidden && Number(document.getElementById("skills-badge").textContent) >= 1, null, 4000));
+    await page.click("#tool-skills");
+    await page.click('#skills-body [data-skill="car.battery"]');
+    check("a thing he can learn says what it does", /drives half again as long/.test(await page.textContent(".node-detail")) && (await page.isVisible("#skill-learn")));
+    await page.click('#skills-body [data-skill="car.ram"]');
+    check("one he cannot learn yet says why", /Learn Fast Charge first/.test(await page.textContent(".node-detail")) && !(await page.isVisible("#skill-learn")));
+    await page.click('#skills-body [data-skill="car.battery"]');
+    await page.click("#skill-learn");
+    check("his first page buys his first tech", await until(page, () => window.__wesley.debug().profile.skills.includes("car.battery") && document.querySelector('[data-skill="car.battery"]').classList.contains("has"), null, 5000));
+    await sleep(400);
+    await shot(page, "4b-trees");
+    const lv = (await dbg(page)).me.level;
+    if (lv >= 2) {
+      await page.click('#skills-body [data-skill="blade.heavy"]');
+      await page.click("#skill-learn");
+      check("and a level buys a skill", await until(page, () => window.__wesley.debug().profile.skills.includes("blade.heavy"), null, 5000));
+    }
+    await page.keyboard.press("Escape");
+    check("the panel closes and the game goes on", !(await dbg(page)).talking && (await page.isHidden("#skills")));
+  }
   if (mazeDoor) check("and opens the door", (await door(st)).shut === false);
 
   // ---- the Lantern Run (a race he steps into) ----

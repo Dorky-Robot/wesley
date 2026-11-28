@@ -5,6 +5,7 @@ import type { Profile } from "../../shared/protocol";
 import type { Subject, WorldDef } from "../../shared/world";
 import { SUBJECT_HEX, SUBJECT_NAME } from "../game/sites";
 import { Invites } from "./invites";
+import { Trees } from "./trees";
 
 // Everything on the screen that is not the world: hearts, the banner, the
 // little map, talking, and the Atlas book.
@@ -45,12 +46,21 @@ export class Hud {
     $("tool-invite").hidden = !admin;
   }
   private invites = new Invites((typing) => this.onTyping(typing));
+  readonly trees = new Trees();
+
+  /** What he has learned and what he could: the number on the star is the points he has not spent. */
+  setTrees(profile: Profile): void {
+    const left = this.trees.set(profile);
+    $("skills-badge").hidden = left === 0;
+    $("skills-badge").textContent = String(left);
+  }
 
   constructor() {
     $("atlas-close").onclick = () => this.closeAtlas();
     $("tool-atlas").onclick = () => this.onAtlas();
     $("car").onclick = () => this.onCar();
     $("tool-invite").onclick = () => this.invites.openPanel();
+    $("tool-skills").onclick = () => (this.trees.open ? this.trees.close() : this.trees.show());
     $("minimap").onclick = () => this.onAtlas();
     $("tool-chat").onclick = () => this.openChat();
     const form = $<HTMLFormElement>("chatform");
@@ -269,7 +279,7 @@ export class Hud {
     return !$("dialog").hidden;
   }
   get busy(): boolean {
-    return this.talking || this.invites.open || !$("atlas").hidden || !$("pagecard").hidden || !$("chatform").hidden;
+    return this.talking || this.invites.open || this.trees.open || !$("atlas").hidden || !$("pagecard").hidden || !$("chatform").hidden;
   }
 
   dialog(who: string, where: string, hue: number, text: string, choices: DialogChoice[]): void {
@@ -300,6 +310,15 @@ export class Hud {
   key(k: string): boolean {
     if (this.invites.open) {
       if (k === "Escape") this.invites.close();
+      return true;
+    }
+    if (this.trees.open) {
+      if (k === "Escape" || k === "p") this.trees.close();
+      return true;
+    }
+    // P for points (K is the bow)
+    if (k === "p" && !this.busy) {
+      this.trees.show();
       return true;
     }
     if (!$("pagecard").hidden) {

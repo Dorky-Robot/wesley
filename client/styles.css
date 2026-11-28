@@ -233,3 +233,34 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   .spread .left, .spread .right { overflow: visible; }
   #me-name { flex: 1; min-width: 0; min-height: 44px; }
 }
+
+/* the two trees: skills from fighting, tech from pages */
+#tools button { position: relative; }
+#skills-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e5484d; color: #fff; font: 800 11px/18px var(--mono); font-style: normal; text-align: center; }
+#skills-badge[hidden] { display: none; }
+.sheet#skills { place-items: center; background: rgba(10, 16, 30, 0.62); backdrop-filter: blur(3px); z-index: 7; }
+.card.trees { width: min(620px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; touch-action: pan-y; }
+.card.trees header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.card.trees h2 { margin: 0; color: var(--gold); }
+#skills-close { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: var(--ink); font-size: 24px; }
+.tree-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 16px; }
+.tree-head h3 { margin: 0; font: 700 18px var(--mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink); }
+.tree-head .pts { font-size: 14px; color: var(--ink-soft); }
+.tree-head .pts.some { color: #9dffb0; }
+.tree-from { margin: 2px 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.branch { display: grid; grid-template-columns: 62px 1fr 14px 1fr 14px 1fr; align-items: center; gap: 4px; margin-bottom: 8px; }
+.branch-name { font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); }
+.branch .link { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); }
+.branch .link.on { background: var(--gold); }
+.node { min-height: 58px; padding: 6px 6px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: var(--ink-soft); display: grid; gap: 2px; align-content: center; text-align: center; }
+.node b { font-size: 13px; line-height: 1.15; }
+.node span { font-size: 11px; font-weight: 700; }
+.node.can { border-color: #9dffb0; color: var(--ink); box-shadow: 0 0 14px rgba(120, 255, 160, 0.25); }
+.node.has { border-color: var(--gold); background: rgba(255, 180, 84, 0.2); color: #ffe2b0; }
+.node.picked { outline: 3px solid #fff; outline-offset: 1px; }
+.node-detail { background: rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 12px 14px; margin: 4px 0 6px; display: grid; gap: 6px; }
+.node-detail b { font-size: 17px; color: var(--gold); }
+.node-detail p { margin: 0; font-size: 15px; line-height: 1.4; font-weight: 600; }
+.node-detail .why { font-size: 14px; font-weight: 700; color: #ffd9d2; }
+.node-detail .done { font-size: 14px; font-weight: 700; color: #9dffb0; }
+.node-detail button { min-height: 48px; border-radius: 12px; background: var(--gold); color: #2b1d08; font-weight: 900; font-size: 16px; }

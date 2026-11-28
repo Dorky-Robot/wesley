@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { type SiteDef, type WorldDef, SITE_RADIUS, generateWorld, heightAt, moveOnWorld, realmName, siteAt } from "../../shared/world";
 import { type EchoSpec, type MirrorsSpec, type MixingSpec, type OrderSpec, type OrderState, type RaceSpec, type StonesState, ECHO, banner, targetPos } from "../../shared/challenges";
-import { type BossView, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, levelOf, volleyAt, xpFor } from "../../shared/protocol";
+import { type BossView, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView, ARROW_RANGE, ARROW_SPEED, Anim, MAX_HP, SHOT_GAP, levelOf, xpFor } from "../../shared/protocol";
+import { lanternOf, skillOf, volleyOf } from "../../shared/skills";
 import type { PageInfo } from "../../shared/challenges";
 import { type Story, beatFor, chapterFor, crewFor, lineFor, storySoFar } from "../../shared/story";
 import { type CarDef, CARS, GARAGE, carOf } from "../../shared/cars";
@@ -89,6 +90,7 @@ export class Game {
     hud.onTyping = (typing) => (input.typing = typing);
     hud.onAtlas = () => this.openAtlas();
     hud.onCar = () => this.toggleCar();
+    hud.trees.onLearn = (id) => this.link?.send({ t: "learn", id });
     this.mini = new MiniHost(audio);
     input.onKey = (k) => this.mini.key(k, true) || hud.key(k);
   }
@@ -343,7 +345,7 @@ export class Game {
         this.fx.burst(this.me.x, this.me.y + 1.5, this.me.z, 0xffe08a, 46, 9);
         this.audio.play("page");
         this.hud.title(`Level ${m.level}`);
-        const gain = m.level === 3 ? "Your bow now looses three arrows at once!" : m.level === 4 || m.level === 8 ? "Your blows land harder!" : m.level % 2 === 1 ? "You gained a heart!" : "Your hearts are full again.";
+        const gain = `A skill point! Tap the star to spend it.${m.level % 2 === 1 ? " And you gained a heart!" : ""}`;
         this.hud.say(gain, true, story.spark);
         return;
       }
@@ -384,6 +386,15 @@ export class Game {
         this.spark(story.garage.bought, true);
         return;
       }
+      case "learned": {
+        const s = skillOf(m.id)!;
+        this.gfx.flash = 0.6;
+        this.audio.play("page");
+        this.hud.title(s.name);
+        this.fx.ring(this.me.x, this.me.y, this.me.z, s.tree === "skill" ? 0xffe08a : 0x9fd8ff, 8);
+        this.fx.burst(this.me.x, this.me.y + 1.5, this.me.z, s.tree === "skill" ? 0xffe08a : 0x9fd8ff, 44, 9);
+        return;
+      }
       case "honk": {
         const o = this.others.get(m.by);
         if (o && Math.hypot(o.x - this.me.x, o.z - this.me.z) < 40) this.audio.play("honk");
@@ -406,6 +417,7 @@ export class Game {
     if (seed) keepProfile(p, seed);
     for (const s of this.sites) s.collected = !!p.pages[s.def.key];
     this.dressGarage();
+    this.hud.setTrees(p);
     this.level?.setGateOpen(!!this.world && p.unlocked > this.world.realm);
   }
 
@@ -911,7 +923,7 @@ export class Game {
       if (target) me.yaw = wantYaw;
       this.link?.send({ t: "move", x: me.x, z: me.z, yaw: me.yaw, anim: Anim.draw });
       this.link?.send({ t: "shoot", x: me.x, z: me.z, yaw: me.yaw });
-      const n = volleyAt(me.level);
+      const n = this.profile ? volleyOf(this.profile) : 1;
       for (let k = 0; k < n; k++) this.addShot(null, me.x, me.z, me.yaw + (k - (n - 1) / 2) * 0.2);
       this.audio.play("bow");
       me.fire = false;
@@ -1232,10 +1244,11 @@ export class Game {
       this.level.hole.radius.value = buf.y * 0.13;
     }
 
+    const lantern = lanternOf(this.profile);
     // light: his lantern, the camp fire, the nearest braziers. And where the Hush has been pushed back.
     const flick = 1 + Math.sin(t * 13) * 0.05 + Math.sin(t * 7.3) * 0.04;
     const fire = new THREE.Color().setRGB(...w.palette.flame, THREE.SRGBColorSpace).getHex();
-    this.gfx.glow({ x: this.me.x, y: this.me.y + 2.4, z: this.me.z, color: 0xffb060, power: 9 * flick, reach: 22 });
+    this.gfx.glow({ x: this.me.x, y: this.me.y + 2.4, z: this.me.z, color: 0xffb060, power: 9 * flick * (lantern > 1 ? 1.25 : 1), reach: 22 * lantern });
     this.gfx.glow({ x: w.spawn.x, y: w.spawn.y + 1.6, z: w.spawn.z, color: fire, power: 9 * flick, reach: 26 });
     for (const f of this.level?.flames ?? []) {
       if (Math.abs(f.x - this.me.x) < 34 && Math.abs(f.z - this.me.z) < 34) this.gfx.glow({ x: f.x, y: this.me.y + 2.6, z: f.z, color: fire, power: 5 * flick, reach: 15 });
@@ -1254,7 +1267,7 @@ export class Game {
         this.gfx.label(has ? `${s.car.name} · yours` : `${s.car.name} · ${price}`, gx, w.spawn.y + 2.5, w.spawn.z + GARAGE.z[i]!, { size: 0.5, color: has ? "#9dffb0" : this.profile!.coins >= s.car.price ? "#ffe08a" : "#b7a688" });
       });
     }
-    this.gfx.clearing({ x: this.me.x, z: this.me.z, r: 13, k: 0.94 });
+    this.gfx.clearing({ x: this.me.x, z: this.me.z, r: 13 * lantern, k: 0.94 });
     for (const o of this.others.values()) this.gfx.clearing({ x: o.x, z: o.z, r: 11, k: 0.9 });
     this.gfx.clearing({ x: w.spawn.x, z: w.spawn.z, r: 26, k: 1 });
     for (const s of this.sites) {

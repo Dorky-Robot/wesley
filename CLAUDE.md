@@ -31,6 +31,10 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   The people it knows by name are in `content/story.json` (`names`): a line may say `{name}`
   and is voiced once for each of them; the others are the crew he races. Who they are to
   him is not written down anywhere, so give them no role that guesses it.
+- **Two trees, and what feeds each is the point** (`shared/skills.ts`). Skills (sword, bow,
+  heart) are bought with levels, so with fighting. Tech (lantern, car) is bought with pages,
+  so with what he works out at a lock. Nothing is handed to him by a level except a heart
+  every second one; he chooses the rest. The room decides what he may learn.
 - **Bento speaks for Spinoza, accurately.** Nothing is good or bad in itself, only for
   someone; everything strives to keep being what it is; understand a thing rather than hate
   it. His question after each Warden has no wrong answer, and every reply takes the answer
