@@ -1,5 +1,5 @@
 {
-  "id": "story-4",
+  "id": "story-5",
   "title": "The Lost Atlas",
   "keeper": "Bento",
   "spark": "Ember",
@@ -21,6 +21,60 @@
     "empty": "Battery's empty! It fills back up while you fight on foot.",
     "lock": "The car waits here. A lock has to be worked by hand.",
     "rival": "Somebody from your crew is waiting at the Lantern Run. Bring your fastest car."
+  },
+  "lessons": {
+    "flow": {
+      "title": "Adding Up Speed",
+      "skill": "The Sum of Speeds",
+      "lines": [
+        "Look at what you just did. Each second, the cart rolled as far as its speed. One step, then three, then two, then one.",
+        "Stand those speeds side by side and count the squares. Seven squares, seven steps. Distance is speed, added up over time.",
+        "Now slice time thinner and thinner. The stack turns into a smooth hill, and the distance is all the space under it. People write that with a tall S, and call it the integral."
+      ],
+      "turn": "Your turn. The cart must roll exactly six steps. Tap the columns until the squares add up to six.",
+      "done": "Six squares, six steps. You can add up speed. Not many people your age can say that."
+    },
+    "mirrors": {
+      "title": "Angle In, Angle Out",
+      "skill": "The Law of Reflection",
+      "lines": [
+        "Light is stubborn. It goes in a straight line until something turns it.",
+        "When it meets a mirror, picture a line standing straight up from the glass. The light comes in on one side of that line and leaves on the other, at exactly the same angle.",
+        "Angle in equals angle out. Every mirror, every time. It is how I aim a lens."
+      ],
+      "turn": "Your turn. Turn the mirror until the beam hits the gem.",
+      "done": "There. You did not guess. You aimed. That is the law of reflection."
+    },
+    "stones": {
+      "title": "Jumps and Rows",
+      "skill": "Multiples",
+      "lines": [
+        "Every stone that held you was a multiple. A multiple is where you land when you take the same jump again and again. Jumps of three land on three, six, nine, twelve.",
+        "Lay them out as rows of dots and you can see it. Three rows of four is twelve. Turn your head, and it is four rows of three. Still twelve."
+      ],
+      "turn": "Your turn. Tap to add rows of five until you have twenty dots.",
+      "done": "Four rows of five is twenty. Now you can see a multiple before you count it."
+    },
+    "mixing": {
+      "title": "Three Colors Make Them All",
+      "skill": "Mixing Colors",
+      "lines": [
+        "Red, yellow and blue. You cannot mix them from anything else, so painters call them the primary colors.",
+        "Mix two of them and something new appears. Red and yellow make orange. Yellow and blue make green. Blue and red make purple."
+      ],
+      "turn": "Your turn. Make green. Tap the two paints that mix into it.",
+      "done": "Yellow and blue. Every leaf in every painting starts that way."
+    },
+    "race": {
+      "title": "Adding in a Hurry",
+      "skill": "Multiplying",
+      "lines": [
+        "You were multiplying at full speed back there. Multiplying is only adding in a hurry.",
+        "Three times four means four, and four more, and four more. Three jumps of four along the line, and you land on twelve."
+      ],
+      "turn": "Your turn. Two times five. Tap to jump five at a time, and stop on the answer.",
+      "done": "Two jumps of five is ten. Fast and right. That wins races."
+    }
   },
   "chapters": [
     {

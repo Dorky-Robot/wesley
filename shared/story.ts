@@ -27,6 +27,18 @@ export interface Warden {
   ponder: { ask: string; choices: Array<{ say: string; reply: string }> };
 }
 
+export interface Lesson {
+  title: string;
+  /** what he is said to have mastered at the end */
+  skill: string;
+  /** told one at a time, each with a moving picture */
+  lines: string[];
+  /** what he is asked to do himself */
+  turn: string;
+  /** said when he has done it */
+  done: string;
+}
+
 export interface Chapter {
   title: string;
   arrive: string[]; // told by the fire the first time he lands
@@ -50,6 +62,12 @@ export interface Story {
   friend: string;
   /** what is said around the garage and his cars */
   garage: { keeper: string; hint: string; bought: string; empty: string; lock: string; rival: string };
+  /**
+   * What the keeper teaches the first time a kind of lock opens: a short cut scene that says the idea
+   * more fully, and ends with something he has to do himself (Felix, 2026-11-28: "a mini lecture, but
+   * deguised as a video game skills he needs to master to keep moving forward"). By kind of lock.
+   */
+  lessons: Record<string, Lesson>;
   chapters: Chapter[]; // one per island, from the first
   beyond: Chapter; // every island after the written ones
 }
@@ -105,6 +123,7 @@ function writtenLines(story: Story): Array<{ who: string; text: string }> {
   const out: Array<{ who: string; text: string }> = [];
   out.push({ who: story.keeper, text: story.garage.keeper });
   for (const text of [story.garage.hint, story.garage.bought, story.garage.empty, story.garage.lock, story.garage.rival]) out.push({ who: story.spark, text });
+  for (const l of Object.values(story.lessons)) for (const text of [...l.lines, l.turn, l.done]) out.push({ who: story.keeper, text });
   for (const ch of [...story.chapters, story.beyond]) {
     for (const text of ch.arrive) out.push({ who: story.keeper, text });
     for (const text of ch.beats) out.push({ who: story.spark, text });
@@ -137,6 +156,10 @@ export function validateStory(story: Story, pagesPerIsland: number, pagesToLeave
   if (!Array.isArray(story.names) || story.names.length < 1 || story.names.some((n) => !/^\p{L}{2,12}$/u.test(n)) || !story.friend) errs.push("names: one plain word each, and a word for everyone else");
   const g = story.garage;
   for (const k of ["keeper", "hint", "bought", "empty", "lock", "rival"] as const) if (typeof g?.[k] !== "string" || !g[k].trim() || g[k].length > 280) errs.push(`garage: ${k}`);
+  for (const [kind, l] of Object.entries(story.lessons ?? {})) {
+    if (!l.title || !l.skill || !Array.isArray(l.lines) || l.lines.length < 1 || l.lines.length > 4) errs.push(`lesson ${kind}: a title, a skill and 1 to 4 lines`);
+    for (const text of [...(l.lines ?? []), l.turn, l.done]) if (typeof text !== "string" || !text.trim() || text.length > 280) errs.push(`lesson ${kind}: a line is empty or over 280 characters`);
+  }
   // the only blank a line may leave is {name}
   for (const l of writtenLines(story)) if (/[{}]/.test(l.text.replaceAll("{name}", ""))) errs.push(`a line has a blank that is not {name}: ${l.text.slice(0, 40)}`);
   story.chapters.forEach((ch, i) => check(ch, `chapter ${i + 1}`));
