@@ -4,6 +4,7 @@ import { level } from "../../shared/curriculum";
 import type { Profile } from "../../shared/protocol";
 import type { Subject, WorldDef } from "../../shared/world";
 import { SUBJECT_HEX, SUBJECT_NAME } from "../game/sites";
+import { Invites } from "./invites";
 
 // Everything on the screen that is not the world: hearts, the banner, the
 // little map, talking, and the Atlas book.
@@ -39,6 +40,9 @@ export class Hud {
   onTyping: (typing: boolean) => void = () => {};
   onAtlas: () => void = () => {};
   onCar: () => void = () => {};
+  /** set once the server has said this player may invite people */
+  admin = false;
+  private invites = new Invites((typing) => this.onTyping(typing));
 
   constructor() {
     $("atlas-close").onclick = () => this.closeAtlas();
@@ -291,6 +295,10 @@ export class Hud {
 
   /** Returns true when the key was for a dialog, the page card or the Atlas. */
   key(k: string): boolean {
+    if (this.invites.open) {
+      if (k === "Escape" || k === "Enter") this.invites.close();
+      return true;
+    }
     if (!$("pagecard").hidden) {
       if (k === "Enter" || k === " " || k === "e" || k === "Escape") $("pagecard").hidden = true;
       return true;
@@ -490,6 +498,8 @@ export class Hud {
       skills.appendChild(row);
     }
 
+    $("people").hidden = !this.admin;
+    if (this.admin) void this.invites.refresh();
     const name = $<HTMLInputElement>("me-name");
     name.value = profile.name;
     let hue = profile.hue;
@@ -514,6 +524,7 @@ export class Hud {
     }
   }
   closeAtlas(): void {
+    this.invites.close();
     $("atlas").hidden = true;
     this.onTyping(false);
   }

@@ -108,8 +108,28 @@
             <div id="me-hues"></div>
             <button id="me-install" hidden>Install as an app</button>
           </div>
+          <div id="people" hidden>
+            <h3>Who can play</h3>
+            <div id="people-list"></div>
+            <form id="people-new" autocomplete="off">
+              <input id="people-name" maxlength="16" placeholder="A first name" aria-label="Name of the person to invite" enterkeyhint="done">
+              <button class="primary">Invite</button>
+            </form>
+            <p class="small" id="people-note" hidden></p>
+          </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="qr" class="sheet" hidden>
+    <div class="card qr">
+      <h2 id="qr-name"></h2>
+      <canvas id="qr-code"></canvas>
+      <p>Point their phone or tablet camera at this. It opens the game, signed in as them.</p>
+      <p class="small" id="qr-link"></p>
+      <p class="small">Only show it to them: whoever scans it plays as them.</p>
+      <div class="row"><button id="qr-copy">Copy the link</button><button id="qr-close" class="primary">Done</button></div>
     </div>
   </div>
 
