@@ -82,7 +82,7 @@ const FinalShader = {
       // the Hush: no color, less light, and a slow mist
       float lum = dot(col, vec3(0.3, 0.55, 0.15));
       float mist = noise(w * 0.07 + vec2(uTime * 0.05, -uTime * 0.03)) * 0.6 + noise(w * 0.19 - uTime * 0.07) * 0.4;
-      vec3 hushed = mix(vec3(lum) * uHush * 2.4, uHush * 0.42, mist * 0.3);
+      vec3 hushed = mix(vec3(lum) * uHush * 4.2 + uHush * 0.05, uHush * 0.5, mist * 0.22);
       col = mix(hushed, col * 1.12, clear);
 
       // a little warmth in the lights, a little blue in the dark
@@ -100,8 +100,8 @@ export class Gfx {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 400);
-  readonly moon = new THREE.DirectionalLight(0x9db8ff, 1.15);
-  readonly hemi = new THREE.HemisphereLight(0x8fa6e8, 0x2a3350, 0.5);
+  readonly moon = new THREE.DirectionalLight(0x9db8ff, 1.3);
+  readonly hemi = new THREE.HemisphereLight(0x8fa6e8, 0x2a3350, 0.8);
   readonly high: boolean;
   /** how many world units fit down the screen */
   viewHeight = 26;
@@ -170,11 +170,11 @@ export class Gfx {
   }
 
   setPalette(p: Palette): void {
-    const night = rgb(p.skyTop).multiplyScalar(0.1).add(new THREE.Color(0.012, 0.018, 0.04));
-    this.scene.background = night;
+    this.scene.background = rgb(p.dark);
     this.scene.fog = null;
-    this.hemi.groundColor.copy(rgb(p.grass)).multiplyScalar(0.22);
-    (this.final.uniforms.uHush!.value as THREE.Color).copy(rgb(p.skyHorizon)).multiplyScalar(0.3).lerp(new THREE.Color(0.2, 0.23, 0.32), 0.8);
+    this.hemi.color.copy(rgb(p.trim)).lerp(new THREE.Color(0.55, 0.62, 0.9), 0.6);
+    this.hemi.groundColor.copy(rgb(p.floor)).multiplyScalar(0.25);
+    (this.final.uniforms.uHush!.value as THREE.Color).copy(rgb(p.hush));
   }
 
   resize(): void {
