@@ -166,7 +166,7 @@ export function mergeProfiles(a: Profile, b: Profile): Profile {
     xp: Math.max(a.xp ?? 0, b.xp ?? 0),
     // a car bought on either copy is his; coins take the larger pile, so a car is never paid for twice
     cars: [...new Set([...carsOf(a), ...carsOf(b)])],
-    // what was learned on either copy stays learned; the room refuses to count a point twice when it is spent
+    // what was learned on either copy is kept here; the room then drops whatever his points do not pay for (`settle`)
     skills: [...new Set([...listOf(a.skills), ...listOf(b.skills)])],
     car: [newer.car, a.car, b.car].find((c) => typeof c === "string" && c) ?? "",
   };

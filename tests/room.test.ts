@@ -381,6 +381,18 @@ describe("the two trees", () => {
     expect(w.profile.skills.slice(3)).toEqual(["car.battery", "car.charge"]);
   });
 
+  it("never leave him holding more than his points pay for, however two copies were merged", async () => {
+    const { xpFor, mergeProfiles, newProfile } = await import("../shared/protocol");
+    const a = { ...newProfile("wes", "wes"), xp: xpFor(2), skills: ["blade.heavy"] };
+    const b = { ...newProfile("wes", "wes"), xp: xpFor(2), skills: ["bow.three", "blade.wide", "nonsense"] };
+    const merged = mergeProfiles(a, b);
+    expect(merged.skills.length).toBe(4);
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    room.join(merged, () => {});
+    // one level, one point: the first thing learned stays, and nothing that needed what was dropped
+    expect(merged.skills).toEqual(["blade.heavy"]);
+  });
+
   it("change what his sword and his arrows do", () => {
     const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
     const w = seat(room, "wes");

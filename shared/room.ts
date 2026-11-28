@@ -1,7 +1,7 @@
 import { Rng } from "./rng";
 import { type WorldDef, type SiteDef, ROOM_HALF, SITE_RADIUS, generateWorld, moveOnWorld, walkable } from "./world";
 import { CAR, carOf } from "./cars";
-import { blowOf, chargeOf, maxHpOf, mendOf, pierceOf, pullOf, ramOf, rangeOf, safeOf, skillOf, sweepOf, volleyOf, whyNot } from "./skills";
+import { blowOf, chargeOf, maxHpOf, mendOf, pierceOf, pullOf, ramOf, rangeOf, safeOf, settle, skillOf, sweepOf, volleyOf, whyNot } from "./skills";
 import { type Pick, mathAsk, mathPick, record } from "./curriculum";
 import type { Pack } from "./content";
 import {
@@ -157,7 +157,7 @@ export class Room {
     };
     profile.realm = this.realm;
     profile.cars ??= [];
-    profile.skills ??= [];
+    settle(profile);
     profile.car ??= "";
     this.players.set(p.id, p);
     this.wakeSites(p);

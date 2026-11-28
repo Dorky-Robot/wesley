@@ -87,6 +87,24 @@ export function whyNot(p: Profile, id: string): string | null {
   return null;
 }
 
+/**
+ * Keep only what his points really pay for, in the order he learned it. Two copies of one player
+ * (a tablet with no connection, and home) can each spend the same points on different things; merged,
+ * he would hold both. The room calls this when he comes in, so he is never ahead of his points.
+ */
+export function settle(p: Profile): void {
+  const kept: string[] = [];
+  const spent: Record<Tree, number> = { skill: 0, tech: 0 };
+  for (const id of learned(p)) {
+    const s = skillOf(id);
+    if (!s || kept.includes(id) || (s.needs && !kept.includes(s.needs))) continue;
+    if (spent[s.tree] + s.cost > points({ ...p, skills: [] }, s.tree).earned) continue;
+    spent[s.tree] += s.cost;
+    kept.push(id);
+  }
+  p.skills = kept;
+}
+
 // ---- what the things he has learned do, asked by the room and the game ----
 
 export const blowOf = (p: Profile): number => 1 + (has(p, "blade.heavy") ? 1 : 0) + (has(p, "blade.giant") ? 1 : 0);
