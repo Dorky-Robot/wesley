@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Profile, cleanName, newProfile } from "../shared/protocol";
 
@@ -103,6 +103,23 @@ export class Store {
     const next = { ...inv, revoked: off };
     this.write("invites", inv.token, next);
     return next;
+  }
+
+  /**
+   * Delete a link for good: the link, every device signed in by it, and the player's progress, unless
+   * another link still stands for the same player. Only a link that is already off can be deleted, so
+   * it always takes two steps and the first one can be undone.
+   */
+  remove(token: string): Invite | null {
+    const inv = this.anyInvite(token);
+    if (!inv || !inv.revoked) return null;
+    for (const f of readdirSync(join(this.dir, "sessions"))) {
+      if (!f.endsWith(".json")) continue;
+      if (this.read<{ invite: string }>("sessions", f.slice(0, -5))?.invite === inv.token) rmSync(join(this.dir, "sessions", f), { force: true });
+    }
+    rmSync(join(this.dir, "invites", `${inv.token}.json`), { force: true });
+    if (!this.invites().some((i) => i.player === inv.player) && /^[A-Za-z0-9_-]{1,80}$/.test(inv.player)) rmSync(join(this.dir, "players", `${inv.player}.json`), { force: true });
+    return inv;
   }
 
   /** The name a link is listed under. The player's own name is their profile's; `saveProfile` keeps the two the same. */

@@ -6,6 +6,7 @@ import { cleanName } from "../shared/protocol";
 //   wesley-admin invite "Cousin Max"     make a link for one person
 //   wesley-admin list                    who has a link
 //   wesley-admin revoke "Cousin Max"     turn a link off and sign its devices out
+//   wesley-admin delete "Cousin Max"     erase a link that is off, with its player's progress, for good
 //   wesley-admin admin "Dad"             let Dad invite people from inside the game, by QR code
 //   wesley-admin admin "Dad" off         and stop letting him
 //   wesley-admin rename "Dad" "Uncle Felix"   call someone by another name (while they are not playing:
@@ -27,6 +28,11 @@ if (cmd === "invite" && arg) {
 } else if (cmd === "revoke" && arg) {
   const hit = store.revoke(arg);
   console.log(hit.length ? `turned off: ${hit.map((i) => i.name).join(", ")}` : "no link matches");
+} else if (cmd === "delete" && arg) {
+  const off = store.invites().filter((i) => i.revoked && i.name.toLowerCase() === arg.toLowerCase());
+  const live = store.invites().some((i) => !i.revoked && i.name.toLowerCase() === arg.toLowerCase());
+  for (const inv of off) store.remove(inv.token);
+  console.log(off.length ? `deleted for good: ${off.map((i) => i.name).join(", ")}` : live ? "that link is on: revoke it first, then delete it" : "no link by that name");
 } else if (cmd === "admin" && arg) {
   const off = / off$/i.test(arg);
   const hit = store.setAdmin(arg.replace(/ off$/i, "").trim(), !off);
@@ -47,6 +53,6 @@ if (cmd === "invite" && arg) {
     for (const [skill, r] of Object.entries(p.mastery).sort()) console.log(`  ${skill.padEnd(20)} right ${r.right}  wrong ${r.wrong}  streak ${r.streak}`);
   }
 } else {
-  console.log('usage: wesley-admin invite "<name>" | list | revoke "<name or link start>" | admin "<name>" [off] | rename "<name>" "<new name>" | progress "<name>"');
+  console.log('usage: wesley-admin invite "<name>" | list | revoke "<name or link start>" | delete "<name>" | admin "<name>" [off] | rename "<name>" "<new name>" | progress "<name>"');
   process.exitCode = 2;
 }

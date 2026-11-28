@@ -72,7 +72,7 @@ export class Invites {
 
   /**
    * Everyone who has a link. Each can be shown as a code again (a new tablet), renamed, or turned off;
-   * a link that is off is kept, with its player's progress, and can be turned back on.
+   * a link that is off is kept, with its player's progress, and can be turned back on or deleted for good.
    */
   async refresh(): Promise<void> {
     const list = $("people-list");
@@ -121,7 +121,7 @@ export class Invites {
       who.append(text("b", p.name), text("span", about));
       const acts = document.createElement("div");
       acts.className = "acts";
-      if (p.off) acts.append(button("Turn back on", () => void this.change(p, { off: false })));
+      if (p.off) acts.append(button("Turn back on", () => void this.change(p, { off: false })), button("Delete", confirmGone));
       else {
         acts.append(button("Show code", () => this.show(p.name, p.token)), button("Rename", rename));
         // nobody turns off the link they came in by
@@ -166,11 +166,21 @@ export class Invites {
       );
       row.replaceChildren(ask);
     };
+    const confirmGone = () => {
+      const ask = document.createElement("div");
+      ask.className = "ask";
+      ask.append(
+        text("p", `Delete ${p.name} for good? Their link, pages, coins and cars are erased. This cannot be undone.`),
+        button("Delete for good", () => void this.change(p, { gone: true }), "danger"),
+        button("Keep", plain),
+      );
+      row.replaceChildren(ask);
+    };
     plain();
     return row;
   }
 
-  private async change(p: Person, what: { name?: string; off?: boolean }): Promise<void> {
+  private async change(p: Person, what: { name?: string; off?: boolean; gone?: boolean }): Promise<void> {
     try {
       const res = await fetch(`/api/invites/${p.token}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(what) });
       const body = (await res.json().catch(() => ({}))) as { error?: string };

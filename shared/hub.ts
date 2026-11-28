@@ -90,6 +90,11 @@ export class Hub {
     return session;
   }
 
+  /** End someone's game from this side, if they are playing: used when their link is deleted. */
+  drop(playerId: string): void {
+    this.sessions.get(playerId)?.close();
+  }
+
   /** The freshest copy of someone's progress, if they are playing right now. */
   profileOf(playerId: string): Profile | null {
     return this.sessions.get(playerId)?.profile ?? null;

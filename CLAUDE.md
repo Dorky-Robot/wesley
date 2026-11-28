@@ -51,7 +51,8 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   made on the box with `wesley-admin invite`, or inside the game by someone whose own link
   was marked `wesley-admin admin "<name>"`: a gold button in their tool row lists who can play
   and shows any link as a QR code to scan; there they also rename people and turn a link off
-  or back on (off keeps the progress; nobody can turn off their own). Anyone changes their own
+  or back on (off keeps the progress; nobody can turn off their own), and delete for good one
+  that is already off (that erases the player's progress; it takes those two steps on purpose). Anyone changes their own
   name at the top of the Atlas. That mark lives on the link on the box, never in the profile, which
   comes back from the browser. Camera and microphone start off. Do not add anything that
   lets a stranger reach him, and do not give a child admin rights.

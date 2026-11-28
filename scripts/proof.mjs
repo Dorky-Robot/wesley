@@ -701,6 +701,21 @@ try {
     const kidTries = await page.evaluate(() => fetch("/api/invites/aaaaaaaaaaaaaaaaaaaaaaaa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: true }) }).then((r) => r.status));
     check("a player without admin rights can turn nothing off", kidTries === 403, `status ${kidTries}`);
 
+    // ---- deleting someone for good: only a link that is already off ----
+    const liveDelete = await dad.evaluate(() => fetch("/api/invites").then((r) => r.json()).then((d) => fetch(`/api/invites/${d.people.find((p) => p.name === "Avery").token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gone: true }) })).then((r) => r.status));
+    check("a link that is on cannot be deleted, and has no button for it", liveDelete === 400 && (await rowOf("Avery").getByText("Delete").count()) === 0, `status ${liveDelete}`);
+    await rowOf("Avery").getByText("Turn off").tap();
+    await rowOf("Avery").getByText("Turn it off").tap();
+    await until(dad, () => !!document.querySelector('#people-list .person.off[data-name="Avery"]'), null, 5000);
+    await rowOf("Avery").getByText("Delete", { exact: true }).tap();
+    check("deleting asks first, and says it cannot be undone", /Delete Avery for good\? .*erased.*cannot be undone/.test(await rowOf("Avery").textContent()));
+    await shot(dad, "17a-delete");
+    await rowOf("Avery").getByText("Delete for good").tap();
+    check("then she is gone from the list", await until(dad, () => !document.querySelector('#people-list .person[data-name="Avery"]') && !!document.querySelector('#people-list .person[data-name="Wesley"]'), null, 5000));
+    const gone = await avery.evaluate(() => fetch("/api/me").then((r) => r.status));
+    const left = fs.readdirSync(`${s.data}/players`).map((f) => JSON.parse(fs.readFileSync(`${s.data}/players/${f}`, "utf8")).name);
+    check("and from the box: her link, her device and her progress", gone === 401 && !left.includes("Avery") && left.includes("Wesley"), `status ${gone}; kept ${left.join(", ")}`);
+
     // ---- anyone can change their own name, at the top of the Atlas ----
     await dad.tap("#invite-close");
     await dad.tap("#tool-atlas");

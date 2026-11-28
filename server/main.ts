@@ -195,7 +195,16 @@ const server = createServer(async (req, res) => {
         if (req.method !== "POST") return json(405, {});
         const inv = store.anyInvite(one[1]!);
         if (!inv) return json(404, { error: "That link is gone." });
-        const body = (await readJson(req, 2000)) as { name?: unknown; off?: unknown };
+        const body = (await readJson(req, 2000)) as { name?: unknown; off?: unknown; gone?: unknown };
+        if (body?.gone === true) {
+          // for good, so only what is already off, and never the link the asker came in by
+          if (inv.token === asker.token) return json(400, { error: "You cannot delete your own link." });
+          if (!inv.revoked) return json(400, { error: "Turn the link off first. Then it can be deleted." });
+          hub.drop(inv.player); // a game still winding down would write the progress back
+          store.remove(inv.token);
+          console.log(`invite: ${asker.name} deleted ${inv.name}`);
+          return json(200, { ok: true });
+        }
         if (body?.name !== undefined) {
           const name = nameOf(body.name);
           if (!name) return json(400, { error: "A name needs at least one letter." });
