@@ -36,6 +36,7 @@
       <div id="compass" hidden><i id="needle"></i><span id="compass-text"></span></div>
       <div id="tools">
         <button id="tool-atlas" title="Atlas (M)"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500z"/><path d="M4 20.500A2.500 2.500 0 0 0 6.500 21H20v-3"/></svg></button>
+        <button id="tool-invite" title="Invite someone" hidden><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/><path d="M19 7v6M16 10h6"/></svg></button>
         <button id="tool-chat" title="Chat (Enter)"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button>
         <button id="tool-cam" title="Camera"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/></svg></button>
         <button id="tool-mic" title="Microphone"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -108,17 +109,22 @@
             <div id="me-hues"></div>
             <button id="me-install" hidden>Install as an app</button>
           </div>
-          <div id="people" hidden>
-            <h3>Who can play</h3>
-            <div id="people-list"></div>
-            <form id="people-new" autocomplete="off">
-              <input id="people-name" maxlength="16" placeholder="A first name" aria-label="Name of the person to invite" enterkeyhint="done">
-              <button class="primary">Invite</button>
-            </form>
-            <p class="small" id="people-note" hidden></p>
-          </div>
+
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="invite" class="sheet" hidden>
+    <div class="card people">
+      <header><h2>Invite someone</h2><button id="invite-close" aria-label="Close">×</button></header>
+      <form id="people-new" autocomplete="off">
+        <input id="people-name" maxlength="16" placeholder="Their first name" aria-label="Name of the person to invite" enterkeyhint="done">
+        <button class="primary">Make a code</button>
+      </form>
+      <p class="small" id="people-note" hidden></p>
+      <h3>Who can play now</h3>
+      <div id="people-list"></div>
     </div>
   </div>
 

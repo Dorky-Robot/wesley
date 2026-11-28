@@ -41,23 +41,37 @@ export class Invites {
       void this.invite(name.value);
     };
     $("qr-close").onclick = () => this.close();
+    $("invite-close").onclick = () => this.close();
     $("qr-copy").onclick = () => {
       void navigator.clipboard?.writeText(this.shown).then(() => ($("qr-copy").textContent = "Copied"), () => {});
     };
   }
 
   get open(): boolean {
-    return !$("qr").hidden;
+    return !$("qr").hidden || !$("invite").hidden;
   }
 
+  /** The panel behind the invite button: a name to invite, and everyone who already has a link. */
+  openPanel(): void {
+    $("invite").hidden = false;
+    void this.refresh();
+  }
+
+  /** Closes the code if one is showing; otherwise the panel. */
   close(): void {
-    $("qr").hidden = true;
-    this.shown = "";
+    if (!$("qr").hidden) {
+      $("qr").hidden = true;
+      this.shown = "";
+    } else {
+      // a name box that vanishes while it has the keyboard may never say it lost it: say so for it
+      $<HTMLInputElement>("people-name").blur();
+      this.onTyping(false);
+      $("invite").hidden = true;
+    }
   }
 
   /** Everyone who has a link, each with a button that shows their code again (for a new tablet, say). */
   async refresh(): Promise<void> {
-    $("people").hidden = false;
     const list = $("people-list");
     try {
       const res = await fetch("/api/invites", { cache: "no-store", credentials: "same-origin" });

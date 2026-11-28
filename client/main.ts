@@ -96,7 +96,7 @@ async function boot(): Promise<void> {
   }
   const player = who;
   // inviting people needs the server, and the server's word that this player may
-  hud.admin = online && !!me?.admin;
+  hud.setAdmin(online && !!me?.admin);
   // it is his game: the cover says so, for him and for each of the people it knows by name
   const known = knownName(storyJson as Story, player.profile.name);
   if (known) document.querySelector("#cover h1")!.textContent = `${known}'s Lost Atlas`;

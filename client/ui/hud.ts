@@ -40,14 +40,17 @@ export class Hud {
   onTyping: (typing: boolean) => void = () => {};
   onAtlas: () => void = () => {};
   onCar: () => void = () => {};
-  /** set once the server has said this player may invite people */
-  admin = false;
+  /** Called once the server has said this player may invite people: only then is there a button for it. */
+  setAdmin(admin: boolean): void {
+    $("tool-invite").hidden = !admin;
+  }
   private invites = new Invites((typing) => this.onTyping(typing));
 
   constructor() {
     $("atlas-close").onclick = () => this.closeAtlas();
     $("tool-atlas").onclick = () => this.onAtlas();
     $("car").onclick = () => this.onCar();
+    $("tool-invite").onclick = () => this.invites.openPanel();
     $("minimap").onclick = () => this.onAtlas();
     $("tool-chat").onclick = () => this.openChat();
     const form = $<HTMLFormElement>("chatform");
@@ -266,7 +269,7 @@ export class Hud {
     return !$("dialog").hidden;
   }
   get busy(): boolean {
-    return this.talking || !$("atlas").hidden || !$("pagecard").hidden || !$("chatform").hidden;
+    return this.talking || this.invites.open || !$("atlas").hidden || !$("pagecard").hidden || !$("chatform").hidden;
   }
 
   dialog(who: string, where: string, hue: number, text: string, choices: DialogChoice[]): void {
@@ -296,7 +299,7 @@ export class Hud {
   /** Returns true when the key was for a dialog, the page card or the Atlas. */
   key(k: string): boolean {
     if (this.invites.open) {
-      if (k === "Escape" || k === "Enter") this.invites.close();
+      if (k === "Escape") this.invites.close();
       return true;
     }
     if (!$("pagecard").hidden) {
@@ -498,8 +501,6 @@ export class Hud {
       skills.appendChild(row);
     }
 
-    $("people").hidden = !this.admin;
-    if (this.admin) void this.invites.refresh();
     const name = $<HTMLInputElement>("me-name");
     name.value = profile.name;
     let hue = profile.hue;
@@ -524,7 +525,6 @@ export class Hud {
     }
   }
   closeAtlas(): void {
-    this.invites.close();
     $("atlas").hidden = true;
     this.onTyping(false);
   }
