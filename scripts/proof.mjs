@@ -176,6 +176,31 @@ try {
     check("the opening film is there, and the server will send a part of it when asked", whole.status === 200 && whole.headers.get("content-type") === "video/mp4" && Number(whole.headers.get("content-length")) > 200_000 && piece.status === 206 && got === 100 && /^bytes 0-99\//.test(piece.headers.get("content-range") ?? ""), `${whole.headers.get("content-length")} bytes; a part: ${piece.status}, ${got} bytes`);
   }
 
+  // ---- Rustwater's workbench: a scene made in Blender, drawn by the game, that hands itself to him ----
+  {
+    const rw = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const rp = await rw.newPage();
+    const faults = [];
+    rp.on("pageerror", (e) => faults.push(String(e)));
+    rp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
+    await rp.goto(`${s.url}/rustwater/?play`);
+    const up = await until(rp, () => window.__rustwater && window.__rustwater.state().phase === "play", null, 20000);
+    check("Rustwater's workbench loads from the scene Blender wrote, paintings and all", up && faults.length === 0, faults.join("; ").slice(0, 200));
+    if (up) {
+      await sleep(1600); // the black bars slide away
+      const at = await rp.evaluate(() => window.__rustwater.state().small);
+      const r = 40;
+      await rp.mouse.move(at.x + r, at.y);
+      await rp.mouse.down();
+      for (let k = 0; k <= 124; k++) await rp.mouse.move(at.x + r * Math.cos((k / 40) * 2 * Math.PI), at.y + r * Math.sin((k / 40) * 2 * Math.PI));
+      await rp.mouse.up();
+      const lifted = await until(rp, () => window.__rustwater.state().phase === "done", null, 8000);
+      const st = await rp.evaluate(() => window.__rustwater.state());
+      check("three turns of the small gear bring the chalk marks together, and the wrench lifts", lifted && st.wrench > 0.15, `turned ${(st.turned / (2 * Math.PI)).toFixed(2)} times, wrench up ${st.wrench.toFixed(2)}`);
+    }
+    await rw.close();
+  }
+
   // ---- the story has voices, made ahead of time ----
   const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
   const key = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0") + text.length.toString(16); };
