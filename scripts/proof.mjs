@@ -884,8 +884,19 @@ try {
       await page.keyboard.press("1");
     };
     await stairs();
-    await until(page, () => window.__wesley.debug().world.realm === 1, null, 15000);
-    check("when he takes the stairs, the friend is offered the way after him", await until(max, () => !document.getElementById("follow").hidden && /Go with Wesley/.test(document.getElementById("follow").textContent), null, 6000));
+    let down = await until(page, () => window.__wesley.debug().world.realm === 1, null, 15000);
+    // The walk to the stairs is taken in steps and gives up if something stands in the way (on 11-29 it
+    // failed three ships out of four, every wait after it running out). He tries once more, as he would,
+    // and if he is still upstairs the step says where he stood, so the next failure explains itself.
+    if (!down) {
+      await stairs();
+      down = await until(page, () => window.__wesley.debug().world.realm === 1, null, 15000);
+    }
+    const stood = await page.evaluate(() => {
+      const d = window.__wesley.debug(), g = d.world.gate, me = window.__wesley.me;
+      return `level ${d.world.realm}, ${g ? Math.hypot(me.x - g.x, me.z - g.z).toFixed(1) : "?"} from the stairs, talking ${!!d.talking}, lesson ${!!d.lesson}, cut scene ${!!d.cine}, button ${document.getElementById("act").hidden ? "hidden" : "shown"}`;
+    }).catch((e) => String(e));
+    check("when he takes the stairs, the friend is offered the way after him", down && await until(max, () => !document.getElementById("follow").hidden && /Go with Wesley/.test(document.getElementById("follow").textContent), null, 6000), stood);
     await max.tap("#follow");
     const followed = await until(max, () => window.__wesley.debug().world?.realm === 1, null, 15000);
     const guest = await max.evaluate(() => window.__wesley.debug().profile.unlocked);
