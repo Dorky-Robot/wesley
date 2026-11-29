@@ -218,7 +218,10 @@ try {
         for (const stop = Date.now() + ms; Date.now() < stop; ) {
           // (the last few steps to a doorway are taken as the page changes under him: that is arriving)
           const at = await yp.evaluate(() => window.__yard?.state()).catch(() => null);
-          if (!at || at.leaving) return true;
+          if (!at || at.leaving) {
+            for (const k of Object.keys(want)) if (want[k]) await yp.keyboard.up(k); // or the keys stay down on the next page
+            return true;
+          }
           const dx = x - at.x, dy = y - at.y;
           const now = { ArrowLeft: dx < -14, ArrowRight: dx > 14, ArrowUp: dy < -14, ArrowDown: dy > 14 };
           for (const k of Object.keys(now)) if (now[k] !== want[k]) await (now[k] ? yp.keyboard.down(k) : yp.keyboard.up(k));
