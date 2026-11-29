@@ -216,7 +216,9 @@ try {
       const steer = async (x, y, ms = 9000) => {
         const want = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false };
         for (const stop = Date.now() + ms; Date.now() < stop; ) {
-          const at = await yp.evaluate(() => window.__yard.state());
+          // (the last few steps to a doorway are taken as the page changes under him: that is arriving)
+          const at = await yp.evaluate(() => window.__yard?.state()).catch(() => null);
+          if (!at || at.leaving) return true;
           const dx = x - at.x, dy = y - at.y;
           const now = { ArrowLeft: dx < -14, ArrowRight: dx > 14, ArrowUp: dy < -14, ArrowDown: dy > 14 };
           for (const k of Object.keys(now)) if (now[k] !== want[k]) await (now[k] ? yp.keyboard.down(k) : yp.keyboard.up(k));
@@ -253,8 +255,8 @@ try {
       // round the buggy to the workshop: across the yard and into the doorway
       const door = (await yp.evaluate(() => window.__yard.doors())).find((d) => d.to === "/rustwater/");
       await steer(700 * K, 330 * K);
-      await steer(896, 372);
-      await steer(door.x, 372);
+      await steer(1050, 345);
+      await steer(door.x, 340);
       await steer(door.x, door.y, 6000);
       const through = await yp.waitForURL((u) => u.pathname === "/rustwater/", { timeout: 15000 }).then(() => true, () => false);
       check("walking into the workshop doorway opens the nearer view, the bench", through);
