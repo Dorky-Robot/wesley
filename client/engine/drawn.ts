@@ -33,7 +33,10 @@ export const lookOf = (tier: number): THREE.Vector4 => new THREE.Vector4(...LOOK
 /** The last pass over every frame: it turns what was drawn into a drawing. `reach` is how big a brush dab is, in dots. */
 export function drawnShader(reach: number): THREE.ShaderMaterialParameters {
   return {
-    defines: { REACH: reach },
+    // BRUSH is whether the brush is in use at all. A graphics chip may run both sides of an "if", so a brush
+    // that is merely skipped is still paid for on every dot: four patches of the picture read for nothing.
+    // (On 11-29 that loaded mac2019 enough to fail six steps of the ship's proof.) gfx.ts sets it with the redraw.
+    defines: { REACH: reach, BRUSH: 0 },
     uniforms: {
       tDiffuse: { value: null },
       px: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
@@ -71,7 +74,8 @@ export function drawnShader(reach: number): THREE.ShaderMaterialParameters {
         vec3 plain = see(vec2(0.0));
         // the brush: of four patches beside this dot, the evenest counts for most
         vec3 c = plain;
-        if (look.z > 0.01) {
+        #if BRUSH
+        {
           vec3 m; float s; vec3 sum = vec3(0.0); float all = 0.0;
           for (int k = 0; k < 4; k++) {
             patch_(vec2(k == 0 || k == 2 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0), m, s);
@@ -80,12 +84,11 @@ export function drawnShader(reach: number): THREE.ShaderMaterialParameters {
           }
           c = mix(plain, sum / all, look.z);
         }
+        #endif
         // the pen: a line wherever light and dark meet
-        float l00 = tone(see(vec2(-1.0, -1.0))), l10 = tone(see(vec2(0.0, -1.0))), l20 = tone(see(vec2(1.0, -1.0)));
-        float l01 = tone(see(vec2(-1.0, 0.0))), l21 = tone(see(vec2(1.0, 0.0)));
-        float l02 = tone(see(vec2(-1.0, 1.0))), l12 = tone(see(vec2(0.0, 1.0))), l22 = tone(see(vec2(1.0, 1.0)));
-        float gx = l20 + 2.0 * l21 + l22 - l00 - 2.0 * l01 - l02, gy = l02 + 2.0 * l12 + l22 - l00 - 2.0 * l10 - l20;
-        float line = smoothstep(0.07, 0.26, length(vec2(gx, gy)));
+        // (four looks about this dot, not eight: the line is as good and costs half)
+        float gx = tone(see(vec2(1.0, 0.0))) - tone(see(vec2(-1.0, 0.0))), gy = tone(see(vec2(0.0, 1.0))) - tone(see(vec2(0.0, -1.0)));
+        float line = smoothstep(0.035, 0.13, length(vec2(gx, gy)));
         // the sketch: paper, shaded with pencil where the world is dark, and hatched where it is darkest
         float t = tone(plain);
         vec3 paper = vec3(0.80, 0.76, 0.66) * (0.93 + 0.07 * hash(floor(vUv / px / 2.0)));

@@ -205,7 +205,7 @@ export class Gfx {
     this.final = new ShaderPass(FinalShader);
     this.composer.addPass(this.final);
     // the last pass turns what was drawn into a drawing: sketched, inked, painted (drawn.ts)
-    this.drawn = new ShaderPass(new THREE.ShaderMaterial(drawnShader(this.plain ? 1 : this.high ? 3 : 2)));
+    this.drawn = new ShaderPass(new THREE.ShaderMaterial(drawnShader(this.high && !this.plain ? 2 : 1)));
     this.composer.addPass(this.drawn);
     this.composer.addPass(new OutputPass());
 
@@ -221,6 +221,13 @@ export class Gfx {
     (u.was!.value as THREE.Vector4).copy(sweep ? lookOf(this.redraw) : lookOf(tier));
     (u.now!.value as THREE.Vector4).copy(lookOf(tier));
     u.sweep!.value = sweep ? 0 : 2;
+    // the brush is built into the pass only while a look that uses it is on the screen (or sweeping on or off it)
+    const brush = !this.plain && (lookOf(tier).z > 0 || (sweep && lookOf(this.redraw).z > 0)) ? 1 : 0;
+    const mat = this.drawn.material as THREE.ShaderMaterial;
+    if (mat.defines!.BRUSH !== brush) {
+      mat.defines!.BRUSH = brush;
+      mat.needsUpdate = true;
+    }
     this.redraw = tier;
     this.bloom.strength = 0.45 + 0.5 * lookOf(tier).w;
   }
