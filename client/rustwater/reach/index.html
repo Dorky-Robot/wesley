@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>Rustwater: the Reach, as a model</title>
+  <title>Rustwater: the Reach, walked</title>
   <meta name="theme-color" content="#f0a060">
   <style>
     html, body { margin: 0; height: 100%; background: linear-gradient(#7fa4d8 0%, #e8d9b8 42%, #ffb060 62%, #f08a40 100%); overflow: hidden; overscroll-behavior: none; }
@@ -12,13 +12,16 @@
     body.ready #veil { opacity: 0; }
     #say { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2; padding: 9px 18px; border-radius: 20px; background: rgba(40, 22, 20, .55); color: #fbeccb; font: 600 13px/1.3 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; text-align: center; transition: opacity 1s; pointer-events: none; }
     body.touched #say { opacity: 0; }
+    #look { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 4; min-width: 84px; min-height: 64px; border-radius: 32px; border: 1px solid rgba(255, 230, 190, .7); background: rgba(40, 22, 20, .6); color: #fbeccb; font: 700 15px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; touch-action: none; -webkit-user-select: none; user-select: none; }
+    [hidden] { display: none !important; }
     #back { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); z-index: 4; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 22px; background: rgba(40, 22, 20, .55); color: #fbeccb; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; }
   </style>
 </head>
 <body>
   <canvas id="view"></canvas>
   <a id="back" href="/concept/reach/">← The pictures</a>
-  <div id="say">Drag to turn it · pinch or scroll to come closer</div>
+  <button id="look" type="button">Look</button>
+  <div id="say"></div>
   <div id="veil">Bringing the city in…</div>
   <script type="module" src="./main.ts"></script>
 </body>

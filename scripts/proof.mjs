@@ -349,15 +349,15 @@ try {
     await dc.close();
   }
 
-  // ---- the Reach at its height, built in Blender as a model: it loads, and can be turned in the hand ----
+  // ---- the Reach at its height, built in Blender as a model: turned in the hand, and walked ----
   {
     const rc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
     const rp = await rc.newPage();
     const faults = [];
     rp.on("pageerror", (e) => faults.push(String(e)));
     rp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
-    await rp.goto(`${s.url}/rustwater/reach/`);
-    const up = await until(rp, () => window.__reach && window.__reach.state().ready, null, 30000);
+    await rp.goto(`${s.url}/rustwater/reach/?turn`);
+    const up = await until(rp, () => window.__reach && window.__reach.state().ready, null, 40000);
     const st = up ? await rp.evaluate(() => window.__reach.state()) : null;
     if (up) {
       await rp.mouse.move(500, 300);
@@ -366,7 +366,24 @@ try {
       await rp.mouse.up();
     }
     const held = up ? await rp.evaluate(() => window.__reach.state()) : null;
-    check("the model of the Reach loads, turns by itself, and stops turning when someone takes hold of it", up && faults.length === 0 && st.meshes > 500 && st.turning && !held.turning, up ? `${st.meshes} pieces` : faults.join("; ").slice(0, 200));
+    check("the model of the Reach loads, turns by itself, and stops turning when someone takes hold of it", up && faults.length === 0 && st.pieces > 500 && st.turning && !held.turning, up ? `${st.pieces} pieces, drawn in ${st.draws} goes` : faults.join("; ").slice(0, 200));
+    await rp.goto(`${s.url}/rustwater/reach/`);
+    const in_ = await until(rp, () => window.__reach && window.__reach.state().ready, null, 40000);
+    const from = in_ ? await rp.evaluate(() => window.__reach.state()) : null;
+    if (in_) {
+      await rp.keyboard.down("ArrowUp");
+      await sleep(1500);
+      await rp.keyboard.up("ArrowUp");
+    }
+    const to = in_ ? await rp.evaluate(() => window.__reach.state()) : null;
+    check("he stands in the city and the keys walk him through it, on its ground", in_ && faults.length === 0 && from.onGround && to.onGround && to.y - from.y > 5, in_ ? `${(to.y - from.y).toFixed(0)} m north` : faults.join("; ").slice(0, 200));
+    if (in_) {
+      await rp.keyboard.down(" ");
+      await sleep(2200);
+    }
+    const looking = in_ ? await rp.evaluate(() => window.__reach.state()) : null;
+    if (in_) await rp.keyboard.up(" ");
+    check("holding Space draws the eye back so the spires stand over him", in_ && looking.wide > 0.8);
     await rc.close();
   }
 
