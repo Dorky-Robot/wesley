@@ -163,8 +163,8 @@ export function validateStory(story: Story, pagesPerIsland: number, pagesToLeave
   if (!Array.isArray(story.names) || story.names.length < 1 || story.names.some((n) => !/^\p{L}{2,12}$/u.test(n)) || !story.friend) errs.push("names: one plain word each, and a word for everyone else");
   const g = story.garage;
   for (const k of ["keeper", "hint", "bought", "empty", "lock", "rival"] as const) if (typeof g?.[k] !== "string" || !g[k].trim() || g[k].length > 280) errs.push(`garage: ${k}`);
+  if (!story.cine?.lifts || !story.cine?.open) errs.push("cine: what the spark says when the Hush lifts, and the words under a page's name");
   for (const [kind, l] of Object.entries(story.lessons ?? {})) {
-    if (!story.cine?.lifts || !story.cine?.open) errs.push("cine: what the spark says when the Hush lifts, and the words under a page's name");
     if (!l.title || !l.skill || !Array.isArray(l.lines) || l.lines.length < 1 || l.lines.length > 4) errs.push(`lesson ${kind}: a title, a skill and 1 to 4 lines`);
     for (const text of [...(l.lines ?? []), l.turn, l.done]) if (typeof text !== "string" || !text.trim() || text.length > 280) errs.push(`lesson ${kind}: a line is empty or over 280 characters`);
   }

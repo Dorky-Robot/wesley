@@ -58,7 +58,7 @@ export class Game {
   private sharer = new Sharer();
   private followWho = "";
   /** the cut scene running in the world itself, if one is */
-  private cine: { t: number; x: number; z: number; y: number; hex: number; waves: number; told: boolean; done: () => void } | null = null;
+  private cine: { t: number; x: number; z: number; y: number; hex: number; waves: number; done: () => void } | null = null;
   private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
@@ -77,6 +77,8 @@ export class Game {
   private moveIn = 0;
   private mapIn = 0;
   private pendingPage: (() => void) | null = null;
+  /** pages that arrived while something else had the screen: each waits its turn (see frame) */
+  private pagesWaiting: Array<() => void> = [];
   private act: (() => void) | null = null;
   private started = false;
   /** his cars, built once each and parked out of sight until he drives one */
@@ -394,9 +396,12 @@ export class Game {
         const go = () => {
           if (!m.first || !m.near || !site) return teach();
           toldInScene = !!beat;
-          this.startCine(site, (m.page as PageInfo).title, counts ? `Page ${nth} of ${this.world!.sites.length}` : story.cine.open, beat ?? this.tell(story.cine.lifts), teach);
+          this.startCine(site, (m.page as PageInfo).title, counts ? `Page ${nth} of ${this.world!.sites.length}` : (story.cine?.open ?? ""), beat ?? this.tell(story.cine?.lifts ?? ""), teach);
         };
+        // One thing on the screen at a time: a page that arrives during a talk, a cut scene, a lesson or
+        // another page's card waits until that is over (a friend may open a lock while his is playing).
         if (this.hud.talking) this.pendingPage = go;
+        else if (this.cine || this.lessons.active || this.hud.busy) this.pagesWaiting.push(go);
         else go();
         return;
       }
@@ -788,7 +793,7 @@ export class Game {
 
   private startCine(site: SitePlace, title: string, kicker: string, line: string, done: () => void): void {
     const $ = (id: string) => document.getElementById(id)!;
-    this.cine = { t: 0, x: site.def.x, z: site.def.z, y: site.def.y, hex: SUBJECT_HEX[site.def.subject], waves: 0, told: true, done };
+    this.cine = { t: 0, x: site.def.x, z: site.def.z, y: site.def.y, hex: SUBJECT_HEX[site.def.subject], waves: 0, done };
     $("cine-kicker").textContent = kicker;
     $("cine-title").textContent = title;
     $("cine-who").textContent = story.spark;
@@ -1467,6 +1472,7 @@ export class Game {
     }
     this.hud.tick(real);
     this.gfx.render(t, real);
+    if (this.pagesWaiting.length && !this.cine && !this.lessons.active && !this.mini.active && !this.hud.busy) this.pagesWaiting.shift()!();
     this.mini.frame(real);
     this.lessons.frame(real);
     // whatever activity is on my screen, the others on the level may watch
