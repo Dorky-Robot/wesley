@@ -268,7 +268,14 @@ try {
         const back = await until(yp, () => window.__yard && window.__yard.state().place === "yard" && !window.__yard.state().busy, null, 15000);
         await sleep(1500);
         const outside = await yp.evaluate(() => window.__yard.state());
-        check("and its way back puts him outside that door, in the yard", back && !outside.leaving && Math.hypot(outside.x - 925 * K, outside.y - 330 * K) < 60, `at ${outside.x.toFixed(0)}, ${outside.y.toFixed(0)}`);
+        // (on ground, and able to walk off it: on 11-29 this spot was inside the car's outline and he could not move)
+        const onGround = await yp.evaluate(() => { const s = window.__yard.state(); return window.__yard.standable(s.x, s.y); });
+        for (let k = 0; k < 14 && !(await yp.evaluate(() => document.getElementById("film").hidden)); k++) { await yp.keyboard.press("Space"); await sleep(120); }
+        await yp.keyboard.down("ArrowLeft");
+        await sleep(900);
+        await yp.keyboard.up("ArrowLeft");
+        const moved = await yp.evaluate(() => window.__yard.state());
+        check("and its way back puts him outside that door, on ground he can walk off", back && !outside.leaving && onGround && Math.hypot(outside.x - 942 * K, outside.y - 268 * K) < 60 && outside.x - moved.x > 60, `at ${outside.x.toFixed(0)}, ${outside.y.toFixed(0)}, then ${(outside.x - moved.x).toFixed(0)} dots to the left`);
       }
     }
     await yc.close();

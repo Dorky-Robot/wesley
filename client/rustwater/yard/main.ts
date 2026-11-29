@@ -44,7 +44,7 @@ const PLACES: Record<string, Place> = {
     start: [700 * K, 470 * K],
     wander: scaled([[820, 520], [560, 420], [700, 330], [940, 470], [620, 560]]),
     lamp: [948 * K, 190 * K],
-    arrivals: { workshop: [925 * K, 330 * K] }, // where he stands on coming back out of the bench
+    arrivals: { workshop: [942 * K, 268 * K] }, // where he stands on coming back out of the bench: on the apron in front of the door
   },
   // the old highway out of town, through the autumn wood
   road: {
@@ -199,6 +199,23 @@ const glint = (where: string, x: number, y: number, color: THREE.ColorRepresenta
   return g;
 };
 const ticks: ((dt: number, t: number) => void)[] = [];
+let aim: Dot | null = null; // where the story wants him next: a beam of light stands on it, and an arrow at the screen's edge points to it
+const beam = (() => {
+  const c = document.createElement("canvas");
+  c.width = 32;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  const up = g.createLinearGradient(0, 128, 0, 0);
+  up.addColorStop(0, "rgba(255,255,255,0.95)");
+  up.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = up;
+  g.fillRect(8, 0, 16, 128);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0xfff0b0, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.visible = false;
+  scene.add(m);
+  return m;
+})();
+const arrow = document.getElementById("arrow") as HTMLElement;
 let frozen = false; // a film or a fight is up: nothing here answers
 let riding: Actor | null = null; // the car he is driving, if he is
 const free = new URLSearchParams(location.search).has("free"); // no story: only the places, to walk about in
@@ -369,6 +386,15 @@ if (coarse) {
 const clock = new THREE.Clock();
 let facing = 0.6, stride = 0, pace = 0, walked = 0, leaving = "";
 let idle = 0; // until someone takes hold he wanders, so the painting is never still
+/** He is never left standing where there is no ground: a spot off it is moved to the nearest square of it.
+ *  (On 11-29 the bench put him back inside the car's outline, where no step is allowed, and Felix was stuck.) */
+const ground_ = (): void => {
+  if (standable(at.x, at.y)) return;
+  const k = nearest(at.x, at.y);
+  if (k < 0) return;
+  at.x = ((k % COLS) + 0.5) * CELL;
+  at.y = (Math.floor(k / COLS) + 0.5) * CELL;
+};
 let busy = true; // between places, and until the first painting is up
 let onDoor: Door | null = null; // the spot he is standing on: it does not take him again until he has stepped off it
 const doorUnder = (): Door | null => here.doors.find((d) => Math.hypot(at.x - d.at[0], (at.y - d.at[1]) / Math.sin(TILT)) < d.reach * 0.8) ?? null;
@@ -383,6 +409,7 @@ const go = async (name: string, arrive: Dot, first = false): Promise<void> => {
   paper.needsUpdate = true;
   at.x = arrive[0];
   at.y = arrive[1];
+  ground_();
   eye.x = at.x;
   eye.y = at.y;
   goal = null;
@@ -429,9 +456,21 @@ const frame = (): void => {
   pace += (want * (riding ? 470 : 250) * size(at.y) - pace) * Math.min(1, dt * (riding ? 3 : 7)); // a car is faster, and slower to get going
   const sx = Math.sin(facing) * pace * dt, sy = -Math.cos(facing) * pace * dt * Math.sin(TILT);
   // a step onto ground is taken whole; if only part of it is ground he slides along the edge; if none, he stops
+  if (!busy && !standable(at.x, at.y)) ground_(); // whatever put him off the ground, he is back on it
   if (standable(at.x + sx, at.y + sy)) (at.x += sx), (at.y += sy);
   else if (standable(at.x + sx, at.y)) at.x += sx;
   else if (standable(at.x, at.y + sy)) at.y += sy;
+  else if (Math.hypot(sx, sy) > 0.01) {
+    // straight on and along both walls are shut: he tries a little to either side, then more, and slides round
+    for (const turn of [0.5, -0.5, 1.0, -1.0, 1.45, -1.45]) {
+      const tx = sx * Math.cos(turn) - sy * Math.sin(turn), ty = sx * Math.sin(turn) + sy * Math.cos(turn);
+      if (standable(at.x + tx, at.y + ty)) {
+        at.x += tx;
+        at.y += ty;
+        break;
+      }
+    }
+  }
   else if (goal) (goal = null), (way = []);
   walked += Math.hypot(sx, sy);
   stride += (pace / (TALL * size(at.y))) * dt * 4.2;
@@ -466,6 +505,25 @@ const frame = (): void => {
     put(g.m, g.x, g.y, 4);
   }
   for (const tick of ticks) tick(dt, t);
+  // the beam on the spot, and the arrow when the spot is off the screen or a long way off
+  beam.visible = !!aim && !frozen;
+  let shown = false;
+  if (aim && !frozen && !busy) {
+    const tall = 150 + 14 * Math.sin(t * 3);
+    beam.scale.set(60, tall, 1);
+    put(beam, aim[0], aim[1] - tall / 2, 320);
+    const sxp = (aim[0] - eye.x) * show + innerWidth / 2, syp = (aim[1] - eye.y) * show + innerHeight / 2;
+    const off = sxp < 30 || syp < 70 || sxp > innerWidth - 30 || syp > innerHeight - 30;
+    if (off) {
+      const cx = innerWidth / 2, cy = innerHeight / 2, dx = sxp - cx, dy = syp - cy;
+      const fit = Math.min((cx - 46) / Math.abs(dx || 1), (cy - 80) / Math.abs(dy || 1));
+      arrow.style.left = `${cx + dx * fit}px`;
+      arrow.style.top = `${cy + dy * fit}px`;
+      arrow.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`;
+      shown = true;
+    }
+  }
+  arrow.hidden = !shown;
   boy.position.y = Math.abs(Math.cos(stride)) * 0.03 * Math.min(1, pace / 150);
   boy.rotation.y = -facing;
   // his shadow lies down and to the right, away from the sun
@@ -552,6 +610,7 @@ requestAnimationFrame(frame);
       riding = a;
     },
     carry: (b) => void (carried.visible = b),
+    point: (to) => void (aim = to),
     near: (x, y, r) => Math.hypot(at.x - x, (at.y - y) / Math.sin(TILT)) < r,
     standable,
   };
@@ -559,7 +618,7 @@ requestAnimationFrame(frame);
 }
 // for the proof, and for whoever is looking over its shoulder
 (window as unknown as { __yard: unknown }).__yard = {
-  state: () => ({ place, x: at.x, y: at.y, walked, pace, touched, leaving, busy }),
+  state: () => ({ place, x: at.x, y: at.y, walked, pace, touched, leaving, busy, aim }),
   // where a spot in the painting is on the screen, so a test can tap it
   screen: (x: number, y: number) => ({ x: (x - eye.x) * show + innerWidth / 2, y: (y - eye.y) * show + innerHeight / 2 }),
   doors: () => here.doors.map((d) => ({ x: d.at[0], y: d.at[1], to: d.place ?? d.page })),
