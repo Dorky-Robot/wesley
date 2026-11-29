@@ -409,6 +409,11 @@ try {
   const page = await enter(wes, wesLink);
   check("the cover is his: it carries his name", (await page.textContent("#cover h1")) === "Wesley's Lost Atlas");
   check("an invite link signs a device in and the first level of the Deep appears", (await dbg(page)).world.name === "The Gray Cellars");
+  {
+    // how the world is drawn is earned: at level one it is a pencil sketch, and a redraw he has won is a look the game can show
+    const first = (await dbg(page)).redraw;
+    check("a new player's Deep is drawn in pencil: the first of the redraws, with no leaves grown yet", first.tier === 0 && first.name === "Pencil" && !first.strokes, `${first.name}`);
+  }
   check("Bento tells the story on a first visit", await until(page, () => window.__wesley.debug().talking));
   check("and calls him by his name", /^There you are, Wesley\./.test(await page.textContent("#dialog-text")));
   await sleep(600);

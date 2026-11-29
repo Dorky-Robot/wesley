@@ -128,6 +128,16 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
 - **Ship with `sh ship.sh` from main.** It proves the build, backs up the data and rolls back
   by itself. Production is mac2019; run it there.
 
+- **How the Deep is drawn is something he earns** (`client/engine/drawn.ts`). Felix, 2026-11-29:
+  "port the style of [/rustwater/drawn] to the existing game dungeoun structure ... we can give
+  people poweru ups that 'redraws' the scene ... as you master more and more it becomes more
+  powerful". The world begins as a pencil sketch on paper; each level wins a redraw (Ink, Paint,
+  Leaves, Glow) and the new look sweeps out from where he stands as a ring. It is one last pass over
+  every frame plus brush-stroke leaves on the floor, so it costs the rooms nothing. A new redraw is a
+  new row in `REDRAWS` and `LOOKS`. `?redraw=N` fixes one, and `node scripts/redraw-look.mjs <folder>`
+  pictures all of them. He has also said the story may go ("we can drop the story line and just make
+  it be a game where you get more and more cool powerups"): that is not done yet.
+
 ## Rustwater, being built beside it
 
 Felix called for a clean slate on 2026-11-28: a story first, then a game worked back from it. The
