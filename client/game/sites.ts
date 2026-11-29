@@ -17,7 +17,7 @@ export const SUBJECT_HEX: Record<Subject, number> = { math: 0x4d8dff, science: 0
 export const SUBJECT_NAME: Record<Subject, string> = { math: "Math", science: "Science", history: "History", art: "Art" };
 
 const SIGN = { color: "#ffe2b0", bg: "rgba(8,12,24,0.88)" };
-const flat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...extra });
+const flat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, ...extra });
 
 interface Inner {
   group: THREE.Group;
@@ -257,7 +257,7 @@ function targets(spec: OrderSpec): Inner {
 function mirrors(spec: MirrorsSpec): Inner {
   const group = new THREE.Group();
   const lamp = new THREE.Group();
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 8), flat(0x8d8f98));
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 28), flat(0x8d8f98));
   stand.position.y = 0.5;
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
   bulb.position.y = 1.2;
@@ -269,14 +269,14 @@ function mirrors(spec: MirrorsSpec): Inner {
   const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.8), crystalM);
   crystal.position.set(spec.crystal.x, 1.3, spec.crystal.z);
   crystal.castShadow = true;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 0.5, 8), flat(0x8d8f98));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 0.5, 28), flat(0x8d8f98));
   base.position.set(spec.crystal.x, 0.25, spec.crystal.z);
   group.add(crystal, base);
 
   const glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, metalness: 0.1, roughness: 0.15, emissive: 0x4f8fb5, emissiveIntensity: 0.6 });
   const frames = spec.mirrors.map((m) => {
     const g = new THREE.Group();
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.3, 8), flat(0x7a5536));
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.3, 28), flat(0x7a5536));
     foot.position.y = 0.15;
     const pane = new THREE.Mesh(new THREE.BoxGeometry(MIRRORS.half * 2, 1.5, 0.12), glass);
     pane.position.y = 1.1;
@@ -356,7 +356,7 @@ function flow(spec: FlowSpec): Inner {
   const stones = Array.from({ length: n }, (_, i) => {
     const p = flowPos(i, n);
     const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: 0x1a2a55, emissiveIntensity: 0.6 });
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 8), mat);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 28), mat);
     mesh.position.set(p.x, 0.18, p.z);
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -373,7 +373,7 @@ function flow(spec: FlowSpec): Inner {
   // the stone that sends the cart: green, at the end of the row, after the last second
   const go = flowPos(n, n);
   const goMat = new THREE.MeshStandardMaterial({ color: 0x2f8f4a, roughness: 0.6, emissive: 0x2fd04a, emissiveIntensity: 1.1 });
-  const goStone = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 8), goMat);
+  const goStone = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 28), goMat);
   goStone.position.set(go.x, 0.18, go.z);
   goStone.receiveShadow = true;
   group.add(goStone);
@@ -474,7 +474,7 @@ function ratchet(spec: RatchetSpec): Inner {
     const p = ratchetPos(i, n);
     const color = hues[i % hues.length]!;
     const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: color, emissiveIntensity: 0.35 });
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 8), mat);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 28), mat);
     mesh.position.set(p.x, 0.18, p.z);
     mesh.receiveShadow = true;
     const glow = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.6 });
@@ -490,7 +490,7 @@ function ratchet(spec: RatchetSpec): Inner {
     return { mat, color, x: p.x, z: p.z };
   });
   const back = ratchetPos(n, n);
-  const backStone = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.3, 8), flat(0x4a4f63));
+  const backStone = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.3, 28), flat(0x4a4f63));
   backStone.position.set(back.x, 0.18, back.z);
   group.add(backStone);
   let want = 0;
@@ -647,7 +647,7 @@ function mixing(spec: MixingSpec): Inner {
   };
   const statue = new THREE.Group();
   const plinth = part(new THREE.CylinderGeometry(1.5, 1.7, 0.6, 10), 0, 0.3);
-  const body = part(new THREE.CylinderGeometry(0.75, 1.0, 2.0, 8), 0, 1.6);
+  const body = part(new THREE.CylinderGeometry(0.75, 1.0, 2.0, 28), 0, 1.6);
   const head = part(new THREE.SphereGeometry(0.62, 12, 10), 0, 3.05);
   const arms = new THREE.Group();
   arms.add(part(new THREE.BoxGeometry(0.4, 1.4, 0.4), -1.05, 1.9), part(new THREE.BoxGeometry(0.4, 1.4, 0.4), 1.05, 1.9));

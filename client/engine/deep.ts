@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Rng } from "../../shared/rng";
 import { type WorldDef, CORRIDOR_HALF, FLOOR } from "../../shared/world";
 import { SUBJECT_HEX } from "../game/sites";
-import { grit, pixelTexture, rgb } from "./gfx";
+import { grit, pixelTexture, reliefTexture, rgb } from "./gfx";
 
 // One level of the Deep, drawn from its definition: flagstone floors, walls
 // that stand tall on the far side of every room and low on the near side (so
@@ -32,7 +32,7 @@ function paint(geo: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGeome
   return g;
 }
 
-export function buildLevel(world: WorldDef): Level {
+export function buildLevel(world: WorldDef, px: { value: number } = { value: 800 }): Level {
   const group = new THREE.Group();
   const { res, cell, size, heights, palette: p } = world;
   const half = size / 2;
@@ -40,18 +40,49 @@ export function buildLevel(world: WorldDef): Level {
   const rng = new Rng(world.seed + world.realm * 31 + 5);
 
   // ---- floor: one mesh of flagstones, tinted room by room ----
-  const flag = pixelTexture(64, (g, n) => {
-    g.fillStyle = "#8d8d8d";
-    g.fillRect(0, 0, n, n);
-    const shades = ["#b4b4b4", "#a3a3a3", "#989898", "#adadad"];
+  // Flagstones, each a little its own shade, with the mortar sunk between them. The second drawing is
+  // the same stones as heights, from which the light is told where their edges are.
+  const stones = (g: CanvasRenderingContext2D, n: number, paint: (i: number, j: number, inset: number) => string | null) => {
+    const t = n / 4;
+    let r = 11;
+    const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-      g.fillStyle = shades[(i * 3 + j * 5 + ((i * j) % 2)) % 4]!;
-      g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14);
+      // not quite a grid: every stone is a touch off square
+      const ox = (rnd() - 0.5) * t * 0.06;
+      const oy = (rnd() - 0.5) * t * 0.06;
+      for (let inset = 0; inset < 5; inset++) {
+        const fill = paint(i, j, inset);
+        if (!fill) continue;
+        const m = t * (0.035 + inset * 0.018);
+        g.fillStyle = fill;
+        g.beginPath();
+        g.roundRect(i * t + m + ox, j * t + m + oy, t - m * 2, t - m * 2, t * 0.07);
+        g.fill();
+      }
     }
-    g.fillStyle = "rgba(0,0,0,0.25)";
-    for (let k = 0; k < 14; k++) g.fillRect((k * 23) % n, (k * 37) % n, 3, 1);
-    grit(g, n, 0.2, 3);
+  };
+  const flag = pixelTexture(512, (g, n) => {
+    g.fillStyle = "#5f5f5f";
+    g.fillRect(0, 0, n, n);
+    const shades = ["#b9b9b9", "#a6a6a6", "#9b9b9b", "#b1b1b1", "#a0a0a0"];
+    stones(g, n, (i, j, inset) => (inset === 0 ? shades[(i * 3 + j * 5 + ((i * j) % 3)) % 5]! : null));
+    // wear: a few darker scuffs and lighter chips
+    let r = 5;
+    const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+    for (let k = 0; k < 260; k++) {
+      g.fillStyle = rnd() < 0.5 ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.05)";
+      g.beginPath();
+      g.ellipse(rnd() * n, rnd() * n, 2 + rnd() * 9, 1 + rnd() * 4, rnd() * 3, 0, 7);
+      g.fill();
+    }
+    grit(g, n, 0.07, 3);
   });
+  const flagRelief = reliefTexture(512, (g, n) => {
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, n, n);
+    stones(g, n, (_i, _j, inset) => ["#555", "#9a9a9a", "#cfcfcf", "#e6e6e6", "#f2f2f2"][inset]!);
+    grit(g, n, 0.05, 9);
+  }, 2.4);
   const pos: number[] = [];
   const uv: number[] = [];
   const col: number[] = [];
@@ -91,21 +122,38 @@ export function buildLevel(world: WorldDef): Level {
   floorGeo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   floorGeo.setIndex(idx);
   floorGeo.computeVertexNormals();
-  const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: flag, vertexColors: true, roughness: 0.95 }));
+  // worn smooth by feet: it takes a shine from every flame, and the relief breaks the shine up at each stone's edge
+  const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: flag, normalMap: flagRelief, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, roughness: 0.5, metalness: 0.05 }));
   floor.receiveShadow = true;
   group.add(floor);
 
   // ---- walls: tall where they stand behind the floor, low where they would hide it ----
-  const brick = pixelTexture(32, (g, n) => {
-    g.fillStyle = "#6e6e6e";
-    g.fillRect(0, 0, n, n);
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) {
-      g.fillStyle = (i + j) % 2 ? "#a8a8a8" : "#9a9a9a";
-      g.fillRect(i * 16 + (j % 2 ? 8 : 0) + 1, j * 8 + 1, 14, 6);
-      g.fillRect(i * 16 + (j % 2 ? 8 : 0) - 31, j * 8 + 1, 14, 6);
+  // courses of brick, half a brick out of step from one course to the next, and the same again as heights
+  const bricks = (g: CanvasRenderingContext2D, n: number, fill: (i: number, j: number, inset: number) => string | null) => {
+    const bw = n / 2;
+    const bh = n / 4;
+    for (let j = 0; j < 4; j++) for (let i = -1; i < 2; i++) for (let inset = 0; inset < 4; inset++) {
+      const c = fill(i + 1, j, inset);
+      if (!c) continue;
+      const m = n * (0.012 + inset * 0.012);
+      g.fillStyle = c;
+      g.beginPath();
+      g.roundRect(i * bw + (j % 2 ? bw / 2 : 0) + m, j * bh + m, bw - m * 2, bh - m * 2, n * 0.012);
+      g.fill();
     }
-    grit(g, n, 0.25, 9);
+  };
+  const brick = pixelTexture(256, (g, n) => {
+    g.fillStyle = "#5a5a5a";
+    g.fillRect(0, 0, n, n);
+    bricks(g, n, (i, j, inset) => (inset === 0 ? ["#a8a8a8", "#9a9a9a", "#a1a1a1"][(i + j * 2) % 3]! : null));
+    grit(g, n, 0.1, 9);
   });
+  const brickRelief = reliefTexture(256, (g, n) => {
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, n, n);
+    bricks(g, n, (_i, _j, inset) => ["#666", "#aaa", "#ddd", "#f0f0f0"][inset]!);
+    grit(g, n, 0.06, 4);
+  }, 2.2);
   const hole = { at: new THREE.Vector2(-9999, -9999), depth: { value: 0 }, radius: { value: 100 } };
   const see = (mat: THREE.MeshStandardMaterial) => {
     mat.onBeforeCompile = (shader) => {
@@ -138,7 +186,7 @@ export function buildLevel(world: WorldDef): Level {
       wallCells.push({ i, j, tall: !hides });
     }
   }
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(cell, 1, cell), see(new THREE.MeshStandardMaterial({ map: brick, color: rgb(p.wall), roughness: 0.95 })), wallCells.length);
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(cell, 1, cell), see(new THREE.MeshStandardMaterial({ map: brick, normalMap: brickRelief, normalScale: new THREE.Vector2(0.8, 0.8), color: rgb(p.wall), roughness: 0.85 })), wallCells.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const shade = new THREE.Color();
@@ -160,22 +208,23 @@ export function buildLevel(world: WorldDef): Level {
   const at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.translate(x, y, z);
   const geos: Record<string, THREE.BufferGeometry> = {
     pillar: mergeGeometries([
-      paint(at(new THREE.CylinderGeometry(1.25, 1.35, 0.5, 8), 0, 0.25, 0), stone),
-      paint(at(new THREE.CylinderGeometry(0.85, 0.95, 3.6, 8), 0, 2.3, 0), stone),
-      paint(at(new THREE.CylinderGeometry(1.2, 0.9, 0.45, 8), 0, 4.3, 0), stone),
-      paint(at(new THREE.TorusGeometry(0.93, 0.07, 5, 12).rotateX(Math.PI / 2), 0, 3.3, 0), trim),
+      // round columns with a ring of bronze: they were eight-sided, which read as blocks
+      paint(at(new THREE.CylinderGeometry(1.25, 1.35, 0.5, 28), 0, 0.25, 0), stone),
+      paint(at(new THREE.CylinderGeometry(0.85, 0.95, 3.6, 28), 0, 2.3, 0), stone),
+      paint(at(new THREE.CylinderGeometry(1.2, 0.9, 0.45, 28), 0, 4.3, 0), stone),
+      paint(at(new THREE.TorusGeometry(0.93, 0.07, 8, 32).rotateX(Math.PI / 2), 0, 3.3, 0), trim),
     ]),
     brazier: mergeGeometries([
-      paint(at(new THREE.CylinderGeometry(0.18, 0.32, 1.3, 6), 0, 0.65, 0), new THREE.Color(0.14, 0.13, 0.16)),
-      paint(at(new THREE.CylinderGeometry(0.62, 0.3, 0.42, 8), 0, 1.5, 0), new THREE.Color(0.2, 0.18, 0.2)),
+      paint(at(new THREE.CylinderGeometry(0.18, 0.32, 1.3, 16), 0, 0.65, 0), new THREE.Color(0.14, 0.13, 0.16)),
+      paint(at(new THREE.CylinderGeometry(0.62, 0.3, 0.42, 24), 0, 1.5, 0), new THREE.Color(0.2, 0.18, 0.2)),
     ]),
     crate: paint(at(new THREE.BoxGeometry(1.2, 1.2, 1.2), 0, 0.6, 0), wood),
     urn: mergeGeometries([
-      paint(at(new THREE.CylinderGeometry(0.5, 0.32, 0.9, 8), 0, 0.45, 0), new THREE.Color(0.5, 0.36, 0.26)),
-      paint(at(new THREE.CylinderGeometry(0.28, 0.5, 0.3, 8), 0, 1.05, 0), new THREE.Color(0.5, 0.36, 0.26)),
+      paint(at(new THREE.CylinderGeometry(0.5, 0.32, 0.9, 20), 0, 0.45, 0), new THREE.Color(0.5, 0.36, 0.26)),
+      paint(at(new THREE.CylinderGeometry(0.28, 0.5, 0.3, 20), 0, 1.05, 0), new THREE.Color(0.5, 0.36, 0.26)),
     ]),
   };
-  const propMat = see(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }));
+  const propMat = see(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
   const up = new THREE.Vector3(0, 1, 0);
   const flames: Level["flames"] = [];
   for (const kind of Object.keys(geos)) {
@@ -269,7 +318,7 @@ export function buildLevel(world: WorldDef): Level {
     strip(2.9, 0.012, gold.clone().multiplyScalar(0.7));
   }
   if (dress.length) {
-    const dressing = new THREE.Mesh(mergeGeometries(dress), new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }));
+    const dressing = new THREE.Mesh(mergeGeometries(dress), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
     dressing.castShadow = true;
     dressing.receiveShadow = true;
     group.add(dressing);
@@ -277,7 +326,9 @@ export function buildLevel(world: WorldDef): Level {
 
   // the fires themselves: bright, unlit, flickering together
   const flameMat = new THREE.MeshBasicMaterial({ color: rgb(p.flame).multiplyScalar(1.6) });
-  const flameMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.36, 0.95, 5), flameMat, flames.length + 1);
+  // a flame is a teardrop: round below, drawn up to a point (it was a plain cone)
+  const drop = new THREE.LatheGeometry([0, 0.1, 0.22, 0.34, 0.4, 0.36, 0.25, 0.13, 0.05, 0].map((r, i) => new THREE.Vector2(r, -0.45 + i * 0.12)), 18);
+  const flameMesh = new THREE.InstancedMesh(drop, flameMat, flames.length + 1);
   flames.forEach((f, n) => flameMesh.setMatrixAt(n, m4.compose(new THREE.Vector3(f.x, f.y ?? FLOOR + 2.1, f.z), q, f.y ? new THREE.Vector3(0.7, 0.75, 0.7) : new THREE.Vector3(1, 1, 1))));
   // embers: a few sparks climbing off every fire, one pixel each
   const emberAt: number[] = [];
@@ -292,11 +343,11 @@ export function buildLevel(world: WorldDef): Level {
   emberGeo.setAttribute("position", new THREE.Float32BufferAttribute(emberAt, 3));
   emberGeo.setAttribute("phase", new THREE.Float32BufferAttribute(emberPhase, 1));
   const emberMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uColor: { value: rgb(p.flame) } },
-    vertexShader: `attribute float phase; uniform float uTime; varying float vLife;
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uColor: { value: rgb(p.flame) }, uPx: px },
+    vertexShader: `attribute float phase; uniform float uTime; uniform float uPx; varying float vLife;
       void main(){ float life = fract(uTime * (0.35 + phase * 0.3) + phase * 7.0); vLife = life; vec3 q = position;
         q.y += life * 2.4; q.x += sin(life * 9.0 + phase * 40.0) * 0.35 * life; q.z += cos(life * 7.0 + phase * 31.0) * 0.35 * life;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); gl_PointSize = 1.0; }`,
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); gl_PointSize = max(1.5, uPx / 300.0); }`,
     fragmentShader: `uniform vec3 uColor; varying float vLife; void main(){ gl_FragColor = vec4(uColor * 2.2 * (1.0 - vLife) * (1.0 - vLife), 1.0); }`,
   });
   const embers = new THREE.Points(emberGeo, emberMat);
@@ -336,7 +387,7 @@ export function buildLevel(world: WorldDef): Level {
 
   // ---- the stairs down, in the Warden's hall ----
   const st = new THREE.Group();
-  const dark = new THREE.MeshStandardMaterial({ color: rgb(p.wall).multiplyScalar(1.3), roughness: 0.9, flatShading: true });
+  const dark = new THREE.MeshStandardMaterial({ color: rgb(p.wall).multiplyScalar(1.3), roughness: 0.85 });
   for (const side of [-1, 1]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.2, 0.9), dark);
     pillar.position.set(side * 2.1, 2.1, 0);
@@ -367,11 +418,11 @@ export function buildLevel(world: WorldDef): Level {
   dustGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
   dustGeo.setAttribute("phase", new THREE.Float32BufferAttribute(phase, 1));
   const dustMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 } },
-    vertexShader: `attribute float phase; uniform float uTime; varying float vOn;
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uPx: px },
+    vertexShader: `attribute float phase; uniform float uTime; uniform float uPx; varying float vOn;
       void main(){ vec3 q = position; q.x += sin(uTime * 0.4 + phase) * 0.8; q.y += sin(uTime * 0.6 + phase * 2.0) * 0.5; q.z += cos(uTime * 0.35 + phase) * 0.8;
         vOn = smoothstep(0.1, 1.0, sin(uTime * 0.9 + phase * 3.0));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); gl_PointSize = 1.0; }`,
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); gl_PointSize = max(1.5, uPx / 300.0); }`,
     fragmentShader: `varying float vOn; void main(){ gl_FragColor = vec4(vec3(1.0, 0.85, 0.55) * (0.1 + vOn * 0.7), 1.0); }`,
   });
   const dust = new THREE.Points(dustGeo, dustMat);

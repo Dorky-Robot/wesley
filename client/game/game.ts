@@ -147,7 +147,7 @@ export class Game {
     const world = generateWorld(seed, realm);
     this.world = world;
     this.gfx.setPalette(world.palette);
-    this.level = buildLevel(world);
+    this.level = buildLevel(world, this.gfx.px);
     this.land.add(this.level.group);
     this.sites = world.sites.map((def) => new SitePlace(def));
     for (const s of this.sites) this.land.add(s.group);

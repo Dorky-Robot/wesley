@@ -4,13 +4,17 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { Palette } from "../../shared/world";
 
 // How the game looks (Felix, 2026-11-28: "the graphics is too crappy", with
 // a reference he liked). The whole look comes from a few decisions made here:
 //
 //   - an isometric camera, so the world reads like a diorama
-//   - the 3D scene drawn small and shown big with hard pixels: pixel art in 3D
+//   - drawn at the screen's own sharpness, with smooth edges (it was first drawn small and shown
+//     big, as pixel art, which Felix came to find "blocky and low resolution": "Just make the
+//     graphics look very nice"). How sharp is turned down by itself on a device that cannot keep up.
+//   - stone and metal that answer the light: surfaces carry fine relief and reflect the room
 //   - night: a cool moon, and warm lights that matter (his lantern, fires, crystals)
 //   - glow on everything bright, a tilt-shift blur toward the screen's edges, grain
 //   - the Hush: a gray mist that drains color from the world, and lifts
@@ -59,7 +63,7 @@ const FinalShader = {
     void main(){
       // tilt-shift: sharp across the middle, soft toward the top and bottom
       float away = abs(vUv.y - 0.5);
-      float blur = smoothstep(0.24, 0.5, away) * 2.6;
+      float blur = smoothstep(0.26, 0.5, away) * 2.2 * uRes.y / 400.0;
       vec2 px = blur / uRes;
       vec3 col = texture2D(tDiffuse, vUv).rgb * 0.28;
       col += texture2D(tDiffuse, vUv + vec2( px.x, 0.0)).rgb * 0.12;
@@ -90,7 +94,7 @@ const FinalShader = {
       col = mix(col, col * vec3(0.9, 0.96, 1.12), 1.0 - smoothstep(0.0, 0.25, lum));
       float vig = smoothstep(1.05, 0.35, length((vUv - 0.5) * vec2(1.15, 1.0)));
       col *= mix(0.55, 1.0, vig);
-      col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.012;
+      col += (hash(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.008;
       col = mix(col, vec3(1.0), uFlash);
       gl_FragColor = vec4(max(col, 0.0), 1.0);
     }`,
@@ -115,7 +119,17 @@ export class Gfx {
   private labels: Label[] = [];
   private pen: CanvasRenderingContext2D;
   private overlay: HTMLCanvasElement;
-  private pixelH: number;
+  /** device pixels drawn for each CSS pixel at full quality, and how much of that this device is managing */
+  private cap: number;
+  private scale = 1;
+  /** no graphics chip: draw less, so that it still moves */
+  private plain = false;
+  private slow = 0; // seconds measured
+  private fast = 0; // frames in them
+  private calm = 0; // seconds it has run smoothly at this size
+  private wait = 6; // how long it runs smoothly before being made sharper again
+  /** device pixels down the picture: things sized in pixels (sparks, dust) ask for it */
+  readonly px = { value: 800 };
   private target = new THREE.Vector3();
   private shake = 0;
   readonly moonDir = new THREE.Vector3(-0.5, 0.8, 0.35).normalize();
@@ -124,18 +138,39 @@ export class Gfx {
     const coarse = matchMedia("(pointer: coarse)").matches;
     const saved = localStorage.getItem("wesley.quality");
     this.high = saved ? saved === "high" : !coarse;
-    this.pixelH = this.high ? 400 : 320;
+    // a phone's screen is dense: one and a half device pixels for each CSS pixel is already sharp there
+    this.cap = this.high ? 2 : 1.5;
+    // a phone starts a little under full, and is brought up if it has room: a first second of stutter is worse than a soft one
+    if (!this.high) this.scale = 0.85;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(1);
+    // A device that draws with its processor and not a graphics chip (an old machine, a remote desktop,
+    // the browser the proof runs in) cannot fill this many pixels: it starts plain and small, and stays playable.
+    const gl = this.renderer.getContext();
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const chip = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    this.plain = /swiftshader|llvmpipe|software|basic render/i.test(chip);
+    if (this.plain) {
+      this.cap = 1;
+      this.scale = 0.6;
+    }
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = this.plain ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.25;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    canvas.style.imageRendering = "pixelated";
+    canvas.style.imageRendering = "auto";
+    // Light that comes from all around, so metal and polished stone have something to reflect. It is a
+    // small made-up room, blurred: nothing is traced, which is what keeps it cheap enough for a phone.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.22;
+    pmrem.dispose();
 
     this.moon.castShadow = true;
-    this.moon.shadow.mapSize.set(1024, 1024);
+    const shadow = this.plain ? 1024 : this.high ? 2048 : 1536;
+    this.moon.shadow.mapSize.set(shadow, shadow);
+    this.moon.shadow.radius = 4;
     const sc = this.moon.shadow.camera;
     sc.left = -34;
     sc.right = 34;
@@ -154,10 +189,11 @@ export class Gfx {
       this.scene.add(l);
     }
 
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    // edges are smoothed as the scene is drawn (four samples to a pixel; two on a phone)
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.plain ? 0 : this.high ? 4 : 2 });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.6, 0.5, 0.9);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.45, 0.7, 0.92);
     this.composer.addPass(this.bloom);
     this.final = new ShaderPass(FinalShader);
     this.composer.addPass(this.final);
@@ -180,9 +216,10 @@ export class Gfx {
   resize(): void {
     const w = innerWidth;
     const h = innerHeight;
-    const tall = h > w;
-    const ph = Math.round(this.pixelH * (tall ? 1.35 : 1));
-    const pw = Math.max(2, Math.round((ph * w) / h));
+    const k = Math.min(devicePixelRatio || 1, this.cap) * this.scale;
+    const ph = Math.max(2, Math.round(h * k));
+    const pw = Math.max(2, Math.round(w * k));
+    this.px.value = ph;
     this.renderer.setSize(pw, ph, false);
     this.composer.setSize(pw, ph);
     (this.final.uniforms.uRes!.value as THREE.Vector2).set(pw, ph);
@@ -275,6 +312,36 @@ export class Gfx {
     this.final.uniforms.uFlash!.value = this.flash * 0.7;
     this.composer.render();
     this.drawLabels();
+    this.pace(dt);
+  }
+
+  /**
+   * Keep it smooth before keeping it sharp. A device that cannot draw this many pixels in time is given
+   * fewer, a step at a time; one with time to spare gets them back. Nobody has to find a setting.
+   */
+  private pace(dt: number): void {
+    if (dt <= 0 || dt > 0.5) return; // the tab was away
+    this.slow += dt;
+    this.fast++;
+    if (this.slow < 0.6) return;
+    const each = this.slow / this.fast; // seconds a frame, over the last half second or so
+    this.slow = 0;
+    this.fast = 0;
+    if (each > 1 / 45 && this.scale > 0.45) {
+      // too slow: straight to about the size it can manage, not a little at a time
+      this.scale = Math.max(0.45, this.scale * Math.min(0.92, Math.max(0.6, (1 / 58) / each)));
+      // and if this follows soon after being made sharper, it waits twice as long before trying that again
+      if (this.calm < 4) this.wait = Math.min(240, this.wait * 2);
+      this.calm = 0;
+      this.resize();
+    } else if (each < 1 / 57) {
+      this.calm += 0.6;
+      if (this.calm > this.wait && this.scale < 1) {
+        this.scale = Math.min(1, this.scale * 1.12);
+        this.calm = 0;
+        this.resize();
+      }
+    }
   }
 
   private drawLabels(): void {
@@ -340,9 +407,42 @@ export function pixelTexture(size: number, draw: (g: CanvasRenderingContext2D, s
   draw(g, size);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = 8;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  return tex;
+}
+
+/**
+ * The fine relief of a surface, made from a drawing of its heights (white is high). Light then catches the
+ * edge of every flagstone and brick, which is most of what makes stone look like stone and not paint.
+ */
+export function reliefTexture(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, depth = 2, repeat = 1): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  draw(g, size);
+  const src = g.getImageData(0, 0, size, size);
+  const out = g.createImageData(size, size);
+  const h = (x: number, y: number) => src.data[(((y + size) % size) * size + ((x + size) % size)) * 4]! / 255;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (h(x + 1, y) - h(x - 1, y)) * depth;
+      const dy = (h(x, y + 1) - h(x, y - 1)) * depth;
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * size + x) * 4;
+      out.data[i] = (-dx / len * 0.5 + 0.5) * 255;
+      out.data[i + 1] = (dy / len * 0.5 + 0.5) * 255;
+      out.data[i + 2] = (1 / len * 0.5 + 0.5) * 255;
+      out.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   tex.repeat.set(repeat, repeat);
   return tex;
 }

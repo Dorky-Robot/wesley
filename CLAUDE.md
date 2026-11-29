@@ -92,9 +92,16 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   someone; everything strives to keep being what it is; understand a thing rather than hate
   it. His question after each Warden has no wrong answer, and every reply takes the answer
   seriously. Do not turn those into right-and-wrong.
-- **It has to look and feel like a game.** The look is decided in `client/engine/gfx.ts`
-  (isometric, pixel-art resolution, night, his lantern, the Hush mist). Words he must read
-  go on the sharp label layer (`gfx.label`), never into the low-resolution scene.
+- **It has to look and feel like a game, and look sharp.** The look is decided in
+  `client/engine/gfx.ts`: isometric, night, his lantern, the Hush mist, drawn at the screen's
+  own resolution with smooth edges, soft shadows, relief on stone and brick, and reflections
+  from a blurred made-up room. (It began as pixel art drawn small; Felix: "still blocky and
+  low resolution ... Just make the graphics look very nice".) Nothing is ray traced: a phone
+  browser cannot afford it. How sharp it is drawn is lowered by itself, within a second, on
+  a device that cannot keep 45 frames a second, and raised again when it can (`pace`); a
+  device with no graphics chip starts plain. New geometry is round and smooth-shaded, new
+  surfaces get a relief map (`reliefTexture`). Words he must read go on the label layer
+  (`gfx.label`).
 - **Nothing is made up live in front of him.** Content comes from packs in `content/`, written
   ahead by `scripts/write-quests.ts` and let in only through `validatePack`, a second
   fact-checking pass, and a person reading the file. Never call a model from the server or
