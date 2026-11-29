@@ -211,5 +211,17 @@ same site; the rules above describe the game that is live, and stay in force for
 - **A scene's paintings are files beside it, not packed inside it.** The page may fetch only from its
   own address, and a packed picture reaches the browser as a blob, which that rule refuses.
 - **He plays before he is asked anything, and a power is charged in the Quiet** (`docs/STORY.md`).
+- **The tile world is floating islands explored one at a time** (`client/rustwater/tiles/`; Felix,
+  2026-11-29: "really like this 3d modelling. what if we want it so that we procedurally generate the
+  tiles and you expand your world by solving one tile at a time. we store the procedurally generated
+  blocks of the map so they become fully explorable"). Each tile is a seeded slab of rock with turf
+  and whatever grows and stands on it (cabins, lamps, palms, ferns, ruins, yards), made from the
+  world seed mixed with the tile's (i, j) coordinates, so a tile made again from the same numbers is
+  the same tile leaf for leaf. Only "this square has been won" needs storing (localStorage now, server
+  later). Night scene, isometric orthographic camera, arrow keys / WASD, lights follow him. Walking
+  to the edge of a solved tile triggers a challenge (the Quiet's bigger-pile flashes); on success the
+  tile rises into place and its neighbours appear as dark ghosts. Everything solid on a tile is one
+  merged mesh coloured point by point, keeping the draw count low. `tile.ts` builds a tile, `main.ts`
+  runs the world. `node scripts/tiles-look.mjs <server> <folder>` saves pictures.
 
 Commit in micro-commits: one idea each, and the message says why.

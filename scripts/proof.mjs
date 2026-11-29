@@ -1270,6 +1270,33 @@ try {
     }
   }
 
+  // ---- the tile world: a floating island for every square, solved one at a time ----
+  {
+    const tiles = await browser.newPage();
+    tiles.on("console", (m) => { if (m.type() === "error") page.errors.push(`tiles: ${m.text()}`); });
+    tiles.on("pageerror", (e) => page.errors.push(`tiles: ${e}`));
+    await tiles.goto(`${base}/rustwater/tiles/`);
+    // clear any saved progress so the proof starts fresh
+    await tiles.evaluate(() => localStorage.removeItem("rustwater.tiles"));
+    await tiles.reload();
+    await tiles.waitForFunction(() => window.__tiles, null, { timeout: 20000 });
+    await sleep(800);
+    const t0 = await tiles.evaluate(() => window.__tiles.state());
+    check("the tile world opens with one solved tile", t0.solved.length === 1 && t0.solved[0] === "0,0", JSON.stringify(t0.solved));
+    // solve a neighbouring tile from the debug API
+    await tiles.evaluate(() => window.__tiles.solve(1, 0));
+    await sleep(1200);
+    const t1 = await tiles.evaluate(() => window.__tiles.state());
+    check("solving a tile stores it and loads its neighbours", t1.solved.length === 2 && t1.cells >= 12, `solved=${t1.solved.length} cells=${t1.cells}`);
+    // walk with the keyboard
+    const before = await tiles.evaluate(() => ({ x: +window.__tiles.state().boy.x, z: +window.__tiles.state().boy.z }));
+    await tiles.keyboard.down("ArrowUp"); await sleep(1000); await tiles.keyboard.up("ArrowUp");
+    const after = await tiles.evaluate(() => ({ x: +window.__tiles.state().boy.x, z: +window.__tiles.state().boy.z }));
+    check("arrow keys walk the boy on a tile", Math.hypot(after.x - before.x, after.z - before.z) > 2, `moved ${Math.hypot(after.x - before.x, after.z - before.z).toFixed(1)}`);
+    await shot(tiles, "tiles");
+    await tiles.close();
+  }
+
   // ---- a revoked link ----
   s.admin("revoke", "Max");
   check("revoking a link ends that person's game while they are playing",
