@@ -170,8 +170,7 @@ What he has is his hands, a habit of asking "why" until adults sigh, and a car h
 of wrecks.
 
 **His uncle**, Rustwater's last tinkerer, who taught him to take things apart and never once told
-him an answer. (This is the one real relationship I have put in. Say if you would rather not be in
-it.)
+him an answer. (Felix, asked on 11-29 whether the storyteller who asks Solace should be his uncle: "sure".)
 
 **Ember**, a spark that lives in the car's headlamp. She talks too much, is wrong often, and is
 never embarrassed about it. She does not know where she came from.
@@ -419,15 +418,65 @@ battle of all. An Echo always does its one thing perfectly, so a fight is won by
 that one thing is and using an Art it has no answer to. Winning is understanding, and it still
 feels like winning.
 
-**Battles are turn-based, and his strength is his own mind.** This is your idea: how hard a blow
-lands depends on how much he can do in a few seconds. I would make what he does a thing to see or
-judge, not a sum to answer: how many are in the swarm at a glance, what angle the shot needs, the
-instant the rising curve turns. Quick and right is a heavy blow; slow or wrong is a light one.
+**The Quiet: how a power is charged.** (Felix, 11-29: "powering up mgiht be solving as many math
+problems or minipuzzles in a given about of time. in real life to the character this is a split
+second. but we can use this to symbolize the interncal concentration that is going into his mind.
+kind of like the millions of calculations and solving the cpu and gpu does to just minimize a
+window".)
+
+Every time he uses an Art, the world stops. Rain hangs in the air, the Echo's fist stops a
+hand's width from his face, the colour drains to teal, and we are inside his head for what is,
+out there, a split second. This is the **Quiet**. In it come **flashes**: one tiny thing to see
+or do, about two seconds each, answered with one tap or one swipe. How many he gets through
+before the Quiet ends is how strong the power comes out. Then the world starts again, and the
+three stones he was going to throw are nine.
+
+A flash belongs to the Art being used, so the practice is always the right practice:
+
+| The Art | What a flash is |
+|---|---|
+| The Hand | How many, at a glance. Which pile is double. Split this into equal shares. Which side of the scale drops. Rows of stones: three rows of four. |
+| Farsight | Which piece fits the gap. Which way to turn it. Which mirror sends the light to the mark. |
+| Foresight | Where will it land. Which one gets there first. The moment the rising thing turns over. |
+| Making | What is missing to make this. Which two make that. |
+| Hearing | Which of these does she want. Which trade would both of them take. |
+| Remembering | Which came first. What changed. |
+
+It is drill, and it is honest about being drill: speed and sureness with small things is what
+fluency is, and it is exactly what he would be doing in his head. But it never looks like a
+worksheet, because it is the inside of a punch.
+
+The rules that keep it fun:
+
+- A wrong flash costs only the time it took. Nothing is marked wrong, nothing is taken away.
+- Even one flash gives the power something. He is never stopped by the Quiet, only made stronger
+  by it.
+- The flashes follow him: harder as he gets quicker, easier when he is tired, so the charge always
+  shows effort and never shows him up.
+- There is no score screen. The charge is shown as the thing itself: more stones, a longer ghost,
+  a brighter light.
+- Someone watching can tap flashes too, as watchers can help in the game today. Two minds in one
+  Quiet is a stronger blow.
+- Stillness, the seventh Art, makes the Quiet longer. That is what it is for.
+
+**He plays first and is challenged later.** (Felix: "lets have him interact in the game in a fun
+way then lets start introducing challenges and puzzles as we go along".) The first minutes of play
+ask nothing of him: he runs, smashes, races a cart downhill. The first Quiet comes only when the
+story needs it, and puzzles in the world (rooms solved with the Hand, light bent with Farsight)
+arrive one at a time across the first land, each after the power that solves it has already been
+fun to use.
+
+**Fights are turn-based, and his strength is his own mind.** He picks an Art, the Quiet charges
+it, the blow lands. Then the Echo takes its turn, always its one perfect move, and a Quiet can
+charge his guard too. An Echo is beaten by using an Art its one move has no answer to.
 
 **Writing comes later, as a power he wants.** Halfway through, Wesley starts carving **glyphs**:
 his own marks for things he already understands, so he can call on them faster. That is where
 numbers and symbols enter the game: as his invention, for speed, after the understanding. Nobody
-ever hands him an equation.
+ever hands him an equation. In the Quiet it pays at once: a pile of stones takes two seconds to
+read and a glyph takes half of one, so the same flashes start arriving as his own marks, and
+later as ordinary written sums, and more of them fit. He comes to want written arithmetic because
+it makes him hit harder.
 
 **What each Art is, underneath:**
 
@@ -465,13 +514,11 @@ lock would be new.
 ## What is Felix's to decide
 
 1. Is this the story, or should I write a different one?
-2. Is the uncle in it, and is he the one who is Lulled?
 3. You said "find a zero sum game". I have written the opposite, because I think it is what you
    meant: a bargain where both sides gain and neither can do better by cheating, which is a Nash
    equilibrium in a game that is not zero-sum. Say if you did mean one side's gain is the other's
    loss.
 4. Who are the six, to him and in the story?
-5. Battles: judging and seeing against the clock, as above, or written problems as you described?
 6. How hard may it land on a nine-year-old? As written, a village goes without water because of
    what he did, and a child his age blames him. I think that scene is the heart of it, and that
    it is safe because he mends it with his own hands. Say if it is too much.
