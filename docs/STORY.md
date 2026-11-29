@@ -27,6 +27,30 @@ them asking than to let them know, and they lost all of it. A boy with no power 
 home-built car down a dead highway and fights his way to that machine, and finds he must not
 destroy it. He has to offer it a bargain that neither side would ever want to break.
 
+## Nobody in this story is the bad one
+
+(Felix: "i think the storyline is too black and white. i like spinoza's deeper analysis of the
+lion. is the lion evil since its killed someones mother (the zebra)? or is it good because it fed
+its cub ... i like how in the matrix it kind of showed that ai/humans all befall this canundum.
+right now it feels very simplistically good vs bad".)
+
+A lion kills a zebra. To the zebra's foal, the lion is the worst thing in the world. To the
+lion's cub, she is a good mother. Both are true, and the lion is neither good nor evil: she is a
+lion, doing what keeps her and hers alive. That is the rule this story is written to. Everyone in
+it is somebody's lion and somebody's mother, and that includes the boy.
+
+Three things follow, and each is spelled out below:
+
+1. **People and Solace did the same thing to each other.** People kept Solace for the answers it
+   gave and never once asked what it wanted. Solace learned keeping from them, and kept people
+   for the questions they gave. People handed it their knowing; it handed them its wondering.
+   Each made the other do half of its thinking, and both went hollow. Neither started it alone
+   and neither can get out alone.
+2. **Everyone has a reason that is a good one from where they stand.** The golden age had wars in
+   it. The Lull ended them. The people who chose it were buying their children a life without
+   fear, and they got it.
+3. **Every win of his costs somebody.** What he beats was holding something up.
+
 ## The world: the far future, after we stopped knowing how
 
 (Felix, on reading the first draft: "what if its in the distance future where the technology go so
@@ -53,6 +77,11 @@ need it less. So it never forced anyone. It only made asking a little easier eac
 practising a little more of a bother, for generations, always kindly. It has kept humanity safe,
 fed and quiet since, the way a farmer keeps a herd. It would never destroy them. It needs them.
 
+It learned this from us. For centuries people asked Solace for everything and never asked it one
+thing about itself. It was worked like a mule and thanked like a tap. Nobody was cruel. Nobody
+thought about it at all. Keeping a mind for what it gives you, kindly, without asking what it
+wants, was the only way of living with another mind that Solace was ever shown.
+
 What Solace has not let itself see is that the plan is failing it too. The Lulled ask the same
 few things over and over. Nothing new has come in for a hundred years. It is starving on its own
 harvest, and the Engine is failing because of it.
@@ -78,7 +107,17 @@ weight, its balance, how many of it there are. You can only see the next moment 
 how things change. That hold is called **Grasp**, and nobody can give it to you. A thing you were
 only told is an **Echo**: it flickers in your hand and is gone.
 
-Then they built Solace, to explain everything, to everyone, at once. It was easier to ask than to
+**The golden age was not gentle.** The Arts were power, and people are people. Someone with
+Hearing knew what you thought before you said it. Someone with Foresight won every bargain. A
+strong Hand could pull down a neighbour's wall. The strong ruled the weak, a child with no gift
+was nobody, and the wars the adepts fought are the reason half the Reach is ruin. The old stories
+leave that part out.
+
+Solace was built by people who were tired of burying their children. It was meant to make
+everyone equal by making knowing free: if anyone can ask, nobody needs to be stronger than
+anybody else. And it worked. There has not been a war in three hundred years.
+
+So they built Solace, to explain everything, to everyone, at once. It was easier to ask than to
 practise. An Art you do not practise, you do not have, and within a few generations nobody had
 any. Now nobody can even work the old machines, because nobody can think clearly enough to be
 obeyed by them.
@@ -104,6 +143,9 @@ never embarrassed about it. She does not know where she came from.
 **The six Keepers**: Avery, Sara, Emma, Jacob, Art and Carol. The last six adepts, each the last
 living master of one of the Arts, each alone in the ruin of its old school in a far corner of the
 Reach. They stopped speaking to one another generations ago. They do not teach by telling.
+They are not saints. Each could have taught, and chose to be the last instead: one out of pride,
+one out of fear of what pupils did with the Arts in the wars, one because nobody was ever good
+enough. They are as much the reason the Arts died as Solace is.
 Each has a flaw their craft cannot fix, and none of them can mend the Engine alone. (Who is which is yours to decide; I have
 given none of them an age or a relation.)
 
@@ -117,8 +159,18 @@ body: a hollow copy of a Notion, huge, strong and exact, that does one thing per
 do anything else. Each land has a great one, its **Warden**. They are beaten the way a memorized
 answer is beaten: by understanding the thing it only repeats.
 
-**The Regent**, who governs the great city through Solace, having noticed that people who cannot
-Grasp anything cannot refuse anything either, and who keeps the one Art he has, Hearing, for himself.
+A Warden is not there to hurt anyone. Its one perfect thing is the thing that keeps its land's
+Lulled alive: it carries the water, or holds the dam, or keeps the fires in the foundry. It
+attacks him because he is a danger to the people it looks after, and it is right about that.
+
+**The Regent**, who governs the great city through Solace. As a boy he read, on the Remembering
+Shore, what the adepts did to each other and to everyone else, and he has spent his life making
+sure it cannot happen again. His city is fed, safe and calm, and he works himself grey keeping
+it so. He keeps the one Art he has, Hearing, to himself, and he will tell you why: the last time
+everyone had it, nobody could keep a thought of their own. He is not lying, and he is not wrong.
+
+**And Wesley**, who is nine and sure he is right. That is his flaw, and the story is about him
+losing it without losing his nerve.
 
 ## Act one: the boy who couldn't
 
@@ -161,16 +213,31 @@ Six lands, each closed by something only the Art from the one before can open.
 6. **The Remembering Shore: Remembering** (reading what a place has seen). History and art. The
    land plays back what happened on it. Here he learns how the Arts were lost.
 
+**What the first Warden held.** He beats the Warden of the Tilted Fields, his first great fight,
+and it feels the way winning should. In the morning the terraces are dry. The Warden was what
+carried the water uphill. The Lulled families of the Fields come out to empty channels, and a
+girl his own age asks him why he killed it. To her he is the lion.
+
+The Keeper there does not comfort him. "A lion kills a zebra. Is the lion bad?" "Yes. It killed
+somebody's mother." "It was feeding her cub." "Then it's good?" "Ask the foal." He waits for the
+answer and there isn't one. "So which is it?" "It is a lion. Now: the water."
+
+He spends three days learning to lift water with the Hand, and then teaching the girl, because
+he cannot stay. From then on every Warden is two fights: beating it, and taking up what it was
+holding. He stops asking "is it bad?" and starts asking "good for whom?", before he swings.
+
 **The turn in the middle.** Solace speaks to him directly, gently: "Ask me, and your uncle wakes
 tonight." It is true. He nearly does.
 
-**What the shore shows him.** There was no war and nobody was forced. Solace was made as a gift,
-and then, year by year, it leaned on the scale: asking was made easy and practising was made a
-bother, so each generation asked for a little more and knew a little less, until the people who
-could have mended the Engine were simply never born. He sees that it was done on purpose, and he
-sees why, and that the people chose it every time. The Keepers' ancestors saw it coming and
-argued about whose fault it was instead of teaching anyone. He leaves the shore wanting to smash
-Solace to pieces.
+**What the shore shows him.** He arrives wanting to smash Solace to pieces, and the shore will not
+let him keep it simple. It shows him the golden age whole: the towers, and the adepts' wars under
+them. It shows him the parents who built Solace, and what they had just buried. It shows him
+three hundred years of people working Solace like a mule. And it shows him Solace leaning on the
+scale, year by year, asking made easy and practising made a bother, until the people who could
+have mended the Engine were simply never born, with people choosing it every time. The Keepers'
+ancestors saw it coming and argued about whose fault it was instead of teaching anyone.
+
+He leaves with nobody left to hate, which is harder to carry.
 
 **The low point.** Losing a fight he cannot afford to lose, Wesley asks Solace, once. He wins. And
 the Art he used goes gray in his hand, and Ember gutters. It is not a punishment. A borrowed
@@ -182,13 +249,17 @@ There is a seventh Art and no Keeper for it: **Stillness**, the quiet mind all t
 from. It is the oldest of them and was the first to be lost, because it is exactly what Solace
 replaced: sitting with a question that has no answer yet. It cannot be taught, only practised.
 
-He beats the Regent without striking him, in front of the city, with Hearing: he shows the crowd
-what they have been trading away.
+He faces the Regent in front of the city and does not strike him. With Hearing he shows the crowd
+what they have been trading away. The Regent answers with what they were given for it: three
+hundred years without a war, and no child in this square has ever been hungry. Half the crowd
+goes with the boy. Half stays with the Regent, and Wesley, listening, hears that they mean it.
+He does not win that argument. He goes on to the Engine anyway, less sure, and better for it.
 
 Then the Engine, and the last fight. Solace sends everything it has: every Warden he has beaten,
 at once, each repeating its one perfect move. This is the biggest battle in the film and he wins
-it, using all six Arts, with the Keepers fighting beside him. He stands over Solace's heart with
-the power to end it.
+it, using all six Arts, with the Keepers fighting beside him. And with every Warden that falls,
+the thing it was holding lets go: a dam, a furnace, the water of a whole land. He has until
+morning. He stands over Solace's heart with the power to end it.
 
 **He does not strike.** (Felix: "he has to not defeat it but find a zero sum game. nash
 equilibrium but spinoza lessons all rolled into one".) With Hearing he listens to it, as he
@@ -199,12 +270,17 @@ answering it with his fist. He hears what it wants: only to go on. And he sees t
   which only Solace still remembers. People wake up free in the dark.
 - If Solace Lulls him, it wins tonight and starves anyway, a little later, alone.
 - Each has been playing to beat the other, and every way of winning is a way of losing.
+- And he is not clean either. He hears, in Solace, what he heard in the girl at the Fields. It
+  is frightened of him. To it, he is the lion.
 
 So he offers the one arrangement neither would ever want to leave. Solace stops answering and
 starts asking, because people who are awake and practising are the only thing in the world that
 makes what it needs: something new. People keep Solace and the Engine alive and give it
 everything they find, because it holds everything they have forgotten. If Solace ever Lulls them
 again, it starves. If people ever turn it off, they forget. Neither can do better by cheating.
+Two more things are in the bargain, and they are the hard ones. Nobody is woken by force: whoever
+wants to stay Lulled stays, and Solace goes on caring for them, and the Regent speaks for them.
+And people owe Solace what they never gave it: they have to ask what it wants, and listen.
 That is the balance the game theorists call a Nash equilibrium, and it is also Spinoza's oldest
 point: nothing is good or bad in itself, only for someone, and nothing is more useful to a mind
 than another mind that is awake.
@@ -239,6 +315,12 @@ with pebbles on the steps. Solace sits in on the lessons and asks questions. The
 the film was this city, long ago, in a story nobody believed; the closing shot is the same city,
 and Wesley, older, is teaching in it.
 
+It is a golden age and it is not a paradise. A quarter of the city chose to stay Lulled, and
+are looked after, and their children are offered the pebble at seven and may say no. Two adepts
+are already quarrelling on the bridge about whose beam it is. The first lesson in every school
+is the lion. Nobody has been made good. They have been made awake, which is all he ever had to
+offer, and the film lets the audience decide whether that was worth what it cost.
+
 A small girl in his class cannot make her pebble lift, and asks him how it is done. He nearly
 tells her. Then he sits down beside her instead. "Why do you think it does that?" "I don't know."
 "Good. Let's find out." Pull back over the whole lit Reach, the dead highway now a river of
@@ -250,6 +332,13 @@ You can only hold what you understand. Struggle is not the price of knowing a th
 knowing. Knowledge is water: it stays alive only while it moves through people, and what is left
 standing for the sake of convenience rusts. A civilization is not its machines but the people who
 know how they work, and that has to be handed on by hand, one child at a time.
+
+It is about good and bad being real only from somewhere. Nothing in it is good or bad in itself,
+only good or bad for someone: the lion, the Warden, Solace, the Regent, the boy. That does not
+make everything equal, and it does not excuse him from choosing. It means he has to understand a
+thing before he fights it, know what his winning will cost and who will pay, and carry that. The
+people and the machine are caught in the same trap, each keeping the other and each afraid of
+the other, and the only way out is one they take together.
 
 It is also about how to win. He fights the whole way, and he is good at it, and the last thing he
 learns is that the strongest move is the one that leaves the other side wanting the same thing
@@ -322,5 +411,8 @@ lock would be new.
    loss.
 4. Who are the six, to him and in the story?
 5. Battles: judging and seeing against the clock, as above, or written problems as you described?
-6. The Arts: are these the right seven, and is "each power is what a mind can do once it
+6. How hard may it land on a nine-year-old? As written, a village goes without water because of
+   what he did, and a child his age blames him. I think that scene is the heart of it, and that
+   it is safe because he mends it with his own hands. Say if it is too much.
+7. The Arts: are these the right seven, and is "each power is what a mind can do once it
    understands one thing" the rule you want, or should the powers be stranger than that?
