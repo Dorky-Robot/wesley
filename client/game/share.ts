@@ -8,13 +8,17 @@ import { type ClientMsg, SHOW_MAX } from "../../shared/protocol";
 // over the same connection as the game: nothing new has to get through
 // anyone's network.
 
-const EVERY = 0.2; // seconds between pictures
-const WIDE = 640; // pixels across: enough to read a gate's number, small enough to send
+// While someone has it open large: often, and wide enough to read a gate's number. While nobody does:
+// a small one now and then, for the little live picture on their screens. A phone's connection is thin.
+const WATCHED = { every: 0.25, wide: 560 };
+const UNWATCHED = { every: 2.5, wide: 220 };
 
 export class Sharer {
   private small = document.createElement("canvas");
   private wait = 0;
   private live = false;
+  /** how many people have this activity open large (the room says) */
+  watchers = 0;
 
   /** Call every frame with the canvas of the activity on screen, or null when there is none. */
   tick(dt: number, shown: { canvas: HTMLCanvasElement; title: string; caption: string } | null, watched: boolean, send: (m: ClientMsg) => void): void {
@@ -25,10 +29,11 @@ export class Sharer {
     }
     this.wait -= dt;
     if (this.wait > 0) return;
-    this.wait = EVERY;
+    const how = this.watchers > 0 ? WATCHED : UNWATCHED;
+    this.wait = how.every;
     const { canvas } = shown;
     if (!canvas.width || !canvas.height) return;
-    const w = Math.min(WIDE, canvas.width);
+    const w = Math.min(how.wide, canvas.width);
     const h = Math.max(1, Math.round((canvas.height / canvas.width) * w));
     if (this.small.width !== w || this.small.height !== h) {
       this.small.width = w;
@@ -38,7 +43,7 @@ export class Sharer {
     g.drawImage(canvas, 0, 0, w, h);
     // a busy picture is sent a little rougher rather than not at all
     let frame = "";
-    for (const quality of [0.6, 0.45, 0.3, 0.18]) {
+    for (const quality of [0.5, 0.35, 0.2]) {
       frame = this.small.toDataURL("image/jpeg", quality);
       if (frame.length <= SHOW_MAX) break;
     }

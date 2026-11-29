@@ -132,6 +132,13 @@ export class MiniHost {
     if (left) this.leave?.();
   }
 
+  /** A tap from a friend who is watching and helping: x and y are fractions of the picture. */
+  tapAt(x: number, y: number): void {
+    if (!this.game?.tap) return;
+    const r = this.canvas.getBoundingClientRect();
+    this.game.tap(x * r.width, y * r.height);
+  }
+
   /** returns true when the key was the game's */
   key(k: string, down: boolean): boolean {
     if (!this.game) return false;

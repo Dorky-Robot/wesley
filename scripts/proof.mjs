@@ -718,8 +718,24 @@ try {
     check("the friend taps the picture, and the one playing sees where, under the friend's name", await until(page, () => window.__wesley.debug().pings.some((p) => p.name === "Cousin Max" && Math.abs(p.x - 0.5) < 0.12 && Math.abs(p.y - 0.5) < 0.12), null, 4000));
     await sleep(300);
     await shot(page, "14b-pointed-at");
-    await page.click("#lesson-skip");
-    check("when the activity ends, so does the watching", await until(max, () => document.getElementById("watch").hidden && document.getElementById("show-pill").hidden, null, 6000));
+    // helping: when it is his turn, a friend's taps count in his game as his own would
+    for (let i = 0; i < 6; i++) {
+      const d = await page.evaluate(() => window.__lesson?.debug());
+      if (!d || d.turn) break;
+      await page.click("#lesson-next");
+      await sleep(160);
+    }
+    await until(max, () => /Your turn/.test(document.getElementById("watch-caption").textContent), null, 4000);
+    for (let i = 0; i < 24; i++) {
+      const d = await page.evaluate(() => window.__lesson?.debug());
+      if (!d || d.won) break;
+      if (d.hint) await max.touchscreen.tap(pic.x + d.hint.x * pic.width, pic.y + d.hint.y * pic.height);
+      await sleep(260);
+    }
+    check("a friend who is watching can tap to help: their taps finish his turn with him", await until(page, () => window.__lesson?.debug()?.won, null, 4000));
+    check("but the last tap, to go on, is his own", await page.isVisible("#lesson-next") && (await dbg(page)).lesson);
+    await page.click("#lesson-next");
+    check("when he finishes, he is out of it, and so is whoever was watching", await until(page, () => !window.__wesley.debug().lesson, null, 3000) && await until(max, () => document.getElementById("watch").hidden && document.getElementById("show-pill").hidden, null, 9000));
 
     // the stairs: the friend left behind is offered the way after him, though she has opened no stairs herself
     const stairs = async () => {

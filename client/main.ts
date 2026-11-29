@@ -8,6 +8,7 @@ import { type Link, clearOfflineProgress, forgetProfile, hasOfflineProgress, kee
 import type { Pack } from "../shared/content";
 import type { Profile } from "../shared/protocol";
 import core from "../content/core-1.json";
+import { watchForFaults } from "./oops";
 import storyJson from "../content/story.json";
 import { type Story, knownName } from "../shared/story";
 
@@ -23,6 +24,7 @@ const audio = new Audio();
 const game = new Game(gfx, hud, input, audio);
 (window as unknown as { __wesley: Game }).__wesley = game;
 
+watchForFaults();
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1")) {
   void navigator.serviceWorker.register("/sw.js").catch(() => {});
 }

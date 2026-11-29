@@ -103,6 +103,13 @@ export class LessonHost {
     this.say();
   }
 
+  /** A tap from a friend who is watching and helping: it counts in his turn, as his own would. */
+  tapAt(x: number, y: number): void {
+    if (!this.scene || !this.lesson || this.step < this.lesson.lines.length || this.won) return;
+    const r = this.canvas.getBoundingClientRect();
+    this.scene.tap(x * r.width, y * r.height, r.width, r.height);
+  }
+
   /** returns true when the key was the lesson's */
   key(k: string): boolean {
     if (!this.scene) return false;

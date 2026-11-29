@@ -9,6 +9,9 @@ interface Show { name: string; title: string; frame: string; caption: string; ag
 
 export class Watch {
   onPoint: (to: string, x: number, y: number) => void = () => {};
+  /** told whose activity is open large ("" for nobody), so only then is the full stream sent here */
+  onWatch: (who: string) => void = () => {};
+  private told = "";
   private shows = new Map<string, Show>();
   private watching = "";
   private pillFor = "";
@@ -72,7 +75,8 @@ export class Watch {
     let gone = false;
     for (const [from, s] of this.shows) {
       s.age += dt;
-      if (s.age > 3) {
+      // a small picture comes every few seconds while it is not open large: give it time
+      if (s.age > 8) {
         this.shows.delete(from);
         gone = true;
       }
@@ -82,6 +86,10 @@ export class Watch {
 
   private draw(): void {
     if (this.watching && !this.shows.has(this.watching)) this.watching = "";
+    if (this.told !== this.watching) {
+      this.told = this.watching;
+      this.onWatch(this.watching);
+    }
     const s = this.watching ? this.shows.get(this.watching)! : null;
     $("watch").hidden = !s;
     if (s) {

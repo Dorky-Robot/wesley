@@ -48,8 +48,12 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   lock opened or a Warden beaten counts for everyone on the level. Whatever game or lesson is
   on one screen is sent to the others as a small picture a few times a second
   (`client/game/share.ts`), so every activity, and every one to come, can be watched with no
-  code of its own; a watcher taps the picture to point, and the one playing sees where.
-  Helpers point and talk: they do not play it for him.
+  code of its own. A watcher's tap on the picture is shown to the one playing, under the
+  watcher's name, and counts in his game as his own would (Felix: "I cant tap to help him");
+  only Next and Done stay his. Pictures are heavy and a phone's connection is thin: the full
+  stream goes only to whoever has the activity open large, the server drops a picture before
+  it lets one delay a game message, and someone whose connection drops comes back where he
+  stood. A fault in a browser is reported home as one line in the server's log (`/api/oops`).
 - **Two trees, and what feeds each is the point** (`shared/skills.ts`). Skills (sword, bow,
   heart) are bought with levels, so with fighting. Tech (lantern, car) is bought with pages,
   so with what he works out at a lock. Nothing is handed to him by a level except a heart

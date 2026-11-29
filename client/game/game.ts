@@ -20,6 +20,7 @@ import { MiniHost } from "../mini/host";
 import { LessonHost } from "../lesson/host";
 import { Sharer } from "./share";
 import { addPing, pingList } from "./pings";
+import { report } from "../oops";
 import { raceGame } from "../mini/race";
 import { paintGame } from "../mini/paint";
 import { memoryGame } from "../mini/memory";
@@ -99,6 +100,7 @@ export class Game {
     hud.onCar = () => this.toggleCar();
     hud.trees.onLearn = (id) => this.link?.send({ t: "learn", id });
     hud.watch.onPoint = (to, x, y) => this.link?.send({ t: "point", to, x, y });
+    hud.watch.onWatch = (who) => this.link?.send({ t: "watch", who });
     hud.onLesson = (kind) => {
       const lesson = story.lessons?.[kind];
       if (!lesson || this.lessons.active || this.mini.active) return;
@@ -118,7 +120,12 @@ export class Game {
     this.started = true;
     this.last = performance.now();
     const loop = (now: number) => {
-      this.frame(now);
+      // one bad frame must not be the last one: the game goes on, and the fault is reported
+      try {
+        this.frame(now);
+      } catch (e) {
+        report(e);
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -436,10 +443,18 @@ export class Game {
         return this.hud.watch.update(m.from, m.name, m.title, m.frame, m.caption);
       case "point":
         // a friend pointing at my game or lesson: it is drawn on the activity, where I am looking
+        // A friend watching my game or lesson tapped it. I see where, under their name, and the tap
+        // counts as if it were mine (Felix, 2026-11-28: "I cant tap to help him"): they can place a
+        // picture on the film, pick a lane, add a row. They cannot press Next or Done for me.
         if (m.to === this.me.id && (this.mini.active || this.lessons.active)) {
           addPing(m.x, m.y, m.name);
           this.audio.play("talk");
+          if (this.lessons.active) this.lessons.tapAt(m.x, m.y);
+          else this.mini.tapAt(m.x, m.y);
         }
+        return;
+      case "watched":
+        this.sharer.watchers = m.n;
         return;
       case "went": {
         if (!this.world) return;
