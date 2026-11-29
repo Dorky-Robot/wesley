@@ -172,6 +172,17 @@ const server = createServer(async (req, res) => {
       return void res.end();
     }
 
+    // What went wrong in someone's browser, said by the browser itself: the only way to see a fault on
+    // a device nobody here can hold. A line in the log; nothing is stored.
+    if (path === "/api/oops" && req.method === "POST") {
+      const who = store.playerFor(cookieOf(req));
+      if (!who || !ownOrigin(req) || throttled(`oops:${who.id}`)) return send(res, 204, "");
+      const body = (await readJson(req, 4000).catch(() => null)) as { what?: unknown; where?: unknown; ua?: unknown } | null;
+      const clip = (v: unknown, n: number) => String(v ?? "").replace(/[\r\n]+/g, " | ").slice(0, n);
+      if (body) console.log(`oops: ${who.name}: ${clip(body.what, 300)} @ ${clip(body.where, 500)} [${clip(body.ua, 160)}]`);
+      return send(res, 204, "");
+    }
+
     if (path === "/api/me") {
       const profile = store.playerFor(cookieOf(req));
       if (!profile) return send(res, 401, JSON.stringify({ error: "invite needed" }), "application/json");
@@ -291,7 +302,11 @@ server.on("upgrade", (req, socket, head) => {
 
 function play(ws: WebSocket, profile: Profile, secret: string): void {
   const out = (msg: ServerMsg) => {
-    if (ws.readyState === ws.OPEN && ws.bufferedAmount < 1_000_000) ws.send(JSON.stringify(msg));
+    if (ws.readyState !== ws.OPEN) return;
+    // A picture of a friend's activity is the first thing to go when this connection is behind: it is
+    // out of date in a fifth of a second anyway, and it must never crowd out the game's own messages.
+    if (msg.t === "show" && msg.frame !== null && ws.bufferedAmount > 48_000) return;
+    if (ws.bufferedAmount < 1_000_000) ws.send(JSON.stringify(msg));
   };
   const bye = (why: "elsewhere" | "revoked") => {
     out({ t: "bye", why });

@@ -26,6 +26,9 @@ export class Hub {
     return r;
   }
 
+  /** where each player last stood, and when: a dropped connection comes back to the same spot */
+  private lastAt = new Map<string, { realm: number; x: number; z: number; t: number }>();
+
   private sessions = new Map<string, { handle(msg: ClientMsg): void; close(): void; kick?: () => void; profile: Profile }>();
 
   /**
@@ -64,7 +67,9 @@ export class Hub {
       send({ t: "full" });
       return null;
     }
-    room.join(profile, send);
+    // back where he was, if he was here a moment ago (a dropped connection, a second device taking over)
+    const was = this.lastAt.get(profile.id);
+    room.join(profile, send, was && was.realm === room.realm && Date.now() - was.t < 120_000 ? was : undefined);
     let open = true;
     const session = {
       profile,
@@ -81,6 +86,7 @@ export class Hub {
           // the ones left behind are told where he went, so they can follow
           room.notify({ t: "went", id: profile.id, name: profile.name, realm: to }, profile.id);
           room.leave(profile.id);
+          this.lastAt.delete(profile.id); // a new level is entered by its stairs, not where he stood on the last one
           room = next;
           room.join(profile, send);
           this.hooks.save(profile);
@@ -91,6 +97,8 @@ export class Hub {
       close: () => {
         if (!open) return;
         open = false;
+        const at = room.where(profile.id);
+        if (at) this.lastAt.set(profile.id, { realm: room.realm, ...at, t: Date.now() });
         room.leave(profile.id);
         if (this.sessions.get(profile.id) === session) this.sessions.delete(profile.id);
       },

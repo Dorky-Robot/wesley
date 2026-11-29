@@ -715,3 +715,70 @@ describe("one adventure, shared", () => {
     expect(b.seen.filter((m) => m.t === "show").at(-1)).toMatchObject({ frame: null });
   });
 });
+
+describe("a thin connection", () => {
+  it("is sent the full stream of an activity only while it is watching, and a small picture now and then otherwise", () => {
+    const room = new Room(20261128, 0, pack, { save() {} }, false, 42);
+    (room as unknown as { enemies: unknown[] }).enemies = [];
+    const a = seat(room, "wes");
+    const b = seat(room, "uncle");
+    const frame = `data:image/jpeg;base64,${"A".repeat(500)}`;
+    const shows = () => b.seen.filter((m) => m.t === "show" && m.frame !== null).length;
+    const real = Date.now;
+    let now = real();
+    Date.now = () => now;
+    try {
+      // not watching: the first picture comes, the next few do not, and one comes again after a while
+      for (let i = 0; i < 6; i++) {
+        now += 250;
+        a.send({ t: "show", title: "The Lantern Run", frame });
+      }
+      b.pump();
+      expect(shows()).toBe(1);
+      now += 2600;
+      a.send({ t: "show", title: "The Lantern Run", frame });
+      b.pump();
+      expect(shows()).toBe(2);
+      // watching: every picture, and the one playing is told someone is
+      b.send({ t: "watch", who: "wes" });
+      a.pump();
+      expect(a.seen.filter((m) => m.t === "watched").at(-1)).toMatchObject({ n: 1 });
+      for (let i = 0; i < 5; i++) {
+        now += 250;
+        a.send({ t: "show", title: "The Lantern Run", frame });
+      }
+      b.pump();
+      expect(shows()).toBe(7);
+      // the end of it always arrives, watching or not
+      b.send({ t: "watch", who: "" });
+      a.pump();
+      expect(a.seen.filter((m) => m.t === "watched").at(-1)).toMatchObject({ n: 0 });
+      a.send({ t: "show", title: "", frame: null });
+      b.pump();
+      expect(b.seen.filter((m) => m.t === "show").at(-1)).toMatchObject({ frame: null });
+    } finally {
+      Date.now = real;
+    }
+  });
+
+  it("comes back where it stood when the connection drops, not at the camp fire", () => {
+    const hub = new Hub(20261128, pack, { save() {} }, true);
+    const wes = newProfile("wes", "Wesley");
+    const got: ServerMsg[] = [];
+    const first = hub.connect(wes, (m) => got.push(m))!;
+    const start = (got.find((m) => m.t === "welcome") as { players: Array<{ x: number; z: number }> }).players[0]!;
+    // he walks off toward the first lock, then the connection drops
+    let at = { x: start.x, z: start.z };
+    for (let i = 0; i < 6; i++) {
+      at = { x: at.x, z: at.z - 2 };
+      first.handle({ t: "move", x: at.x, z: at.z, yaw: 0, anim: 1 });
+    }
+    first.close();
+    got.length = 0;
+    const again = hub.connect(wes, (m) => got.push(m))!;
+    const back = (got.find((m) => m.t === "welcome") as { players: Array<{ x: number; z: number }> }).players[0]!;
+    expect(Math.hypot(back.x - at.x, back.z - at.z)).toBeLessThan(0.1);
+    expect(Math.hypot(back.x - start.x, back.z - start.z)).toBeGreaterThan(8);
+    again.close();
+  });
+});

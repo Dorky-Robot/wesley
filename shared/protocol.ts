@@ -108,6 +108,8 @@ export type ClientMsg =
   | { t: "show"; title: string; frame: string | null; caption?: string }
   // "look here": a watcher points at a spot on someone's activity (x and y are fractions of the picture)
   | { t: "point"; to: string; x: number; y: number }
+  // whose activity I have opened to watch large ("" for nobody): only a watcher is sent the full stream of pictures
+  | { t: "watch"; who: string }
   | { t: "chat"; text: string }
   | { t: "rtc"; to: string; data: unknown }
   | { t: "media"; cam: boolean; mic: boolean }
@@ -140,6 +142,8 @@ export type ServerMsg =
   | { t: "learned"; id: string }
   | { t: "show"; from: string; name: string; title: string; frame: string | null; caption: string }
   | { t: "point"; from: string; name: string; to: string; x: number; y: number }
+  // how many people have my activity open large: I send pictures often only while someone does
+  | { t: "watched"; n: number }
   // someone took the stairs: the others may go with them
   | { t: "went"; id: string; name: string; realm: number }
   | { t: "honk"; by: string }

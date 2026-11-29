@@ -44,6 +44,9 @@ interface Player {
   mendIn: number; // seconds until his lantern mends him again
   showAt: number; // when he last sent a picture of his activity
   pointAt: number; // when he last pointed at someone's
+  watching: string; // whose activity he has open large, or ""
+  thumbAt: Map<string, number>; // when he was last sent a small picture of each other player's activity
+  at?: { x: number; z: number }; // where to put him when he comes back in (see join)
 }
 
 interface Enemy extends EnemyView {
@@ -150,13 +153,25 @@ export class Room {
 
   // ---- people coming and going ----
 
-  join(profile: Profile, send: Send): void {
+  /** Where someone on this level is standing, for the hub to remember when they drop. */
+  where(id: string): { x: number; z: number } | null {
+    const p = this.players.get(id);
+    return p ? { x: p.x, z: p.z } : null;
+  }
+
+  join(profile: Profile, send: Send, at?: { x: number; z: number }): void {
     const w = this.world;
     const p: Player = {
       id: profile.id, profile, send,
       x: w.spawn.x + this.rng.range(-2, 2), z: w.spawn.z + 4 + this.rng.range(-1, 1), yaw: Math.PI, anim: 0,
-      hp: maxHpOf(profile), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(), car: "", charge: 1, rolling: 0, mendIn: 0, showAt: 0, pointAt: 0,
+      hp: maxHpOf(profile), brush: [], cam: false, mic: false, safe: 2, swingAt: 0, shotAt: 0, tile: "", tried: new Set(), car: "", charge: 1, rolling: 0, mendIn: 0, showAt: 0, pointAt: 0, watching: "", thumbAt: new Map(),
     };
+    // Someone whose connection dropped and came back is put where he was, not back at the camp fire:
+    // he may be in the middle of a lock on the far side of the level.
+    if (at && walkable(w, at.x, at.z)) {
+      p.x = at.x;
+      p.z = at.z;
+    }
     profile.realm = this.realm;
     profile.cars ??= [];
     settle(profile);
@@ -185,6 +200,18 @@ export class Room {
     this.players.delete(id);
     this.hooks.save(p.profile);
     this.broadcast({ t: "leave", id });
+    // whoever they were watching has one watcher fewer; whoever was watching them is watching nobody
+    this.tellWatched(p.watching);
+    for (const q of this.players.values()) if (q.watching === id) q.watching = "";
+  }
+
+  /** Tell someone how many have their activity open large. */
+  private tellWatched(id: string): void {
+    const host = this.players.get(id);
+    if (!host) return;
+    let n = 0;
+    for (const q of this.players.values()) if (q.watching === id) n++;
+    host.send({ t: "watched", n });
   }
 
   /** Tell everyone on this level something from outside the room (the hub: someone took the stairs). */
@@ -242,7 +269,27 @@ export class Room {
         if (frame === undefined || (frame !== null && now - p.showAt < 110)) return;
         p.showAt = now;
         const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-        this.broadcast({ t: "show", from: p.id, name: p.profile.name, title: clip(msg.title, 60), frame, caption: clip(msg.caption, 300) }, p.id);
+        // Pictures are heavy, and a phone's connection is thin: the full stream goes only to whoever has
+        // this activity open large. Everyone else gets one now and then, for the small live picture, and
+        // always the word that it is over. (Sent to all, a few people in activities filled a slow
+        // connection until the game's own messages were dropped: a finished lock that did not open.)
+        const out: ServerMsg = { t: "show", from: p.id, name: p.profile.name, title: clip(msg.title, 60), frame, caption: clip(msg.caption, 300) };
+        for (const q of this.players.values()) {
+          if (q.id === p.id) continue;
+          if (frame !== null && q.watching !== p.id) {
+            if (now - (q.thumbAt.get(p.id) ?? 0) < 2500) continue;
+            q.thumbAt.set(p.id, now);
+          }
+          q.send(out);
+        }
+        return;
+      }
+      case "watch": {
+        const who = String(msg.who ?? "");
+        if (who === p.watching || who === p.id) return;
+        const before = p.watching;
+        p.watching = this.players.has(who) ? who : "";
+        for (const id of [before, p.watching]) this.tellWatched(id);
         return;
       }
       case "point": {
