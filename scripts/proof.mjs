@@ -1275,7 +1275,7 @@ try {
     const tiles = await browser.newPage();
     tiles.on("console", (m) => { if (m.type() === "error") page.errors.push(`tiles: ${m.text()}`); });
     tiles.on("pageerror", (e) => page.errors.push(`tiles: ${e}`));
-    await tiles.goto(`${base}/rustwater/tiles/`);
+    await tiles.goto(`${s.url}/rustwater/tiles/`);
     // clear any saved progress so the proof starts fresh
     await tiles.evaluate(() => localStorage.removeItem("rustwater.tiles"));
     await tiles.reload();
