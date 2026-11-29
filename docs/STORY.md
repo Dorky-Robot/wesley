@@ -14,10 +14,10 @@ can be read at https://wesley.felixflor.es/grasp-concept/index.html.
 
 ## The one line
 
-In a far future where nobody remembers how anything works, and you can only move what you truly
-understand, a boy with no power at all drives a
-home-built car down a dead highway to wake a world that has stopped thinking, and finds that the
-machine putting it to sleep was built out of love.
+In a far future, people had trained their minds until they could move things with a thought and
+see the next moment coming, then built a machine to explain everything and lost all of it. A boy
+with no power at all drives a home-built car down a dead highway to wake a world that has stopped
+thinking, and finds that the machine putting it to sleep was built out of love.
 
 ## The world: the far future, after we stopped knowing how
 
@@ -26,7 +26,9 @@ advance we go complacent and forgot how anything works, and now humanity is stuc
 destroyuing itself". This section and the ending are rewritten for that.)
 
 It is the far future. People built machines so capable that nobody needed to know how anything
-worked, and after enough generations nobody did. The machines are still running. They are also
+worked, and after enough generations nobody did. With the knowing went something greater, the
+powers of mind their ancestors had spent thousands of years learning (the Arts, below). The
+machines are still running. They are also
 wearing out, one at a time, and there is no one left who can mend them.
 
 The land is called the Reach. Its lights are going out a district at a time. When something breaks,
@@ -240,3 +242,5 @@ lock would be new.
    Is that the story you want to tell him?
 4. Who are the six, to him and in the story?
 5. Battles: judging and seeing against the clock, as above, or written problems as you described?
+6. The Arts: are these the right seven, and is "each power is what a mind can do once it
+   understands one thing" the rule you want, or should the powers be stranger than that?
