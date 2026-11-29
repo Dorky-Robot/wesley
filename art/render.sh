@@ -23,7 +23,9 @@ if [ "$mode" = model ]; then
   [ -s "$here/../public/rustwater/$name/$name.gltf" ] || { echo "no model came back"; exit 1; }
   echo "public/rustwater/$name/"
 elif [ "$mode" = still ]; then
-  ssh "$host" "cd $there && mkdir -p out && /opt/homebrew/bin/blender -b -P $name.py -- still $frame out > out/$name-still.log 2>&1; tail -2 out/$name-still.log"
+  # the last still of that number, whatever scene it was of, is cleared away first: what comes home is this run's or nothing
+  ssh "$host" "cd $there && mkdir -p out && rm -f out/still-$(printf %03d "$frame").png && /opt/homebrew/bin/blender -b -P $name.py -- still $frame out > out/$name-still.log 2>&1; tail -2 out/$name-still.log"
+  rm -f "$here/out/$name-$(printf %03d "$frame").png"
   rsync -a "$host:$there/out/still-$(printf %03d "$frame").png" "$here/out/$name-$(printf %03d "$frame").png"
   echo "art/out/$name-$(printf %03d "$frame").png"
 else
