@@ -68,6 +68,12 @@ export interface Story {
    * deguised as a video game skills he needs to master to keep moving forward"). By kind of lock.
    */
   lessons: Record<string, Lesson>;
+  /**
+   * The cut scene when a lock opens: the Hush lets go of the room, and the spark tells the next beat
+   * of the story over it. `lifts` is what she says when there is no new beat to tell; `open` is the
+   * words under the page's name.
+   */
+  cine: { lifts: string; open: string };
   chapters: Chapter[]; // one per island, from the first
   beyond: Chapter; // every island after the written ones
 }
@@ -123,6 +129,7 @@ function writtenLines(story: Story): Array<{ who: string; text: string }> {
   const out: Array<{ who: string; text: string }> = [];
   out.push({ who: story.keeper, text: story.garage.keeper });
   for (const text of [story.garage.hint, story.garage.bought, story.garage.empty, story.garage.lock, story.garage.rival]) out.push({ who: story.spark, text });
+  if (story.cine) out.push({ who: story.spark, text: story.cine.lifts });
   for (const l of Object.values(story.lessons ?? {})) for (const text of [...l.lines, l.turn, l.done]) out.push({ who: story.keeper, text });
   for (const ch of [...story.chapters, story.beyond]) {
     for (const text of ch.arrive) out.push({ who: story.keeper, text });
@@ -157,6 +164,7 @@ export function validateStory(story: Story, pagesPerIsland: number, pagesToLeave
   const g = story.garage;
   for (const k of ["keeper", "hint", "bought", "empty", "lock", "rival"] as const) if (typeof g?.[k] !== "string" || !g[k].trim() || g[k].length > 280) errs.push(`garage: ${k}`);
   for (const [kind, l] of Object.entries(story.lessons ?? {})) {
+    if (!story.cine?.lifts || !story.cine?.open) errs.push("cine: what the spark says when the Hush lifts, and the words under a page's name");
     if (!l.title || !l.skill || !Array.isArray(l.lines) || l.lines.length < 1 || l.lines.length > 4) errs.push(`lesson ${kind}: a title, a skill and 1 to 4 lines`);
     for (const text of [...(l.lines ?? []), l.turn, l.done]) if (typeof text !== "string" || !text.trim() || text.length > 280) errs.push(`lesson ${kind}: a line is empty or over 280 characters`);
   }

@@ -1,5 +1,5 @@
 {
-  "id": "story-5",
+  "id": "story-6",
   "title": "The Lost Atlas",
   "keeper": "Bento",
   "spark": "Ember",
@@ -24,56 +24,59 @@
   },
   "lessons": {
     "flow": {
-      "title": "Adding Up Speed",
+      "title": "Adding Up",
       "skill": "The Sum of Speeds",
       "lines": [
-        "Look at what you just did. Each second, the cart rolled as far as its speed. One step, then three, then two, then one.",
-        "Stand those speeds side by side and count the squares. Seven squares, seven steps. Distance is speed, added up over time.",
-        "Now slice time thinner and thinner. The stack turns into a smooth hill, and the distance is all the space under it. People write that with a tall S, and call it the integral."
+        "This is a page Wren wrote. It says: anything that changes can be added up. Steps, drops of water, days. Add up every little bit, and you know the whole.",
+        "Your cart rolled one step, then three, then two, then one. Stand those speeds side by side and count the squares. Seven squares, seven steps. Speed, added up over time, is distance.",
+        "It works for everything that flows. A lamp burns a little oil each minute: add the minutes and you know when it goes dark. Slice time thin enough and the stack becomes a smooth hill. The space under it has a name: the integral."
       ],
       "turn": "Your turn. The cart must roll exactly six steps. Tap the columns until the squares add up to six.",
-      "done": "Six squares, six steps. You can add up speed. Not many people your age can say that."
+      "done": "Six squares, six steps. The Hush cannot be added up, which is why it hid this page. Now it is yours."
     },
     "mirrors": {
-      "title": "Angle In, Angle Out",
+      "title": "The Law of Light",
       "skill": "The Law of Reflection",
       "lines": [
-        "Light is stubborn. It goes in a straight line until something turns it.",
+        "Wren drew this page by lantern light. Light is stubborn, she wrote. It goes in a straight line until something turns it.",
         "When it meets a mirror, picture a line standing straight up from the glass. The light comes in on one side of that line and leaves on the other, at exactly the same angle.",
-        "Angle in equals angle out. Every mirror, every time. It is how I aim a lens."
+        "A ball off a wall does the same. So does a shout off a cliff. Angle in equals angle out: it is how a lantern lights a hall around a corner, and how I aim a lens."
       ],
       "turn": "Your turn. Turn the mirror until the beam hits the gem.",
-      "done": "There. You did not guess. You aimed. That is the law of reflection."
+      "done": "You did not guess. You aimed. The Hush hides in corners, and now you can send light around them."
     },
     "stones": {
-      "title": "Jumps and Rows",
+      "title": "Equal Jumps",
       "skill": "Multiples",
       "lines": [
-        "Every stone that held you was a multiple. A multiple is where you land when you take the same jump again and again. Jumps of three land on three, six, nine, twelve.",
-        "Lay them out as rows of dots and you can see it. Three rows of four is twelve. Turn your head, and it is four rows of three. Still twelve."
+        "This page is about things that come in equal lots. Wren counted the whole Deep that way: stairs by the flight, torches by the wall, pages by the level.",
+        "Take the same jump again and again, and where you land are the multiples. Jumps of three land on three, six, nine, twelve.",
+        "Lay them out as rows and you can see it without counting. Three rows of four is twelve. Turn your head, and it is four rows of three. Still twelve."
       ],
       "turn": "Your turn. Tap to add rows of five until you have twenty dots.",
-      "done": "Four rows of five is twenty. Now you can see a multiple before you count it."
+      "done": "Four rows of five is twenty. Eight pages on every level, level after level: you can know how many the Hush took before you count them."
     },
     "mixing": {
-      "title": "Three Colors Make Them All",
+      "title": "Where Colors Come From",
       "skill": "Mixing Colors",
       "lines": [
-        "Red, yellow and blue. You cannot mix them from anything else, so painters call them the primary colors.",
-        "Mix two of them and something new appears. Red and yellow make orange. Yellow and blue make green. Blue and red make purple."
+        "The Hush turns the world gray, and this is the page it fears most. It says where colors come from.",
+        "Red, yellow and blue cannot be mixed from anything else. Painters call them the primary colors.",
+        "Mix two of them and something new appears: orange, green, purple. Every color the Hush drained from these halls was made from those three. So every one of them can be made again."
       ],
       "turn": "Your turn. Make green. Tap the two paints that mix into it.",
-      "done": "Yellow and blue. Every leaf in every painting starts that way."
+      "done": "Yellow and blue. Every leaf in every painting starts that way. You just put a color back into the world."
     },
     "race": {
       "title": "Adding in a Hurry",
       "skill": "Multiplying",
       "lines": [
-        "You were multiplying at full speed back there. Multiplying is only adding in a hurry.",
-        "Three times four means four, and four more, and four more. Three jumps of four along the line, and you land on twelve."
+        "The Mapkeepers built the Lantern Run to carry pages fast. To ride it you have to count fast, and Wren's page says how.",
+        "Multiplying is adding in a hurry. Three times four means four, and four more, and four more.",
+        "Three jumps of four along the track, and you land on twelve. Anything that comes in equal lots works the same way: wheels on carts, lanterns in rows, steps on stairs."
       ],
       "turn": "Your turn. Two times five. Tap to jump five at a time, and stop on the answer.",
-      "done": "Two jumps of five is ten. Fast and right. That wins races."
+      "done": "Two jumps of five is ten. Fast and right. That is how a Mapkeeper outruns the fog."
     }
   },
   "chapters": [
@@ -287,5 +290,9 @@
         ]
       }
     }
+  },
+  "cine": {
+    "lifts": "The Hush lets go of this room. Look! The color is coming back.",
+    "open": "The page is free"
   }
 }
