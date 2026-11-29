@@ -30,9 +30,12 @@
   article p:last-child { margin-bottom: 16px; color: #d9cdb2; }
   article p b { display: block; font: 700 11px/1.6 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
   h2 { font: 700 15px/1.3 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: var(--gold); margin: 46px 0 10px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+  .two img { width: 100%; border-radius: 12px; display: block; }
+  .two p { margin: 0 0 12px; }
   ul { padding-left: 1.2em; max-width: 860px; } li { margin-bottom: 8px; }
   .note { color: var(--soft); font-size: 16px; }
-  @media (max-width: 760px) { h1 { font-size: 30px; letter-spacing: 0.16em; } .line { font-size: 19px; } .board { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { h1 { font-size: 30px; letter-spacing: 0.16em; } .line { font-size: 19px; } .board { grid-template-columns: 1fr; } .two { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -40,8 +43,8 @@
   <p class="sub"><a href="../">Rustwater</a> · the opening, shot by shot</p>
   <h1>AND THEN THEY FORGOT</h1>
   <p class="sub">Storyboard · first pass · nothing here is built</p>
-  <p class="line">1:38 of film, and then the gears are in his hands. From there he is never taken out of the game again: he turns, lifts, walks and drives his way to the title.</p>
-  <div class="strip"><i class="film" style="flex:8" title="1"></i><i class="film" style="flex:6" title="2"></i><i class="film" style="flex:5" title="3"></i><i class="film" style="flex:7" title="4"></i><i class="film" style="flex:9" title="5"></i><i class="film" style="flex:6" title="6"></i><i class="film" style="flex:12" title="7"></i><i class="film" style="flex:9" title="8"></i><i class="film" style="flex:11" title="9"></i><i class="film" style="flex:9" title="10"></i><i class="film" style="flex:8" title="11"></i><i class="film" style="flex:8" title="12"></i><i class="play" style="flex:14" title="13"></i><i class="film" style="flex:6" title="14"></i><i class="play" style="flex:14" title="15"></i><i class="play" style="flex:14" title="16"></i><i class="play" style="flex:14" title="17"></i></div>
+  <p class="line">0:53 of film, and then he is loose in the scrapyard. Play and film trade places five times before the title, with no menu and no loading screen between them, and it ends in his first fight.</p>
+  <div class="strip"><i class="film" style="flex:8" title="1"></i><i class="film" style="flex:6" title="2"></i><i class="film" style="flex:5" title="3"></i><i class="film" style="flex:7" title="4"></i><i class="film" style="flex:9" title="5"></i><i class="film" style="flex:6" title="6"></i><i class="film" style="flex:12" title="7"></i><i class="play" style="flex:14" title="8"></i><i class="film" style="flex:9" title="9"></i><i class="film" style="flex:11" title="10"></i><i class="film" style="flex:9" title="11"></i><i class="film" style="flex:8" title="12"></i><i class="film" style="flex:8" title="13"></i><i class="play" style="flex:14" title="14"></i><i class="film" style="flex:6" title="15"></i><i class="play" style="flex:14" title="16"></i><i class="play" style="flex:14" title="17"></i><i class="play" style="flex:14" title="18"></i><i class="play" style="flex:14" title="19"></i></div>
   <p class="key"><b>■</b> film &nbsp; <b class="p">■</b> he is playing</p>
 
   <div class="board">
@@ -94,82 +97,114 @@
       <p><b>We see</b>The workshop. The boy in his hammock, his uncle on a crate: it was his voice all along. Behind them the half-built car, and in its headlamp a spark nobody notices.</p>
       <p><b>We hear</b>&quot;Is it true?&quot; &quot;I don&#x27;t know. What do you think?&quot; &quot;I think you made it up.&quot; &quot;Then tomorrow you can help me make the car up too.&quot;</p>
     </article>
+    <article class="play">
+      <img loading="lazy" src="o08-the-yard.jpg" alt="">
+      <header><span class="n">8</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <h3>The yard</h3>
+      <p><b>We see</b>Morning, and the first thing the player does is play. The scrapyard is his: run, climb, knock over towers of junk with a wrench, ride a soapbox cart down the scrap hill as fast as it will go. His uncle calls for three parts for the car and they can be found anywhere. Nothing here can be failed and nothing is a puzzle.</p>
+      <p><b>We hear</b>His uncle, laughing: &quot;Again! Faster!&quot; The robots along the hill say nothing, as always.</p>
+    </article>
     <article class="film">
       <img loading="lazy" src="o08-it-will-not-start.jpg" alt="">
-      <header><span class="n">8</span><span class="tag">Film</span><span class="t">0:53 · 9 s</span></header>
+      <header><span class="n">9</span><span class="tag">Film</span><span class="t">0:53 · 9 s</span></header>
       <h3>It will not start</h3>
-      <p><b>We see</b>Morning. Both of them under the hood. Chalk marks on the wall: forty-one days. The engine coughs and dies.</p>
+      <p><b>We see</b>Both of them under the hood with the parts he found. Chalk marks on the wall: forty-one days. The engine coughs and dies.</p>
       <p><b>We hear</b>His uncle, rubbing his eyes: &quot;Again.&quot;</p>
     </article>
     <article class="film">
       <img loading="lazy" src="o09-he-asks.jpg" alt="">
-      <header><span class="n">9</span><span class="tag">Film</span><span class="t">1:02 · 11 s</span></header>
+      <header><span class="n">10</span><span class="tag">Film</span><span class="t">1:02 · 11 s</span></header>
       <h3>He asks</h3>
       <p><b>We see</b>Night. His uncle alone at the engine. On the wall, the small lamp every house has. He looks at the sleeping boy, then at the lamp. Light pours over the engine and it is mended in a breath.</p>
       <p><b>We hear</b>Solace, gently: &quot;You are tired. Shall I?&quot; A long pause. &quot;...Fix it.&quot;</p>
     </article>
     <article class="film">
       <img loading="lazy" src="o10-the-morning-after.jpg" alt="">
-      <header><span class="n">10</span><span class="tag">Film</span><span class="t">1:13 · 9 s</span></header>
+      <header><span class="n">11</span><span class="tag">Film</span><span class="t">1:13 · 9 s</span></header>
       <h3>The morning after</h3>
       <p><b>We see</b>The engine purrs. His uncle sits in the doorway with his tea, calm, smiling, sitting exactly like the old robot beside him.</p>
       <p><b>We hear</b>&quot;How did it do it?&quot; &quot;Does it matter? It runs.&quot;</p>
     </article>
     <article class="film">
       <img loading="lazy" src="o11-he-will-not-ask.jpg" alt="">
-      <header><span class="n">11</span><span class="tag">Film</span><span class="t">1:22 · 8 s</span></header>
+      <header><span class="n">12</span><span class="tag">Film</span><span class="t">1:22 · 8 s</span></header>
       <h3>He will not ask</h3>
       <p><b>We see</b>He tears the mended gear out of the engine and throws it into the yard. The lamp on the wall brightens. He throws a rag over it.</p>
       <p><b>We hear</b>Solace: &quot;Would you like me to...&quot; The rag lands. Rain.</p>
     </article>
     <article class="film">
       <img loading="lazy" src="o12-two-gears.jpg" alt="">
-      <header><span class="n">12</span><span class="tag">Film</span><span class="t">1:30 · 8 s</span></header>
+      <header><span class="n">13</span><span class="tag">Film</span><span class="t">1:30 · 8 s</span></header>
       <h3>Two gears</h3>
       <p><b>We see</b>Night. He sits down at the bench with two gears from the box. The camera comes over his shoulder and keeps coming until the bench is the whole screen. The black bars slide away. There is no cut.</p>
       <p><b>We hear</b>Rain on the window. The lamp hisses. Nothing else.</p>
     </article>
     <article class="play">
-      <img loading="lazy" src="o13-the-bench.jpg" alt="">
-      <header><span class="n">13</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
-      <h3>The gears are in your hands</h3>
-      <p><b>We see</b>The first thing the player does. Turn the small gear and the big one creeps. Each has one chalk mark. No numbers and no words: the marks meet again when the small one has gone round three times. A second pair from the box behaves differently. On the third pair he chalks where he thinks the big one will stop before he turns it. When he is right, he has understood it.</p>
-      <p><b>We hear</b>The gears ticking. Nobody tells him anything.</p>
+      <img loading="lazy" src="o14-the-quiet.jpg" alt="">
+      <header><span class="n">14</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <h3>The first Quiet</h3>
+      <p><b>We see</b>The world stops. Rain hangs outside the window, the candle flame is still as glass, and we are inside his head. Small pictures flash up one at a time, each answered with one tap: turn the little gear once, where is the mark on the big one? Which pair turns faster? The whole night passes in it: the candle burns down as he goes. The more he gets through, the higher the wrench will lift. A wrong one costs only its time.</p>
+      <p><b>We hear</b>A held breath. Each flash he gets rings like a struck glass, a little higher than the last.</p>
     </article>
     <article class="film">
       <img loading="lazy" src="../02-first-grasp.jpg" alt="">
-      <header><span class="n">14</span><span class="tag">Film</span><span class="t">1:38 · 6 s</span></header>
+      <header><span class="n">15</span><span class="tag">Film</span><span class="t">1:38 · 6 s</span></header>
       <h3>The wrench lifts</h3>
       <p><b>We see</b>The wrench at the end of the bench trembles, and lifts. In the headlamp of the car the spark blazes up and has eyes.</p>
       <p><b>We hear</b>Ember, her first words: &quot;Did YOU do that?!&quot; The first music of the film, small.</p>
     </article>
     <article class="play">
       <img loading="lazy" src="o14-first-lift.jpg" alt="">
-      <header><span class="n">15</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <header><span class="n">16</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
       <h3>The first lift</h3>
-      <p><b>We see</b>The player&#x27;s first power. Out in the rain, lift the gear from the puddle with the Hand: hold it steady or it drops. Carry it to the engine and seat it on the right shaft, so the wheels turn the way he now knows they must. The engine starts, and this time he knows why.</p>
+      <p><b>We see</b>The player&#x27;s first power, and it is a toy before it is a tool. Out in the rain, lift the gear from the puddle with the Hand, then anything else in the yard: fling scrap at the junk towers, stack it, juggle it. When he is ready he carries the gear to the engine and seats it. The engine starts, and this time he knows why.</p>
       <p><b>We hear</b>Ember, the whole way: wrong guesses, loud encouragement.</p>
     </article>
     <article class="play">
       <img loading="lazy" src="../23-the-rotes.jpg" alt="">
-      <header><span class="n">16</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <header><span class="n">17</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
       <h3>Waking Dent</h3>
       <p><b>We see</b>The player&#x27;s first steps: walk out into the yard and wake the old hauling robot with a boot. It climbs into the back of the car by itself, complaining. Then a moment with no button: he lays the wrench in his sleeping uncle&#x27;s lap.</p>
       <p><b>We hear</b>Dent: &quot;It is not morning.&quot; &quot;It has been morning for forty years.&quot;</p>
     </article>
     <article class="play">
       <img loading="lazy" src="o15-the-road.jpg" alt="">
-      <header><span class="n">17</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <header><span class="n">18</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
       <h3>The road, and the title</h3>
-      <p><b>We see</b>The player drives out through the gate. As the car passes it the camera lifts over the dead highway and the seven lands, and the title comes up: RUSTWATER. The camera settles back behind the car. He is still driving. There was no loading screen and no menu, and the first Echo is on the road ahead.</p>
+      <p><b>We see</b>The player drives out through the gate. As the car passes it the camera lifts over the dead highway and the seven lands, and the title comes up: RUSTWATER. The camera settles back behind the car. He is still driving. There was no loading screen and no menu.</p>
       <p><b>We hear</b>The theme, in full, for the first time.</p>
     </article>
+    <article class="play">
+      <img loading="lazy" src="o19-first-echo.jpg" alt="">
+      <header><span class="n">19</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <h3>The first Echo</h3>
+      <p><b>We see</b>Something made of one shape repeated stands in the road. His first fight. He picks the Hand; the world stops with the Echo&#x27;s arm in mid-swing; in the Quiet he gets through as many flashes as he can; and the three chunks of road he meant to throw are nine. It has one move and does it perfectly, every time. Working out what that move is, is how it is beaten.</p>
+      <p><b>We hear</b>Dent, holding up a hook: &quot;There is a winch for that.&quot; Ember: &quot;NINE! Did you see? NINE!&quot;</p>
+    </article>
+  </div>
+
+  <h2>The Quiet: how a power is charged</h2>
+  <div class="two">
+    <img loading="lazy" src="o14b-inside.jpg" alt="">
+    <div>
+      <p>Every time he uses a power, the world stops, and we are inside his head for what is, out there, a split second. Small pictures flash up, about two seconds each, one tap or one swipe: how many, which is double, which side drops, where will it land. How many he gets through before the Quiet ends is how strong the power comes out.</p>
+      <p>It is the work his mind is doing, shown the way a computer does a million sums to move one window. It is quick practice with small things, which is what being fluent is, and it never looks like a worksheet because it is the inside of a punch.</p>
+      <ul>
+        <li>A wrong one costs only its time. Nothing is marked wrong.</li>
+        <li>Even one gives the power something. The Quiet never stops him.</li>
+        <li>They get harder as he gets quicker and easier when he is tired.</li>
+        <li>No score: the charge is the thing itself. Three stones become nine.</li>
+        <li>Someone watching can tap too. Two minds, a stronger blow.</li>
+        <li>Later he invents his own marks, and then written sums, because a mark reads faster than a pile of stones and more fit in one Quiet.</li>
+      </ul>
+    </div>
   </div>
 
   <h2>Why it is built this way</h2>
   <ul>
-    <li><b>The first thing he does is the thing the story is about.</b> Nobody tells him how gears work. He turns them until he sees it, and the film answers by lifting the wrench. His first power is something the player earned, not something the story handed over.</li>
-    <li><b>Four firsts, one at a time, each by doing:</b> turn (the gears), lift (the Hand), walk (to Dent), drive (out of the gate). No word of instruction is on screen for any of them.</li>
+    <li><b>He plays before he is asked anything.</b> The first minute in his hands is a scrapyard and a cart. The first Quiet comes when the story needs it, and puzzles arrive one at a time after that, each after the power that solves it has already been fun.</li>
+    <li><b>His first power is the player's doing.</b> Nobody tells him how gears work. What he gets through in the Quiet is what lifts the wrench.</li>
+    <li><b>Firsts come one at a time, each by doing:</b> run and smash (the yard), think (the Quiet), lift (the Hand), drive (out of the gate), fight (the first Echo). No word of instruction is on screen for any of them.</li>
     <li><b>One unbroken handover.</b> The camera comes over his shoulder and the black bars slide away. No menu, no loading screen and no "press start" comes between the film and the game, in either direction.</li>
     <li><b>It is not good against bad from the first minute.</b> The wars are in the bedtime story. Solace is made by parents, out of love. His uncle asks it because he is tired and loves the boy. Solace only ever offers.</li>
     <li><b>Everything in the ending is planted here:</b> the city he will end in, the pebble, "what do you think?", the spark in the headlamp, a robot sitting the way a Lulled man sits.</li>

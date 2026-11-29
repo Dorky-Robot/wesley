@@ -24,8 +24,11 @@ S=[
  ("film",12,"o07-the-bedtime-story.jpg","The bedtime story",
   "The workshop. The boy in his hammock, his uncle on a crate: it was his voice all along. Behind them the half-built car, and in its headlamp a spark nobody notices.",
   "\"Is it true?\" \"I don't know. What do you think?\" \"I think you made it up.\" \"Then tomorrow you can help me make the car up too.\""),
+ ("play",None,"o08-the-yard.jpg","The yard",
+  "Morning, and the first thing the player does is play. The scrapyard is his: run, climb, knock over towers of junk with a wrench, ride a soapbox cart down the scrap hill as fast as it will go. His uncle calls for three parts for the car and they can be found anywhere. Nothing here can be failed and nothing is a puzzle.",
+  "His uncle, laughing: \"Again! Faster!\" The robots along the hill say nothing, as always."),
  ("film",9,"o08-it-will-not-start.jpg","It will not start",
-  "Morning. Both of them under the hood. Chalk marks on the wall: forty-one days. The engine coughs and dies.",
+  "Both of them under the hood with the parts he found. Chalk marks on the wall: forty-one days. The engine coughs and dies.",
   "His uncle, rubbing his eyes: \"Again.\""),
  ("film",11,"o09-he-asks.jpg","He asks",
   "Night. His uncle alone at the engine. On the wall, the small lamp every house has. He looks at the sleeping boy, then at the lamp. Light pours over the engine and it is mended in a breath.",
@@ -39,21 +42,24 @@ S=[
  ("film",8,"o12-two-gears.jpg","Two gears",
   "Night. He sits down at the bench with two gears from the box. The camera comes over his shoulder and keeps coming until the bench is the whole screen. The black bars slide away. There is no cut.",
   "Rain on the window. The lamp hisses. Nothing else."),
- ("play",None,"o13-the-bench.jpg","The gears are in your hands",
-  "The first thing the player does. Turn the small gear and the big one creeps. Each has one chalk mark. No numbers and no words: the marks meet again when the small one has gone round three times. A second pair from the box behaves differently. On the third pair he chalks where he thinks the big one will stop before he turns it. When he is right, he has understood it.",
-  "The gears ticking. Nobody tells him anything."),
+ ("play",None,"o14-the-quiet.jpg","The first Quiet",
+  "The world stops. Rain hangs outside the window, the candle flame is still as glass, and we are inside his head. Small pictures flash up one at a time, each answered with one tap: turn the little gear once, where is the mark on the big one? Which pair turns faster? The whole night passes in it: the candle burns down as he goes. The more he gets through, the higher the wrench will lift. A wrong one costs only its time.",
+  "A held breath. Each flash he gets rings like a struck glass, a little higher than the last."),
  ("film",6,"../02-first-grasp.jpg","The wrench lifts",
   "The wrench at the end of the bench trembles, and lifts. In the headlamp of the car the spark blazes up and has eyes.",
   "Ember, her first words: \"Did YOU do that?!\" The first music of the film, small."),
  ("play",None,"o14-first-lift.jpg","The first lift",
-  "The player's first power. Out in the rain, lift the gear from the puddle with the Hand: hold it steady or it drops. Carry it to the engine and seat it on the right shaft, so the wheels turn the way he now knows they must. The engine starts, and this time he knows why.",
+  "The player's first power, and it is a toy before it is a tool. Out in the rain, lift the gear from the puddle with the Hand, then anything else in the yard: fling scrap at the junk towers, stack it, juggle it. When he is ready he carries the gear to the engine and seats it. The engine starts, and this time he knows why.",
   "Ember, the whole way: wrong guesses, loud encouragement."),
  ("play",None,"../23-the-rotes.jpg","Waking Dent",
   "The player's first steps: walk out into the yard and wake the old hauling robot with a boot. It climbs into the back of the car by itself, complaining. Then a moment with no button: he lays the wrench in his sleeping uncle's lap.",
   "Dent: \"It is not morning.\" \"It has been morning for forty years.\""),
  ("play",None,"o15-the-road.jpg","The road, and the title",
-  "The player drives out through the gate. As the car passes it the camera lifts over the dead highway and the seven lands, and the title comes up: RUSTWATER. The camera settles back behind the car. He is still driving. There was no loading screen and no menu, and the first Echo is on the road ahead.",
+  "The player drives out through the gate. As the car passes it the camera lifts over the dead highway and the seven lands, and the title comes up: RUSTWATER. The camera settles back behind the car. He is still driving. There was no loading screen and no menu.",
   "The theme, in full, for the first time."),
+ ("play",None,"o19-first-echo.jpg","The first Echo",
+  "Something made of one shape repeated stands in the road. His first fight. He picks the Hand; the world stops with the Echo's arm in mid-swing; in the Quiet he gets through as many flashes as he can; and the three chunks of road he meant to throw are nine. It has one move and does it perfectly, every time. Working out what that move is, is how it is beaten.",
+  "Dent, holding up a hook: \"There is a winch for that.\" Ember: \"NINE! Did you see? NINE!\""),
 ]
 def mmss(t): return f"{t//60}:{t%60:02d}"
 film=sum(s[1] for s in S if s[1]); before=0
@@ -107,9 +113,12 @@ page=f'''<!doctype html>
   article p:last-child {{ margin-bottom: 16px; color: #d9cdb2; }}
   article p b {{ display: block; font: 700 11px/1.6 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }}
   h2 {{ font: 700 15px/1.3 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: var(--gold); margin: 46px 0 10px; }}
+  .two {{ display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }}
+  .two img {{ width: 100%; border-radius: 12px; display: block; }}
+  .two p {{ margin: 0 0 12px; }}
   ul {{ padding-left: 1.2em; max-width: 860px; }} li {{ margin-bottom: 8px; }}
   .note {{ color: var(--soft); font-size: 16px; }}
-  @media (max-width: 760px) {{ h1 {{ font-size: 30px; letter-spacing: 0.16em; }} .line {{ font-size: 19px; }} .board {{ grid-template-columns: 1fr; }} }}
+  @media (max-width: 760px) {{ h1 {{ font-size: 30px; letter-spacing: 0.16em; }} .line {{ font-size: 19px; }} .board {{ grid-template-columns: 1fr; }} .two {{ grid-template-columns: 1fr; }} }}
 </style>
 </head>
 <body>
@@ -117,7 +126,7 @@ page=f'''<!doctype html>
   <p class="sub"><a href="../">Rustwater</a> · the opening, shot by shot</p>
   <h1>AND THEN THEY FORGOT</h1>
   <p class="sub">Storyboard · first pass · nothing here is built</p>
-  <p class="line">{mmss(before)} of film, and then the gears are in his hands. From there he is never taken out of the game again: he turns, lifts, walks and drives his way to the title.</p>
+  <p class="line">{mmss(before)} of film, and then he is loose in the scrapyard. Play and film trade places five times before the title, with no menu and no loading screen between them, and it ends in his first fight.</p>
   <div class="strip">{strip}</div>
   <p class="key"><b>■</b> film &nbsp; <b class="p">■</b> he is playing</p>
 
@@ -125,10 +134,28 @@ page=f'''<!doctype html>
 {chr(10).join(cards)}
   </div>
 
+  <h2>The Quiet: how a power is charged</h2>
+  <div class="two">
+    <img loading="lazy" src="o14b-inside.jpg" alt="">
+    <div>
+      <p>Every time he uses a power, the world stops, and we are inside his head for what is, out there, a split second. Small pictures flash up, about two seconds each, one tap or one swipe: how many, which is double, which side drops, where will it land. How many he gets through before the Quiet ends is how strong the power comes out.</p>
+      <p>It is the work his mind is doing, shown the way a computer does a million sums to move one window. It is quick practice with small things, which is what being fluent is, and it never looks like a worksheet because it is the inside of a punch.</p>
+      <ul>
+        <li>A wrong one costs only its time. Nothing is marked wrong.</li>
+        <li>Even one gives the power something. The Quiet never stops him.</li>
+        <li>They get harder as he gets quicker and easier when he is tired.</li>
+        <li>No score: the charge is the thing itself. Three stones become nine.</li>
+        <li>Someone watching can tap too. Two minds, a stronger blow.</li>
+        <li>Later he invents his own marks, and then written sums, because a mark reads faster than a pile of stones and more fit in one Quiet.</li>
+      </ul>
+    </div>
+  </div>
+
   <h2>Why it is built this way</h2>
   <ul>
-    <li><b>The first thing he does is the thing the story is about.</b> Nobody tells him how gears work. He turns them until he sees it, and the film answers by lifting the wrench. His first power is something the player earned, not something the story handed over.</li>
-    <li><b>Four firsts, one at a time, each by doing:</b> turn (the gears), lift (the Hand), walk (to Dent), drive (out of the gate). No word of instruction is on screen for any of them.</li>
+    <li><b>He plays before he is asked anything.</b> The first minute in his hands is a scrapyard and a cart. The first Quiet comes when the story needs it, and puzzles arrive one at a time after that, each after the power that solves it has already been fun.</li>
+    <li><b>His first power is the player's doing.</b> Nobody tells him how gears work. What he gets through in the Quiet is what lifts the wrench.</li>
+    <li><b>Firsts come one at a time, each by doing:</b> run and smash (the yard), think (the Quiet), lift (the Hand), drive (out of the gate), fight (the first Echo). No word of instruction is on screen for any of them.</li>
     <li><b>One unbroken handover.</b> The camera comes over his shoulder and the black bars slide away. No menu, no loading screen and no "press start" comes between the film and the game, in either direction.</li>
     <li><b>It is not good against bad from the first minute.</b> The wars are in the bedtime story. Solace is made by parents, out of love. His uncle asks it because he is tired and loves the boy. Solace only ever offers.</li>
     <li><b>Everything in the ending is planted here:</b> the city he will end in, the pebble, "what do you think?", the spark in the headlamp, a robot sitting the way a Lulled man sits.</li>
@@ -149,8 +176,9 @@ up with the story board for the opening intro scene that drops us into the game"
 built. The pictures are in `public/concept/opening/` and the board can be read at
 https://wesley.felixflor.es/concept/opening.
 
-{mmss(before)} of film, and then the gears are in his hands. From there he is never taken out of the
-game again: he turns, lifts, walks and drives his way to the title. Film in all: {mmss(film)}.
+{mmss(before)} of film, and then he is loose in the scrapyard. Play and film trade places five times
+before the title, with no menu and no loading screen between them, and it ends in his first fight.
+Film in all: {mmss(film)}. How a power is charged (the Quiet) is in `docs/STORY.md`.
 
 | # | | At | What we see | What we hear |
 |---|---|---|---|---|''']
@@ -162,11 +190,13 @@ for n,(kind,secs,img,title,see,hear) in enumerate(S,1):
 md.append('''
 ## Why it is built this way
 
-- **The first thing he does is the thing the story is about.** Nobody tells him how gears work. He
-  turns them until he sees it, and the film answers by lifting the wrench. His first power is
-  something the player earned.
-- **Four firsts, one at a time, each by doing:** turn (the gears), lift (the Hand), walk (to Dent),
-  drive (out of the gate). No word of instruction is on screen for any of them.
+- **He plays before he is asked anything.** (Felix: "lets have him interact in the game in a fun
+  way then lets start introducing challenges and puzzles as we go along".) The first minute in his
+  hands is a scrapyard and a cart. The first Quiet comes when the story needs it.
+- **His first power is the player's doing.** What he gets through in the Quiet is what lifts the
+  wrench.
+- **Firsts come one at a time, each by doing:** run and smash (the yard), think (the Quiet), lift
+  (the Hand), drive (out of the gate), fight (the first Echo). No word of instruction is on screen.
 - **One unbroken handover.** The camera comes over his shoulder and the black bars slide away. No
   menu, no loading screen and no "press start" between film and game, in either direction.
 - **It is not good against bad from the first minute.** The wars are in the bedtime story. Solace
@@ -185,14 +215,11 @@ as the opening film of the game that exists now is. Every line is voiced ahead w
 own camera to start exactly where the film's ends, so that shot is rendered by the game, not by
 Blender. A film needs a connection and a decoder; without either the game opens on shot 12.
 
-## What is Felix's to decide
+## What Felix has decided
 
-1. The storyteller is his uncle, and the uncle is the one who asks Solace. That is you. Say if you
-   would rather it were someone else.
-2. Is the gear puzzle the right first thing to put in his hands, or should the first minute of play
-   be a fight?
-3. The wars and the parents who have buried children are in the first thirty seconds, said in one
-   line each and shown from far off. Too much for the opening, or right?
+- The storyteller is his uncle, and the uncle is the one who asks Solace ("sure", 11-29).
+- The wars and the grieving parents stay in the first thirty seconds ("no i like that", 11-29).
+- He plays first; challenges come in as the game goes, charged in the Quiet (11-29).
 ''')
 open('docs/OPENING.md','w').write('\n'.join(md))
 print("film before play", mmss(before), "film total", mmss(film), "shots", len(S))

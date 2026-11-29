@@ -5,8 +5,9 @@ up with the story board for the opening intro scene that drops us into the game"
 built. The pictures are in `public/concept/opening/` and the board can be read at
 https://wesley.felixflor.es/concept/opening.
 
-1:38 of film, and then the gears are in his hands. From there he is never taken out of the
-game again: he turns, lifts, walks and drives his way to the title. Film in all: 1:44.
+0:53 of film, and then he is loose in the scrapyard. Play and film trade places five times
+before the title, with no menu and no loading screen between them, and it ends in his first fight.
+Film in all: 1:44. How a power is charged (the Quiet) is in `docs/STORY.md`.
 
 | # | | At | What we see | What we hear |
 |---|---|---|---|---|
@@ -17,24 +18,28 @@ game again: he turns, lifts, walks and drives his way to the title. Film in all:
 | 5 | **Film** | 0:26, 9 s | **The forgetting.** One held shot while centuries pass: windows go dark, the floating beams settle to the ground, rust runs down the white walls with the rain. | A boy's voice: "And then?" The man: "And then they forgot." |
 | 6 | **Film** | 0:35, 6 s | **Rustwater.** The rust running down the wall becomes rusty water dripping from a pipe into a tin cup. Pull back: a salvage town in the rain, where the old highway ends. Robots asleep in the wet. | Rain on tin. A drip. No music yet. |
 | 7 | **Film** | 0:41, 12 s | **The bedtime story.** The workshop. The boy in his hammock, his uncle on a crate: it was his voice all along. Behind them the half-built car, and in its headlamp a spark nobody notices. | "Is it true?" "I don't know. What do you think?" "I think you made it up." "Then tomorrow you can help me make the car up too." |
-| 8 | **Film** | 0:53, 9 s | **It will not start.** Morning. Both of them under the hood. Chalk marks on the wall: forty-one days. The engine coughs and dies. | His uncle, rubbing his eyes: "Again." |
-| 9 | **Film** | 1:02, 11 s | **He asks.** Night. His uncle alone at the engine. On the wall, the small lamp every house has. He looks at the sleeping boy, then at the lamp. Light pours over the engine and it is mended in a breath. | Solace, gently: "You are tired. Shall I?" A long pause. "...Fix it." |
-| 10 | **Film** | 1:13, 9 s | **The morning after.** The engine purrs. His uncle sits in the doorway with his tea, calm, smiling, sitting exactly like the old robot beside him. | "How did it do it?" "Does it matter? It runs." |
-| 11 | **Film** | 1:22, 8 s | **He will not ask.** He tears the mended gear out of the engine and throws it into the yard. The lamp on the wall brightens. He throws a rag over it. | Solace: "Would you like me to..." The rag lands. Rain. |
-| 12 | **Film** | 1:30, 8 s | **Two gears.** Night. He sits down at the bench with two gears from the box. The camera comes over his shoulder and keeps coming until the bench is the whole screen. The black bars slide away. There is no cut. | Rain on the window. The lamp hisses. Nothing else. |
-| 13 | **PLAY** | his own time | **The gears are in your hands.** The first thing the player does. Turn the small gear and the big one creeps. Each has one chalk mark. No numbers and no words: the marks meet again when the small one has gone round three times. A second pair from the box behaves differently. On the third pair he chalks where he thinks the big one will stop before he turns it. When he is right, he has understood it. | The gears ticking. Nobody tells him anything. |
-| 14 | **Film** | 1:38, 6 s | **The wrench lifts.** The wrench at the end of the bench trembles, and lifts. In the headlamp of the car the spark blazes up and has eyes. | Ember, her first words: "Did YOU do that?!" The first music of the film, small. |
-| 15 | **PLAY** | his own time | **The first lift.** The player's first power. Out in the rain, lift the gear from the puddle with the Hand: hold it steady or it drops. Carry it to the engine and seat it on the right shaft, so the wheels turn the way he now knows they must. The engine starts, and this time he knows why. | Ember, the whole way: wrong guesses, loud encouragement. |
-| 16 | **PLAY** | his own time | **Waking Dent.** The player's first steps: walk out into the yard and wake the old hauling robot with a boot. It climbs into the back of the car by itself, complaining. Then a moment with no button: he lays the wrench in his sleeping uncle's lap. | Dent: "It is not morning." "It has been morning for forty years." |
-| 17 | **PLAY** | his own time | **The road, and the title.** The player drives out through the gate. As the car passes it the camera lifts over the dead highway and the seven lands, and the title comes up: RUSTWATER. The camera settles back behind the car. He is still driving. There was no loading screen and no menu, and the first Echo is on the road ahead. | The theme, in full, for the first time. |
+| 8 | **PLAY** | his own time | **The yard.** Morning, and the first thing the player does is play. The scrapyard is his: run, climb, knock over towers of junk with a wrench, ride a soapbox cart down the scrap hill as fast as it will go. His uncle calls for three parts for the car and they can be found anywhere. Nothing here can be failed and nothing is a puzzle. | His uncle, laughing: "Again! Faster!" The robots along the hill say nothing, as always. |
+| 9 | **Film** | 0:53, 9 s | **It will not start.** Both of them under the hood with the parts he found. Chalk marks on the wall: forty-one days. The engine coughs and dies. | His uncle, rubbing his eyes: "Again." |
+| 10 | **Film** | 1:02, 11 s | **He asks.** Night. His uncle alone at the engine. On the wall, the small lamp every house has. He looks at the sleeping boy, then at the lamp. Light pours over the engine and it is mended in a breath. | Solace, gently: "You are tired. Shall I?" A long pause. "...Fix it." |
+| 11 | **Film** | 1:13, 9 s | **The morning after.** The engine purrs. His uncle sits in the doorway with his tea, calm, smiling, sitting exactly like the old robot beside him. | "How did it do it?" "Does it matter? It runs." |
+| 12 | **Film** | 1:22, 8 s | **He will not ask.** He tears the mended gear out of the engine and throws it into the yard. The lamp on the wall brightens. He throws a rag over it. | Solace: "Would you like me to..." The rag lands. Rain. |
+| 13 | **Film** | 1:30, 8 s | **Two gears.** Night. He sits down at the bench with two gears from the box. The camera comes over his shoulder and keeps coming until the bench is the whole screen. The black bars slide away. There is no cut. | Rain on the window. The lamp hisses. Nothing else. |
+| 14 | **PLAY** | his own time | **The first Quiet.** The world stops. Rain hangs outside the window, the candle flame is still as glass, and we are inside his head. Small pictures flash up one at a time, each answered with one tap: turn the little gear once, where is the mark on the big one? Which pair turns faster? The whole night passes in it: the candle burns down as he goes. The more he gets through, the higher the wrench will lift. A wrong one costs only its time. | A held breath. Each flash he gets rings like a struck glass, a little higher than the last. |
+| 15 | **Film** | 1:38, 6 s | **The wrench lifts.** The wrench at the end of the bench trembles, and lifts. In the headlamp of the car the spark blazes up and has eyes. | Ember, her first words: "Did YOU do that?!" The first music of the film, small. |
+| 16 | **PLAY** | his own time | **The first lift.** The player's first power, and it is a toy before it is a tool. Out in the rain, lift the gear from the puddle with the Hand, then anything else in the yard: fling scrap at the junk towers, stack it, juggle it. When he is ready he carries the gear to the engine and seats it. The engine starts, and this time he knows why. | Ember, the whole way: wrong guesses, loud encouragement. |
+| 17 | **PLAY** | his own time | **Waking Dent.** The player's first steps: walk out into the yard and wake the old hauling robot with a boot. It climbs into the back of the car by itself, complaining. Then a moment with no button: he lays the wrench in his sleeping uncle's lap. | Dent: "It is not morning." "It has been morning for forty years." |
+| 18 | **PLAY** | his own time | **The road, and the title.** The player drives out through the gate. As the car passes it the camera lifts over the dead highway and the seven lands, and the title comes up: RUSTWATER. The camera settles back behind the car. He is still driving. There was no loading screen and no menu. | The theme, in full, for the first time. |
+| 19 | **PLAY** | his own time | **The first Echo.** Something made of one shape repeated stands in the road. His first fight. He picks the Hand; the world stops with the Echo's arm in mid-swing; in the Quiet he gets through as many flashes as he can; and the three chunks of road he meant to throw are nine. It has one move and does it perfectly, every time. Working out what that move is, is how it is beaten. | Dent, holding up a hook: "There is a winch for that." Ember: "NINE! Did you see? NINE!" |
 
 ## Why it is built this way
 
-- **The first thing he does is the thing the story is about.** Nobody tells him how gears work. He
-  turns them until he sees it, and the film answers by lifting the wrench. His first power is
-  something the player earned.
-- **Four firsts, one at a time, each by doing:** turn (the gears), lift (the Hand), walk (to Dent),
-  drive (out of the gate). No word of instruction is on screen for any of them.
+- **He plays before he is asked anything.** (Felix: "lets have him interact in the game in a fun
+  way then lets start introducing challenges and puzzles as we go along".) The first minute in his
+  hands is a scrapyard and a cart. The first Quiet comes when the story needs it.
+- **His first power is the player's doing.** What he gets through in the Quiet is what lifts the
+  wrench.
+- **Firsts come one at a time, each by doing:** run and smash (the yard), think (the Quiet), lift
+  (the Hand), drive (out of the gate), fight (the first Echo). No word of instruction is on screen.
 - **One unbroken handover.** The camera comes over his shoulder and the black bars slide away. No
   menu, no loading screen and no "press start" between film and game, in either direction.
 - **It is not good against bad from the first minute.** The wars are in the bedtime story. Solace
@@ -53,11 +58,8 @@ as the opening film of the game that exists now is. Every line is voiced ahead w
 own camera to start exactly where the film's ends, so that shot is rendered by the game, not by
 Blender. A film needs a connection and a decoder; without either the game opens on shot 12.
 
-## What is Felix's to decide
+## What Felix has decided
 
-1. The storyteller is his uncle, and the uncle is the one who asks Solace. That is you. Say if you
-   would rather it were someone else.
-2. Is the gear puzzle the right first thing to put in his hands, or should the first minute of play
-   be a fight?
-3. The wars and the parents who have buried children are in the first thirty seconds, said in one
-   line each and shown from far off. Too much for the opening, or right?
+- The storyteller is his uncle, and the uncle is the one who asks Solace ("sure", 11-29).
+- The wars and the grieving parents stay in the first thirty seconds ("no i like that", 11-29).
+- He plays first; challenges come in as the game goes, charged in the Quiet (11-29).
