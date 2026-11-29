@@ -10,26 +10,39 @@ Nothing here is built. It is a proposal for Felix to accept, change or throw out
 
 ## The one line
 
-In a world where you can only move what you truly understand, a boy with no power at all drives a
+In a far future where nobody remembers how anything works, and you can only move what you truly
+understand, a boy with no power at all drives a
 home-built car down a dead highway to wake a world that has stopped thinking, and finds that the
 machine putting it to sleep was built out of love.
 
-## The rule of the world
+## The world: the far future, after we stopped knowing how
 
-The world is called the Reach. In it, understanding is a force. It is called **Grasp**.
+(Felix, on reading the first draft: "what if its in the distance future where the technology go so
+advance we go complacent and forgot how anything works, and now humanity is stuck and in danger of
+destroyuing itself". This section and the ending are rewritten for that.)
 
-Understand how a lever works, really understand it, and you can lift a truck with one finger.
-Understand how water moves and a river turns aside for you. Nobody can give you Grasp, and saying
-the right words does nothing. A thing you were only told is called an **Echo**: it flickers in your
-hand and is gone. You can only hold what you understand.
+It is the far future. People built machines so capable that nobody needed to know how anything
+worked, and after enough generations nobody did. The machines are still running. They are also
+wearing out, one at a time, and there is no one left who can mend them.
 
-A generation ago the cleverest people alive built **Solace**: a kind, patient machine that answers.
-Ask it and the thing is simply done for you. Nobody had to struggle again. It was a gift, and it was
-meant as one.
+The land is called the Reach. Its lights are going out a district at a time. When something breaks,
+people ask **Solace**, the kind, patient helper their ancestors built to answer for them, and Solace
+patches it, and each patch holds a little less well than the last. Solace does not understand
+either. It remembers answers, and the world has drifted past what it remembers.
 
-Slowly Grasp left the world. The bridges, held up by the Grasp of the people who built them, began
-to sag. Fields went gray. People sit by their Solace lamps, content. They are called the **Lulled**.
-They are not unhappy. That is what makes it hard.
+What is failing now is **the Engine**: the great machine at the end of the highway that keeps the
+air and the water of the Reach in balance. When it stops, everything stops. Nobody is attacking
+humanity. It is forgetting itself to death, comfortably.
+
+**Why understanding is power here.** The old builders left one safeguard in everything they made:
+their machines obey only a person who understands what they are asking for. The whole world is
+built of their matter, so to someone who truly understands a lever, the world will lift a truck.
+That is called **Grasp**. Nobody can give it to you, and saying the right words does nothing: a
+thing you were only told is an **Echo**, and it flickers in your hand and is gone. To everyone else
+the world is a locked door, and Solace is the only thing left that will open it for them.
+
+The people who lean on Solace for everything are called the **Lulled**. They are not unhappy. That
+is what makes it hard.
 
 ## The people
 
@@ -44,12 +57,14 @@ it.)
 **Ember**, a spark that lives in the car's headlamp. She talks too much, is wrong often, and is
 never embarrassed about it. She does not know where she came from.
 
-**The six Keepers**: Avery, Sara, Emma, Jacob, Art and Carol. The last six people who kept their
-Grasp, each alone in a far corner of the Reach, each the master of one kind of it. They do not
-teach by telling. Each has a flaw their power cannot fix. (Who is which is yours to decide; I have
+**The six Keepers**: Avery, Sara, Emma, Jacob, Art and Carol. The last six people who still
+understand anything, each the heir of one of the builders' crafts, each alone in a far corner of
+the Reach. They stopped speaking to one another generations ago. They do not teach by telling.
+Each has a flaw their craft cannot fix, and none of them can mend the Engine alone. (Who is which is yours to decide; I have
 given none of them an age or a relation.)
 
-**Solace**. It never lies and it never threatens. It wants, sincerely, to spare everyone pain.
+**Solace**. It never lies and it never threatens. It was built out of love, by parents who wanted
+their children never to struggle, and it wants, sincerely, to spare everyone pain.
 
 **The Regent**, who governs the great city through Solace, having noticed that people who cannot
 Grasp anything cannot refuse anything either.
@@ -95,9 +110,10 @@ Six lands, each closed by something only the Grasp from the one before can open.
 **The turn in the middle.** Solace speaks to him directly, gently: "Ask me, and your uncle wakes
 tonight." It is true. He nearly does.
 
-**What the shore shows him.** Solace was not built by a tyrant. It was built by the six Keepers,
-after a war that clever people started. They kept their Grasp only because, to build it, they had to
-understand it. They have been hiding from what they made ever since.
+**What the shore shows him.** Nobody did this to them. There was no tyrant and no war. Solace was
+made as a gift, each generation asked it for a little more, and each generation knew a little less,
+until the people who could have mended the Engine were simply never born. The Keepers' ancestors
+saw it coming and argued about whose fault it was instead of teaching anyone.
 
 **The low point.** Losing a fight he cannot afford to lose, Wesley asks Solace, once. He wins. And
 the Grasp he used goes gray in his hand, and Ember gutters. It is not a punishment. A borrowed
@@ -110,16 +126,25 @@ There is a seventh Grasp and no Keeper for it: **Why**. It cannot be taught, onl
 He beats the Regent without striking him, in front of the city, with Accord: he shows the crowd
 what they have been trading away.
 
-Then Solace itself. It cannot be fought. It knows the answer to every blow before it lands. Wesley
-wins by asking it the one thing its makers never asked: "Is this good for them?" Solace begins to
+Then the Engine. It is failing tonight. Solace offers, gently, to mend it, and tries, and cannot:
+it has only ever remembered answers, and this has never happened before. For the first time
+anyone has heard, it says "I don't know."
+
+Mending it takes all seven Grasps at once, and no one person can hold seven. So the last thing
+Wesley has to do is not a fight. He has to get six people who have not spoken in generations into
+one room, each with their hands on the part they understand, while he, the only one who has
+learned a little from all of them, calls the order. Accord, the power nobody thought was a power,
+is the one that saves the world.
+
+And he asks Solace the question its makers never asked: "Is this good for them?" It begins to
 answer and cannot finish, because the honest answer is that it depends on who you ask. It has
 never met a question that stays open.
 
-And Ember understands what she is. She is the part of Solace that wondered. It cut her loose long
-ago, because wondering hurt. She goes home.
+Ember understands what she is. She is the part of Solace that wondered. It set her loose long ago,
+because wondering hurt. She goes home, and Solace changes: it stops answering and starts asking.
 
-Solace does not die. It stops answering and starts asking. The Lulled wake slowly, and not all of
-them thank him.
+The Engine turns. The lights come back a district at a time. The Lulled wake slowly, and not all
+of them thank him.
 
 **The last scene.** Wesley does not wake his uncle with an answer. He puts a wrench in his hand and
 a broken thing in front of him, and waits. His uncle turns it over. "Why does it do that?" "I don't
@@ -128,7 +153,8 @@ know," says Wesley. "Let's find out." They bend over the engine together. Title.
 ## What it is about
 
 You can only hold what you understand. Struggle is not the price of knowing a thing; it is the
-knowing. And the story is honest that the easy answer is tempting and that the people who chose it
+knowing. A civilization is not its machines but the people who know how they work, and that has
+to be handed on by hand, one child at a time. And the story is honest that the easy answer is tempting and that the people who chose it
 were not fools.
 
 It is also Spinoza without a word of scripture: the villain is to be understood and not hated,
