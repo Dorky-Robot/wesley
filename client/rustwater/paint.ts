@@ -67,7 +67,7 @@ export function paintShader(reach: number): THREE.ShaderMaterialParameters {
         }
         vec3 c = sum / all;
         // behind a misted glass the darks lift and the picture loses its bite; the spreading of the lights
-        // is done before this pass, by whoever turns "soft" up (a glow pass: see woods/main.ts)
+        // is done before this pass, by whoever turns "soft" up (a glow pass: see yard/main.ts)
         c = mix(c, c * 0.86 + 0.05, soft * 0.7);   // (a touch darker too: the glow has added light)
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, 1.18);                                        // a little richer than life
