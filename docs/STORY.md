@@ -8,6 +8,10 @@ activity'."
 
 Nothing here is built. It is a proposal for Felix to accept, change or throw out.
 
+Concept art and a story map for it are in `public/grasp-concept/` (painted by Grok from the prompts
+in `art/concept/prompts.tsv`; `sh art/concept/make.sh` on a box whose `xgrok check` says "up"), and
+can be read at https://wesley.felixflor.es/grasp-concept/index.html.
+
 ## The one line
 
 In a far future where nobody remembers how anything works, and you can only move what you truly
