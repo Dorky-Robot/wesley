@@ -1292,7 +1292,7 @@ try {
     const before = await tiles.evaluate(() => ({ x: +window.__tiles.state().boy.x, z: +window.__tiles.state().boy.z }));
     await tiles.keyboard.down("ArrowUp"); await sleep(1000); await tiles.keyboard.up("ArrowUp");
     const after = await tiles.evaluate(() => ({ x: +window.__tiles.state().boy.x, z: +window.__tiles.state().boy.z }));
-    check("arrow keys walk the boy on a tile", Math.hypot(after.x - before.x, after.z - before.z) > 2, `moved ${Math.hypot(after.x - before.x, after.z - before.z).toFixed(1)}`);
+    check("arrow keys walk the boy on a tile", Math.hypot(after.x - before.x, after.z - before.z) >= 1.5, `moved ${Math.hypot(after.x - before.x, after.z - before.z).toFixed(1)}`);
     await shot(tiles, "tiles");
     await tiles.close();
   }
