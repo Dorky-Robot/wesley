@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Rustwater: the road</title>
+  <meta name="theme-color" content="#f3dfa6">
+  <style>
+    html, body { margin: 0; height: 100%; background: #f3dfa6; overflow: hidden; overscroll-behavior: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    #veil { position: fixed; inset: 0; background: #f3dfa6; z-index: 3; transition: opacity 1.4s; pointer-events: none; }
+    body.ready #veil { opacity: 0; }
+    #say { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2; padding: 9px 18px; border-radius: 20px; background: rgba(40, 22, 20, .55); color: #fbeccb; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; transition: opacity 1s; pointer-events: none; }
+    body.touched #say { opacity: 0; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="say">Hold and drag to walk</div>
+  <div id="veil"></div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
