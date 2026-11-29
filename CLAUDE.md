@@ -153,6 +153,13 @@ same site; the rules above describe the game that is live, and stay in force for
   `client/rustwater/yard/main.ts`: where the ground is, which spots lead to another place or into a
   nearer view, where he starts. Read the ground off the painting and check it with `?mask`, which
   draws its edge. `node scripts/yard-look.mjs <server> <folder>` saves pictures.
+- **A place may also be drawn by the page, with no painting** (`client/rustwater/drawn/main.ts`,
+  made when Felix asked "is there any way to not use generated images but render this
+  programatically?"). Foliage is brush strokes, the light is painted once from above into one
+  picture that everything asks, the road is slabs worked out from numbers. It gives what a painting
+  cannot (he walks behind a tree, leaves move, a place has no edge) and is plainer than a painting,
+  most of all for particular made things. Which way the game goes is his to say; until he does, both
+  are kept and proved.
 - **The keyboard walks him.** Felix: "just make the movement with the keyboard instead though".
   Arrow keys or W A S D; a tap does not move him. A screen with no keyboard gets a thumb stick (hold
   and drag), which is the same push in a direction.

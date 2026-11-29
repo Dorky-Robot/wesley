@@ -274,6 +274,26 @@ try {
     await yc.close();
   }
 
+  // ---- the same road with no painting in it, drawn by the page: kept beside the painted one to compare ----
+  {
+    const dc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const dp = await dc.newPage();
+    const faults = [];
+    dp.on("pageerror", (e) => faults.push(String(e)));
+    dp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
+    await dp.goto(`${s.url}/rustwater/drawn/`);
+    const up = await until(dp, () => window.__drawn && window.__drawn.state().walked > 0.5, null, 20000);
+    const from = up ? await dp.evaluate(() => window.__drawn.state()) : null;
+    if (up) {
+      await dp.keyboard.down("ArrowRight");
+      await sleep(1500);
+      await dp.keyboard.up("ArrowRight");
+    }
+    const to = up ? await dp.evaluate(() => window.__drawn.state()) : null;
+    check("the road drawn by the program, with no painting in it, draws and is walked with the same keys", up && faults.length === 0 && to.x - from.x > 2, up ? `${(to.x - from.x).toFixed(1)} m to the right, ${to.strokes} strokes` : faults.join("; ").slice(0, 200));
+    await dc.close();
+  }
+
   // ---- the story has voices, made ahead of time ----
   const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
   const key = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0") + text.length.toString(16); };
