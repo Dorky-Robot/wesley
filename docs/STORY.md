@@ -38,21 +38,38 @@ What is failing now is **the Engine**: the great machine at the end of the highw
 air and the water of the Reach in balance. When it stops, everything stops. Nobody is attacking
 humanity. It is forgetting itself to death, comfortably.
 
-**Why understanding is power here.** The old builders left one safeguard in everything they made:
-their machines obey only a person who understands what they are asking for. The whole world is
-built of their matter, so to someone who truly understands a lever, the world will lift a truck.
-That is called **Grasp**. Nobody can give it to you, and saying the right words does nothing: a
-thing you were only told is an **Echo**, and it flickers in your hand and is gone. To everyone else
-the world is a locked door, and Solace is the only thing left that will open it for them.
+**The Arts.** (Felix: "let's add some mysticism into this universe. here people have developed
+enough mental control to have what we would call super powers ... precognition, telepathy,
+telekenisis, and advance tech. they just have lost it since they got to reliant on ai to explain
+everything to them".)
+
+At their height, people in the Reach had trained their minds so far that what we would call super
+powers were ordinary. A carpenter moved beams with a thought. A pilot saw the next few seconds
+before they happened. A market could be read like a face. They called these the **Arts**, and they
+were taught the way a craft is taught: slowly, by doing, from someone who could already do it.
+Their machines were built to be worked the same way, by mind, with no buttons at all.
+
+None of it was magic to them. Each Art is simply what a mind can do once it truly understands one
+thing about the world. You can only lift with your mind what you can hold in your mind: its
+weight, its balance, how many of it there are. You can only see the next moment if you understand
+how things change. That hold is called **Grasp**, and nobody can give it to you. A thing you were
+only told is an **Echo**: it flickers in your hand and is gone.
+
+Then they built Solace, to explain everything, to everyone, at once. It was easier to ask than to
+practise. An Art you do not practise, you do not have, and within a few generations nobody had
+any. Now nobody can even work the old machines, because nobody can think clearly enough to be
+obeyed by them.
 
 The people who lean on Solace for everything are called the **Lulled**. They are not unhappy. That
 is what makes it hard.
 
 ## The people
 
-**Wesley**, nine, of Rustwater, a salvage town where the old highway ends. Every child shows a first
-Grasp by seven. Wesley never has, and the town has quietly given up on him. What he has is his
-hands, a habit of asking "why" until adults sigh, and a car he is building out of wrecks.
+**Wesley**, nine, of Rustwater, a salvage town where the old highway ends. Every child is tested
+at seven for a first flicker of an Art, an old custom nobody remembers the reason for, and no child
+has shown one in living memory. The town has quietly given up on all of them, and on him most.
+What he has is his hands, a habit of asking "why" until adults sigh, and a car he is building out
+of wrecks.
 
 **His uncle**, Rustwater's last tinkerer, who taught him to take things apart and never once told
 him an answer. (This is the one real relationship I have put in. Say if you would rather not be in
@@ -61,9 +78,9 @@ it.)
 **Ember**, a spark that lives in the car's headlamp. She talks too much, is wrong often, and is
 never embarrassed about it. She does not know where she came from.
 
-**The six Keepers**: Avery, Sara, Emma, Jacob, Art and Carol. The last six people who still
-understand anything, each the heir of one of the builders' crafts, each alone in a far corner of
-the Reach. They stopped speaking to one another generations ago. They do not teach by telling.
+**The six Keepers**: Avery, Sara, Emma, Jacob, Art and Carol. The last six adepts, each the last
+living master of one of the Arts, each alone in the ruin of its old school in a far corner of the
+Reach. They stopped speaking to one another generations ago. They do not teach by telling.
 Each has a flaw their craft cannot fix, and none of them can mend the Engine alone. (Who is which is yours to decide; I have
 given none of them an age or a relation.)
 
@@ -71,7 +88,7 @@ given none of them an age or a relation.)
 their children never to struggle, and it wants, sincerely, to spare everyone pain.
 
 **The Regent**, who governs the great city through Solace, having noticed that people who cannot
-Grasp anything cannot refuse anything either.
+Grasp anything cannot refuse anything either, and who keeps the one Art he has, Hearing, for himself.
 
 ## Act one: the boy who couldn't
 
@@ -93,23 +110,22 @@ to find the Keepers and learn enough to wake his uncle.
 
 ## Act two: the road
 
-Six lands, each closed by something only the Grasp from the one before can open.
+Six lands, each closed by something only the Art from the one before can open.
 
-1. **The Tilted Fields: Measure.** Size, share and scale. He learns to see how many and how much at
-   a glance, and to make a thing twice itself or a third of itself.
-2. **The Mirror Coast: Line.** Angles, shapes, distance he cannot walk. Lighthouses, walls that
-   slide, shots that have to bounce twice. He learns to know how far the far shore is without
-   crossing to it.
-3. **The Long Fall: Flow.** A river country that is all slope. How fast a thing is changing, and how
-   much has piled up. He learns to feel the instant a rising thing turns over, and to drive a
-   collapsing dam road faster than it falls.
-4. **The Cauldron: Change.** Foundries in a sleeping volcano. What things are made of, and what
-   they become when they meet. He makes his own fuel.
-5. **The Thousand Markets: Accord.** The Regent's city, where everything has a price. Trade,
-   trust, promises, power. No monster here can be hit. He has to get three guilds who hate each
-   other to want the same thing.
-6. **The Remembering Shore: Echo.** History and art. The land itself remembers, and plays back
-   what happened on it. Here he learns how Solace came to be.
+1. **The Tilted Fields: the Hand** (moving things by mind). You can only lift what you can hold
+   in mind, so this is size, share and scale: how many, how much, twice, a third.
+2. **The Mirror Coast: Farsight** (seeing where you are not). Angles, shapes and distance. He
+   learns to know how far the far shore is without crossing to it, and what is behind a wall.
+3. **The Long Fall: Foresight** (seeing what comes next). A river country that is all slope. How
+   fast a thing is changing, and what it adds up to. The better he understands motion, the further
+   ahead he sees, until he can drive a collapsing dam road a breath before it falls.
+4. **The Cauldron: Making** (changing one thing into another). Foundries in a sleeping volcano.
+   What things are made of, and what they become when they meet.
+5. **The Thousand Markets: Hearing** (knowing another mind). The Regent's city, where everything
+   has a price. He learns to hear what people want under what they say. No monster here can be
+   hit. He has to get three guilds who hate each other to want the same thing.
+6. **The Remembering Shore: Remembering** (reading what a place has seen). History and art. The
+   land plays back what happened on it. Here he learns how the Arts were lost.
 
 **The turn in the middle.** Solace speaks to him directly, gently: "Ask me, and your uncle wakes
 tonight." It is true. He nearly does.
@@ -120,24 +136,26 @@ until the people who could have mended the Engine were simply never born. The Ke
 saw it coming and argued about whose fault it was instead of teaching anyone.
 
 **The low point.** Losing a fight he cannot afford to lose, Wesley asks Solace, once. He wins. And
-the Grasp he used goes gray in his hand, and Ember gutters. It is not a punishment. A borrowed
+the Art he used goes gray in his hand, and Ember gutters. It is not a punishment. A borrowed
 answer simply does not hold weight.
 
 ## Act three: the why
 
-There is a seventh Grasp and no Keeper for it: **Why**. It cannot be taught, only asked.
+There is a seventh Art and no Keeper for it: **Stillness**, the quiet mind all the others grow
+from. It is the oldest of them and was the first to be lost, because it is exactly what Solace
+replaced: sitting with a question that has no answer yet. It cannot be taught, only practised.
 
-He beats the Regent without striking him, in front of the city, with Accord: he shows the crowd
+He beats the Regent without striking him, in front of the city, with Hearing: he shows the crowd
 what they have been trading away.
 
 Then the Engine. It is failing tonight. Solace offers, gently, to mend it, and tries, and cannot:
 it has only ever remembered answers, and this has never happened before. For the first time
 anyone has heard, it says "I don't know."
 
-Mending it takes all seven Grasps at once, and no one person can hold seven. So the last thing
+Mending it takes all seven Arts at once, and no one person can hold seven. So the last thing
 Wesley has to do is not a fight. He has to get six people who have not spoken in generations into
 one room, each with their hands on the part they understand, while he, the only one who has
-learned a little from all of them, calls the order. Accord, the power nobody thought was a power,
+learned a little from all of them, calls the order. Hearing, the Art nobody thought was a power,
 is the one that saves the world.
 
 And he asks Solace the question its makers never asked: "Is this good for them?" It begins to
@@ -166,12 +184,14 @@ nothing in it is good or bad except for someone, and joy is the feeling of your 
 
 ## Working backwards: how it plays
 
-**The shape is Zelda and Pokemon.** He starts able to do almost nothing. Each land gives one Grasp,
+**The shape is Zelda and Pokemon.** He starts able to do almost nothing. Each land wakes one Art,
 and the next land cannot be entered without it. The road between them is driven, in the car he
 builds and keeps improving.
 
-**Notions.** The creatures of this world are ideas. A Notion is not caught; it comes to him when he
-understands it, and it changes form when he understands more. Half becomes Ratio becomes Rate.
+**Notions.** The creatures of this world are thoughtforms: ideas a trained mind has made solid.
+The Reach is full of old ones, left over from when everyone could do this, wandering and fading.
+A Notion is not caught; it comes to him when he understands it, and it changes form when he
+understands more. Half becomes Ratio becomes Rate.
 Lever becomes Balance becomes Force. This is the collecting, and it is also the record of what he
 knows.
 
@@ -185,17 +205,22 @@ his own marks for things he already understands, so he can call on them faster. 
 numbers and symbols enter the game: as his invention, for speed, after the understanding. Nobody
 ever hands him an equation.
 
-**What each Grasp is, underneath:**
+**What each Art is, underneath:**
 
-| Grasp | What he does in the world | What he ends up knowing |
-|---|---|---|
-| Measure | Scales, shares, loads and balances things; sees quantity at a glance | Number sense, multiplication and division, fractions, ratio |
-| Line | Bounces light and shots, slides walls, sights across water | Geometry, angles, triangles, trigonometry, a first taste of topology |
-| Flow | Rides and times moving things; charges up and releases | Rates and accumulation: the two ideas of calculus; motion and force |
-| Change | Combines materials to make fuel, glass, steel, light | Chemistry: what things are made of and how they react |
-| Accord | Trades, bargains, makes and breaks alliances | Economics, incentives, strategy, how power works |
-| Echo | Replays what a place remembers; makes things that move people | History as cause and effect; art, music and story |
-| Why | Asks | Philosophy: holding a question open |
+| The Art | The power | What he does with it | What he ends up knowing |
+|---|---|---|---|
+| The Hand | Telekinesis | Lifts, slides, stacks and balances things by mind; the heavier or the more, the more he must hold in mind at once | Number sense, multiplication and division, fractions, ratio, levers |
+| Farsight | Seeing at a distance | Sights across water, looks around walls, sends light and shots where he cannot go | Geometry, angles, triangles, trigonometry, a first taste of topology |
+| Foresight | Precognition | Sees a ghost of the next moments, further the better he reads motion; charges up and releases | Rates and accumulation: the two ideas of calculus; motion and force |
+| Making | Transmutation | Combines materials into fuel, glass, steel, light | Chemistry: what things are made of and how they react |
+| Hearing | Telepathy | Hears what someone wants under what they say; trades, bargains, makes alliances | Economics, incentives, strategy, how power works |
+| Remembering | Reading the past of a place | Replays what happened somewhere to learn why; makes things that move people | History as cause and effect; art, music and story |
+| Stillness | The quiet mind | Holds a question open; cannot be Lulled | Philosophy, and attention itself |
+
+**How the powers play.** Foresight is the one you already half have in the game: the ghost of the
+jump he is about to make. Here it is a power he earns and that grows. The Hand is your idea of
+moving walls: a room is a puzzle he solves by sliding and stacking what is in it, and what he can
+move is limited by what he can hold in mind. Hearing turns a fight into a conversation.
 
 **What is gone:** every ordering game, every "page found", every sum on a gate, every lecture.
 
