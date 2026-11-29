@@ -72,33 +72,24 @@ colour whatever the lamps do, since a painting already has its light in it. The 
 frame makes it a painting again (`client/rustwater/paint.ts`): each point takes the colour of the
 most even patch beside it, shade leans teal and light leans rust, the corners fall off.
 
-**It is an illustration, and the game draws all of it.** (Felix, 11-29, with frames of a painted
-autumn wood from the game Getting There: "i really wnat it to look like an illustration. is blender
-the wrong tool? should we render everythign in something like like three.js?") Blender was never
-what drew the picture: the game does, with three.js. What makes a frame an illustration is decided
-there, and it is five things, all in `client/rustwater/woods/main.ts`: leaves, grass and litter are
-brush strokes (flat cards that face the eye, one dab of one colour each); light melts into shade
-with a soft edge; the light is painted once from above into one picture of the ground that
-everything asks; distance is haze; and the painter's pass goes over the frame. Nothing in it is
-straight or still ("it just feels softer and flowy, not straight and precise"), and a diffusion
-filter comes up over the picture from time to time. A wood, a field or a road is made by the page itself from a few numbers. Blender is kept
-for things with a particular shape that must move: a person, a robot, a car, a gear.
-
-**The game is played from above, in a painting.** (Felix, 11-29, with four painted scenes seen from
+**The game is played from above, in paintings.** (Felix, 11-29, with four painted scenes seen from
 high up: "i want to game play to look like this. and we can have minigames you jump into if yo
-uwant a more zoomed in view".) A place is one painting seen from a steep angle (`art/paint/`, painted
-by Grok from a description) and a few lines that say what a painting cannot
-(`client/rustwater/yard/main.ts`): where the ground is, how big a person is at the top and bottom of
-it, where the sun is, which spots lead somewhere. The boy is the one thing the machine draws; he
-finds his own way round what is in the way. Cloud shadow, dust, a breathing lamp and the wobble of
-every line keep the painting from being a still. A spot that leads somewhere opens a nearer view:
-the workshop door opens the bench, the old highway opens the road.
+uwant a more zoomed in view"; and of a version that followed the boy from behind through a wood
+made of brush strokes: "i dont like this version. just make it orthogonal view exacept whe we go
+into the mini games".) A place is one painting seen from a steep angle (`art/paint/`, painted by
+Grok from a description) and a few lines that say what a painting cannot
+(`PLACES` in `client/rustwater/yard/main.ts`): where the ground is, which spots lead somewhere,
+where he starts. The boy is the one thing the machine draws, and the keyboard walks him ("just make
+the movement with the keyboard instead though"). Cloud shadow, dust, a breathing lamp, the wobble
+of every line and a diffusion filter keep a painting from being a still ("it just feels softer and
+flowy, not straight and precise"). A lit spot leads to another painting or into a nearer view: the
+workshop door opens the bench. Only a nearer view may look any other way than from above.
 
-**What exists:** the yard, playable, at https://wesley.felixflor.es/rustwater/yard; the road out of Rustwater, walkable, at https://wesley.felixflor.es/rustwater/woods;
-and the workbench, shot 13 into the first play, at https://wesley.felixflor.es/rustwater
-(`art/bench.py`). The camera comes in, the bars slide away, and the gears turn under a finger; three
-turns of the small one lift the wrench. It is the plain version of that moment: the Quiet is not
-built yet, and there is no boy in the shot yet.
+**What exists:** two places, at https://wesley.felixflor.es/rustwater/yard: the yard, and the road
+out of town, reached by walking under the old highway. And one nearer view: the workbench, shot 13
+into the first play (`art/bench.py`). The camera comes in, the bars slide away, and the gears turn
+under a finger; three turns of the small one lift the wrench. It is the plain version of that
+moment: the Quiet is not built yet, and there is no boy in the shot yet.
 
 **What is not solved:** people. The boy, his uncle and Dent have to be modelled and moved, and a
 scripted model of a person is the hardest thing here to make look like the paintings. Wide shots

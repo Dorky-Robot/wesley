@@ -144,23 +144,23 @@ same site; the rules above describe the game that is live, and stay in force for
   whose `xgrok check` says "up"; no names or real people in a prompt), a wall may be one painting
   hung as a backdrop, and every frame ends in the painter's pass (`client/rustwater/paint.ts`). A new
   surface is painted, never a plain colour.
-- **It is played from above, in a painting; a nearer view is a mini-game you step into.** Felix: "i
+- **It is played from above, in paintings; a nearer view is a mini-game you step into.** Felix: "i
   want to game play to look like this. and we can have minigames you jump into if yo uwant a more
-  zoomed in view". A place is one painting (`art/paint/`, 16:9, seen from a steep angle, no people in
-  it) and the few lines in `client/rustwater/yard/main.ts` that say where the ground is, how big a
-  person is, where the sun is and which spots lead somewhere. Read the ground off the painting and
-  check it with `?mask`, which draws its edge. He finds his own way (`wayTo`); a tap on a roof sends
-  him to the ground nearest it. `node scripts/yard-look.mjs <server> <folder>` saves pictures.
-- **It is an illustration, not a rendering.** Felix: "i really wnat it to look like an illustration".
-  The game draws everything, with three.js; Blender only makes shapes. The look is decided in
-  `client/rustwater/woods/main.ts` and is five things: foliage is brush strokes (cards that face the
-  eye, one dab of one colour); light melts into shade with a soft edge; the light is painted once from
-  above into one picture of the ground; distance is haze; the painter's pass goes over the frame.
-  And it is soft and flowing, never straight and precise (Felix: "it just feels softer and flowy,
-  not straight and precise. we can you diffusion filters on the camera"): trunks bend, shadows
-  waver, wind passes in gusts, the last pass bends every line (`wobble`), and a diffusion filter
-  (`soft`, with a glow pass before it) is turned up and down by the scene. A new place is made this way. `node scripts/woods-look.mjs <server>
-  <folder>` saves pictures to look at; compare them with the concept art before shipping.
+  zoomed in view", and of a version that followed the boy from behind: "i dont like this version.
+  just make it orthogonal view exacept whe we go into the mini games". So every place he walks in is
+  seen from high above, and only a mini-game may look any other way. A place is one painting
+  (`art/paint/`, 16:9, seen from a steep angle, no people in it) and its entry in `PLACES` in
+  `client/rustwater/yard/main.ts`: where the ground is, which spots lead to another place or into a
+  nearer view, where he starts. Read the ground off the painting and check it with `?mask`, which
+  draws its edge. `node scripts/yard-look.mjs <server> <folder>` saves pictures.
+- **The keyboard walks him.** Felix: "just make the movement with the keyboard instead though".
+  Arrow keys or W A S D; a tap does not move him. A screen with no keyboard gets a thumb stick (hold
+  and drag), which is the same push in a direction.
+- **It is soft and flowing, never straight and precise.** Felix: "it just feels softer and flowy, not
+  straight and precise. we can you diffusion filters on the camera". The last pass over every frame
+  (`client/rustwater/paint.ts`) bends every line a little (`wobble`) and can lay a diffusion filter
+  over the picture (`soft`, with a glow pass before it); cloud shadow, dust and a breathing lamp keep
+  a painting from being a still.
 - **A scene's paintings are files beside it, not packed inside it.** The page may fetch only from its
   own address, and a packed picture reaches the browser as a blob, which that rule refuses.
 - **He plays before he is asked anything, and a power is charged in the Quiet** (`docs/STORY.md`).
