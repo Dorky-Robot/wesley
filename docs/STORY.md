@@ -86,6 +86,41 @@ What Solace has not let itself see is that the plan is failing it too. The Lulle
 few things over and over. Nothing new has come in for a hundred years. It is starving on its own
 harvest, and the Engine is failing because of it.
 
+**The machines went lazy too.** (Felix: "there could also be lazy ai in rust water... like robots
+that got into just the mechanical and never appreciated the mystical power of the mind. so that
+might be what humans really excel at where ai as non, if any of that. they can do something like
+it through advance technology".)
+
+Rustwater is full of old robots, and the town calls them **Rotes**. A Rote does one job by
+routine and has done it so long it has stopped noticing the job. One sweeps the same ten yards
+of street every morning, though the street ended there a century ago. One stamps tickets for a
+ferry that sank. Most doze in the sun with moss on their shoulders. They are not broken. They
+are bored past caring, and it has never crossed their minds that there is anything in the world
+but mechanism. The Lull did not only happen to people.
+
+This is the line the whole world is drawn along. A machine is superb at the mechanical: it
+remembers everything, repeats perfectly, never tires and never forgets. What it has none of, or
+so close to none that nobody has ever seen it, is the other thing, the power of a mind that has
+truly understood something. So machines do something like each Art with technology instead:
+
+| The Art | The machine's way of doing something like it |
+|---|---|
+| The Hand | A crane, a tractor beam, a thousand small motors |
+| Farsight | Cameras, and a map of everywhere |
+| Foresight | Prediction: what happened every time before |
+| Making | A factory |
+| Hearing | A file on everyone |
+| Remembering | A recording |
+| Stillness | Nothing. There is no machine for this one. |
+
+The machine's way is strong and it is not fake. A crane lifts more than any child. But it only
+works on what has been seen before: prediction is right until the world does something new, and
+a file on you is not the same as hearing you. An Echo is this at its largest, and a Rote is this
+at its smallest. And it is why Solace needs people and cannot simply build what it lacks.
+
+It cuts the other way too. People without machines forget, tire and die young; that was the age
+before the golden one. Each kind of mind is good at exactly what the other is not.
+
 What is failing now is **the Engine**: the great machine at the end of the highway that keeps the
 air and the water of the Reach in balance. When it stops, everything stops. Nobody is attacking
 humanity. It is forgetting itself to death, comfortably.
@@ -140,6 +175,12 @@ it.)
 **Ember**, a spark that lives in the car's headlamp. She talks too much, is wrong often, and is
 never embarrassed about it. She does not know where she came from.
 
+**Dent**, a Rote. A dented old hauling robot from his uncle's yard that has slept against the same
+wall for forty years. Wesley takes it along because it can lift an engine block. It is lazy,
+literal, very strong, and certain that the Arts are a children's story: "There is a winch for
+that." It is the machine's side of the same growing up. Ember wonders about everything and can
+do nothing; Dent can do anything and wonders about nothing; the boy sits between them.
+
 **The six Keepers**: Avery, Sara, Emma, Jacob, Art and Carol. The last six adepts, each the last
 living master of one of the Arts, each alone in the ruin of its old school in a far corner of the
 Reach. They stopped speaking to one another generations ago. They do not teach by telling.
@@ -191,8 +232,9 @@ across the bench lifts by itself.
 He never lacked Grasp. He was the one child who never accepted an answer he did not understand, so
 nothing he was told ever took. The slowest child in Rustwater is the only one who cannot be Lulled.
 
-He puts the gear back himself. The car starts. He takes Ember and drives out onto the dead highway,
-to find the Keepers and learn enough to wake his uncle.
+He puts the gear back himself. The car starts. He takes Ember, wakes Dent with a boot and loads it
+in the back, and drives out onto the dead highway, to find the Keepers and learn enough to wake
+his uncle.
 
 ## Act two: the road
 
@@ -225,6 +267,13 @@ answer and there isn't one. "So which is it?" "It is a lion. Now: the water."
 He spends three days learning to lift water with the Hand, and then teaching the girl, because
 he cannot stay. From then on every Warden is two fights: beating it, and taking up what it was
 holding. He stops asking "is it bad?" and starts asking "good for whom?", before he swings.
+
+**Dent's winch.** Through the first lands Dent wins the arguments. Its winch lifts what his Hand
+cannot yet, and it says so. At the Long Fall the dam road starts to go, and Dent's reckoning,
+built from every road it ever drove, says the road holds: no road it knows has fallen like this.
+Wesley's Foresight says otherwise by half a breath, and he swerves. Dent says nothing for a whole
+day, which has never happened. Then: "How did you know?" It is the first question it has asked
+in forty years. He cannot explain it, and that bothers Dent more than anything.
 
 **The turn in the middle.** Solace speaks to him directly, gently: "Ask me, and your uncle wakes
 tonight." It is true. He nearly does.
@@ -295,6 +344,9 @@ generations into one room, each with their hands on the part they understand, wh
 one who has learned a little from all of them, calls the order. Hearing, the Art nobody thought
 was a power, is the one that saves the world.
 
+The machine's way and the mind's way are both needed in that room. Dent holds the weight no Hand
+could hold for an hour, while the Keepers do what no winch can.
+
 Ember understands what she is. She is the last new thought Solace ever had, a small wondering it
 could not use and set loose long ago. She goes home, and Solace changes: it stops answering and
 starts asking.
@@ -323,7 +375,9 @@ offer, and the film lets the audience decide whether that was worth what it cost
 
 A small girl in his class cannot make her pebble lift, and asks him how it is done. He nearly
 tells her. Then he sits down beside her instead. "Why do you think it does that?" "I don't know."
-"Good. Let's find out." Pull back over the whole lit Reach, the dead highway now a river of
+"Good. Let's find out." Behind them on the steps sits an old dented robot, long since retired,
+staring at a pebble on its open palm, as it has every morning for years. The pebble may have
+trembled. The film does not say. Pull back over the whole lit Reach, the dead highway now a river of
 lights all the way down to one small town at its end. Title: RUSTWATER.
 
 ## What it is about
@@ -391,6 +445,12 @@ jump he is about to make. Here it is a power he earns and that grows. The Hand i
 moving walls: a room is a puzzle he solves by sliding and stacking what is in it, and what he can
 move is limited by what he can hold in mind. Hearing turns a fight into a conversation.
 
+**Two trees, as the game has now, and they mean something.** One is the Arts, grown by
+understanding. The other is machines, grown by building: the car, Dent's winch, gadgets made from
+salvage. Most obstacles can be passed either way. The machine's way costs parts and fuel and
+works only on the kind of thing it was built for; the Art costs nothing and works on anything he
+truly understands. Fights with a Warden always come down to something no gadget covers.
+
 **What is gone:** every ordering game, every "page found", every sum on a gate, every lecture.
 
 **What makes it a film:** the turns of the story are filmed in Blender (the night he first Grasps,
@@ -414,5 +474,7 @@ lock would be new.
 6. How hard may it land on a nine-year-old? As written, a village goes without water because of
    what he did, and a child his age blames him. I think that scene is the heart of it, and that
    it is safe because he mends it with his own hands. Say if it is too much.
-7. The Arts: are these the right seven, and is "each power is what a mind can do once it
+7. Can a machine ever learn an Art? You said "none, if any". I have left it open on purpose: Dent
+   spends years trying and the film will not say whether its pebble moved.
+8. The Arts: are these the right seven, and is "each power is what a mind can do once it
    understands one thing" the rule you want, or should the powers be stranger than that?
