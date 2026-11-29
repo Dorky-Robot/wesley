@@ -6,6 +6,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { Palette } from "../../shared/world";
+import { drawnShader, lookOf } from "./drawn";
 
 // How the game looks (Felix, 2026-11-28: "the graphics is too crappy", with
 // a reference he liked). The whole look comes from a few decisions made here:
@@ -113,6 +114,9 @@ export class Gfx {
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
   private final: ShaderPass;
+  private drawn: ShaderPass;
+  /** Which redraw the world is drawn in (see drawn.ts): 0 is the pencil sketch it begins as. */
+  redraw = 0;
   private pool: THREE.PointLight[] = [];
   private glows: Glow[] = [];
   private clearings: Clearing[] = [];
@@ -200,12 +204,25 @@ export class Gfx {
     this.composer.addPass(this.bloom);
     this.final = new ShaderPass(FinalShader);
     this.composer.addPass(this.final);
+    // the last pass turns what was drawn into a drawing: sketched, inked, painted (drawn.ts)
+    this.drawn = new ShaderPass(new THREE.ShaderMaterial(drawnShader(this.plain ? 1 : this.high ? 3 : 2)));
+    this.composer.addPass(this.drawn);
     this.composer.addPass(new OutputPass());
 
     this.overlay = document.getElementById("labels") as HTMLCanvasElement;
     this.pen = this.overlay.getContext("2d")!;
     addEventListener("resize", () => this.resize());
     this.resize();
+  }
+
+  /** Draw the world in another redraw. With `sweep` the new look runs out from where he stands as a ring; without, it is simply so. */
+  setRedraw(tier: number, sweep = true): void {
+    const u = this.drawn.uniforms;
+    (u.was!.value as THREE.Vector4).copy(sweep ? lookOf(this.redraw) : lookOf(tier));
+    (u.now!.value as THREE.Vector4).copy(lookOf(tier));
+    u.sweep!.value = sweep ? 0 : 2;
+    this.redraw = tier;
+    this.bloom.strength = 0.45 + 0.5 * lookOf(tier).w;
   }
 
   setPalette(p: Palette): void {
@@ -226,6 +243,8 @@ export class Gfx {
     this.renderer.setSize(pw, ph, false);
     this.composer.setSize(pw, ph);
     (this.final.uniforms.uRes!.value as THREE.Vector2).set(pw, ph);
+    (this.drawn.uniforms.px!.value as THREE.Vector2).set(1 / pw, 1 / ph);
+    this.drawn.uniforms.size!.value = Math.max(1, ph / 900);
     const dpr = Math.min(devicePixelRatio, 2);
     this.overlay.width = Math.round(w * dpr);
     this.overlay.height = Math.round(h * dpr);
@@ -313,6 +332,10 @@ export class Gfx {
     this.final.uniforms.uTime!.value = t;
     this.flash = Math.max(0, this.flash - dt * 2.5);
     this.final.uniforms.uFlash!.value = this.flash * 0.7;
+    this.drawn.uniforms.time!.value = t;
+    // the ring of a redraw runs out from the middle of the screen, where he stands, to past its corners
+    const sweep = this.drawn.uniforms.sweep!;
+    if (sweep.value < 2) sweep.value = Math.min(2, sweep.value + dt * 0.75);
     this.composer.render();
     this.drawLabels();
     this.pace(dt);

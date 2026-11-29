@@ -9,6 +9,7 @@ import { type CarDef, CARS, GARAGE, carOf } from "../../shared/cars";
 import storyJson from "../../content/story.json";
 import { type Gfx, SCREEN_RIGHT, SCREEN_UP, disposeTree } from "../engine/gfx";
 import { type Level, buildLevel } from "../engine/deep";
+import { buildStrokes, REDRAWS } from "../engine/drawn";
 import { type CarModel, type EchoModel, type Hero, type Murk, type WardenModel, makeArrow, makeCar, makeEcho, makeHero, makeMurk, makeWarden } from "../engine/models";
 import type { Audio } from "../audio";
 import type { Link } from "../net";
@@ -141,6 +142,18 @@ export class Game {
 
   // ---- building a level ----
 
+  private strokes: THREE.Group | null = null;
+  private redrawKnown = false;
+  /** Which redraw a level has earned him: one more with each level, up to the last. "?redraw=N" fixes it, for whoever is looking at one. */
+  private redrawFor(level: number): number {
+    const fixed = new URLSearchParams(location.search).get("redraw");
+    return fixed !== null ? Math.max(0, Math.min(REDRAWS.length - 1, Number(fixed) || 0)) : Math.max(0, Math.min(REDRAWS.length - 1, level - 1));
+  }
+  private setRedraw(tier: number, sweep: boolean): void {
+    this.gfx.setRedraw(tier, sweep);
+    if (this.strokes) this.strokes.visible = tier >= 3;
+  }
+
   private build(seed: number, realm: number): void {
     for (const c of [...this.land.children]) disposeTree(c);
     this.sites = [];
@@ -148,6 +161,10 @@ export class Game {
     this.world = world;
     this.gfx.setPalette(world.palette);
     this.level = buildLevel(world, this.gfx.px);
+    const strokes = buildStrokes(world);
+    strokes.visible = this.gfx.redraw >= 3;
+    this.level.group.add(strokes);
+    this.strokes = strokes;
     this.land.add(this.level.group);
     this.sites = world.sites.map((def) => new SitePlace(def));
     for (const s of this.sites) this.land.add(s.group);
@@ -431,7 +448,13 @@ export class Game {
         this.audio.play("page");
         this.hud.title(`Level ${m.level}`);
         const gain = `A skill point! Tap the star to spend it.${m.level % 2 === 1 ? " And you gained a heart!" : ""}`;
-        this.hud.say(gain, true, story.spark);
+        // a level may also win him a redraw: the world is drawn again, better, from where he stands
+        const won = this.redrawFor(m.level);
+        if (won > this.gfx.redraw) {
+          this.setRedraw(won, true);
+          this.hud.title(`${REDRAWS[won]!.name}!`);
+          this.hud.say(`${REDRAWS[won]!.says} ${gain}`, true, story.spark);
+        } else this.hud.say(gain, true, story.spark);
         return;
       }
       case "chat": {
@@ -578,6 +601,11 @@ export class Game {
         this.me.hp = v.hp;
         this.me.max = v.max;
         this.me.level = v.level;
+        // (the first he hears of his own level, on coming in: the world is drawn as he has earned, with no ceremony)
+        if (!this.redrawKnown) {
+          this.redrawKnown = true;
+          this.setRedraw(this.redrawFor(v.level), false);
+        }
         this.me.brush = v.brush;
         this.me.charge = v.charge;
         if (this.me.car !== v.car) {
@@ -1510,6 +1538,7 @@ export class Game {
       cine: !!this.cine,
       film: this.film.debug(),
       view: this.gfx.viewHeight,
+      redraw: { tier: this.gfx.redraw, name: REDRAWS[this.gfx.redraw]!.name, strokes: !!this.strokes?.visible },
       watching: this.hud.watch.who,
       pings: pingList(),
       garage: this.world ? { x: this.world.spawn.x + GARAGE.door.x, z: this.world.spawn.z + GARAGE.door.z } : null,
