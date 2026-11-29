@@ -42,6 +42,11 @@ export interface Lesson {
 export interface Chapter {
   title: string;
   arrive: string[]; // told by the fire the first time he lands
+  /**
+   * A film shown the first time he lands here, before anything is said by the fire: `name` is its file
+   * in public/film (made in Blender by art/<name>.py), and `over` is which arriving line is told over it.
+   */
+  film?: { name: string; over: number };
   beats: string[]; // one per page found on the island, in order
   warden: Warden;
 }

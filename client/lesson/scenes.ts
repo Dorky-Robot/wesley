@@ -614,4 +614,4 @@ function raceScene(): Scene {
 }
 
 /** by kind of lock */
-export const SCENES: Record<string, () => Scene> = { flow: flowScene, mirrors: mirrorScene, stones: stonesScene, mixing: paintScene, race: raceScene };
+export const SCENES: Record<string, () => Scene> = { flow: flowScene, mirrors: mirrorScene, ratchet: stonesScene, mixing: paintScene, race: raceScene };

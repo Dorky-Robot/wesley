@@ -13,7 +13,7 @@ import { Rng } from "./rng";
 // Three more rooms hang off the road for whoever wants everything. Every
 // room and corridor past the camp has monsters in it.
 
-export type SiteKind = "stones" | "flow" | "targets" | "mirrors" | "echo" | "mixing" | "race";
+export type SiteKind = "stones" | "ratchet" | "flow" | "targets" | "mirrors" | "echo" | "mixing" | "race";
 export type Subject = "math" | "science" | "history" | "art";
 
 export interface SiteDef {
@@ -118,7 +118,8 @@ const NAME_B = ["Halls", "Galleries", "Wells", "Steps", "Crossing", "Archive", "
 // Which mechanism stands in each of a level's eight rooms, and what it
 // teaches. Every level has all four subjects.
 const SITE_PLAN: Array<[SiteKind, Subject]> = [
-  ["stones", "math"],
+  // (the number maze, "stones", stood here: it was sums on stones, and read as homework)
+  ["ratchet", "math"],
   ["echo", "history"],
   ["mixing", "art"],
   ["mirrors", "science"],

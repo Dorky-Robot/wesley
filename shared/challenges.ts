@@ -43,6 +43,50 @@ export interface MirrorsSpec {
 export interface MirrorsState { turn: number[] }
 
 /** Calculus without the symbols: choose a speed for each second so the distance adds up to the gap. */
+/**
+ * The ratchet door: a bolt on a notched rail, thrown along it by stepping on stones. Each stone throws
+ * it its own fixed length; it has to come to rest exactly in the lock. Too far and it strikes the end
+ * and springs back; a broken notch will not hold it. Nothing is written on it: no numbers, no sums.
+ * What he is doing is finding which equal jumps land where (multiples, and what divides what), by
+ * trying. Felix, 2026-11-28: "the challenges are too obviously homework problem. I want it to be
+ * invisible ... first principles and just be fun interactively".
+ */
+export interface RatchetSpec { kind: "ratchet"; target: number; pads: number[]; broken: number[] }
+export interface RatchetState { at: number; used: number[] }
+export const RATCHET = { spacing: 3.6, touch: 1.5, z: 5 };
+/** where each throwing stone stands; one past the last is the stone that pulls the bolt back */
+export function ratchetPos(i: number, count: number): { x: number; z: number } {
+  return { x: (i - count / 2) * RATCHET.spacing, z: RATCHET.z };
+}
+/** Where a throw from `at` leaves the bolt: in a notch, or back at the start with the reason. */
+export function ratchetThrow(spec: RatchetSpec, at: number, pad: number): { at: number; why: "ok" | "over" | "broken" } {
+  const to = at + pad;
+  if (to > spec.target) return { at: 0, why: "over" };
+  if (spec.broken.includes(to)) return { at: 0, why: "broken" };
+  return { at: to, why: "ok" };
+}
+/** The fewest throws that land it in the lock, as the stones to step on, or null if none can. */
+export function ratchetWay(spec: RatchetSpec): number[] | null {
+  const from = new Map<number, { prev: number; pad: number }>([[0, { prev: -1, pad: -1 }]]);
+  const queue = [0];
+  while (queue.length) {
+    const at = queue.shift()!;
+    if (at === spec.target) {
+      const way: number[] = [];
+      for (let k = at; k > 0; k = from.get(k)!.prev) way.unshift(from.get(k)!.pad);
+      return way;
+    }
+    spec.pads.forEach((p, i) => {
+      const next = ratchetThrow(spec, at, p);
+      if (next.why === "ok" && !from.has(next.at)) {
+        from.set(next.at, { prev: at, pad: i });
+        queue.push(next.at);
+      }
+    });
+  }
+  return null;
+}
+
 export interface FlowSpec { kind: "flow"; gap: number; seconds: number; max: number }
 export interface FlowState { bars: number[] }
 
@@ -65,8 +109,8 @@ export const RACE = { gates: 6, needRight: 4 };
 export const MINI_KINDS = ["race", "mixing", "echo"] as const;
 export const isMini = (kind: string): boolean => (MINI_KINDS as readonly string[]).includes(kind);
 
-export type Spec = RaceSpec | StonesSpec | FlowSpec | OrderSpec | MirrorsSpec | EchoSpec | MixingSpec;
-export type State = RaceState | StonesState | FlowState | OrderState | MirrorsState | MixingState;
+export type Spec = RatchetSpec | RaceSpec | StonesSpec | FlowSpec | OrderSpec | MirrorsSpec | EchoSpec | MixingSpec;
+export type State = RatchetState | RaceState | StonesState | FlowState | OrderState | MirrorsState | MixingState;
 
 /** A page of the Atlas. `formal` is how a mathematician or scientist writes down what he just did. */
 export interface PageInfo { title: string; subject: Subject; fact: string; formal?: string }
@@ -274,6 +318,29 @@ function makeMirrors(rng: Rng, lvl: number): { spec: MirrorsSpec; state: Mirrors
 export function flowFault(spec: FlowSpec, bars: number[]): "short" | "long" | null {
   const total = bars.reduce((a, b) => a + b, 0);
   return total > spec.gap ? "long" : total < spec.gap ? "short" : null;
+}
+
+function makeRatchet(rng: Rng, lvl: number): { spec: RatchetSpec; state: RatchetState } {
+  for (;;) {
+    // three stones with three different throws; the lock sits where one of them lands if it is used alone
+    const pads = rng.shuffle([2, 3, 4, 5, 6]).slice(0, 3);
+    const lead = rng.pick(pads);
+    const target = lead * rng.int(3, lvl === 0 ? 4 : 5);
+    if (target < 10 || target > 24) continue;
+    // later on, a notch or two is broken, and on the very path the plain answer takes: now the throws have to be mixed
+    const broken: number[] = [];
+    if (lvl >= 1) {
+      broken.push(lead * rng.int(1, target / lead - 1));
+      if (lvl >= 2) {
+        const other = rng.int(2, target - 1);
+        if (!broken.includes(other)) broken.push(other);
+      }
+    }
+    const spec: RatchetSpec = { kind: "ratchet", target, pads, broken: broken.sort((a, b) => a - b) };
+    // it can be done, and never by one step on one stone
+    const way = ratchetWay(spec);
+    if (way && way.length >= 2) return { spec, state: { at: 0, used: [] } };
+  }
 }
 
 function makeFlow(rng: Rng, lvl: number): { spec: FlowSpec; state: FlowState } {
@@ -491,6 +558,8 @@ export function generate(site: { kind: SiteDef["kind"]; subject: Subject }, ctx:
   switch (site.kind) {
     case "stones":
       return makeMaze(rng, mastery);
+    case "ratchet":
+      return makeRatchet(rng, level(mastery, "math.multiples"));
     case "targets": {
       const pool = ctx.pack.orders.filter((o) => o.subject === site.subject);
       if (site.subject === "math" || pool.length === 0) {
@@ -543,6 +612,8 @@ export function banner(spec: Spec, state: State): string {
   switch (spec.kind) {
     case "stones":
       return `${spec.rule}. Find a way across.`;
+    case "ratchet":
+      return "Throw the bolt into the lock at the far end. Each stone throws it its own length.";
     case "targets":
       return `Shoot them in order: ${spec.prompt}.`;
     case "race":
@@ -567,6 +638,18 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
   switch (spec.kind) {
     case "stones":
       return { title: "The Number Maze", subject, fact: spec.why, formal: /multiples of (\d+)/.test(spec.rule) ? `multiples of n:  n × 1, n × 2, n × 3, …` : `different expressions, one value:  3 × 8 = 30 − 6 = 24` };
+    case "ratchet": {
+      // said afterwards, in the Atlas, for whoever wants it written down: the plainest way it could be done
+      const even = spec.pads.find((p) => spec.target % p === 0 && !spec.broken.some((b) => b % p === 0 && b < spec.target));
+      const way = (ratchetWay(spec) ?? []).map((i) => spec.pads[i]!);
+      return {
+        title: "The Ratchet Door", subject,
+        fact: even
+          ? `The same throw, again and again, always lands in the same places. ${spec.target / even} throws of ${even} carry the bolt ${spec.target} notches, right into the lock.`
+          : `No single stone could do it alone: its throws kept missing the lock or landing on a broken notch. Mixing them did: ${way.join(", then ")}.`,
+        formal: even ? `${spec.target / even} × ${even} = ${spec.target}` : `${way.join(" + ")} = ${spec.target}`,
+      };
+    }
     case "flow":
       return {
         title: "The Rolling Bridge", subject,

@@ -16,6 +16,20 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   a bunch of monster and stuff, but along the way i have to answer or solve actual things".
   Never send him off to a separate place to be taught: what he has to work out is the lock on
   the door he already needs to get through.
+- **The learning is invisible, or it is homework.** Felix: "the challenges are too obviously
+  homework problem. I want it to be invisible ... first principles and just be fun
+  interactively, and through mastering the game you master these very useful things ... You
+  gains master through trials and iterations, not memorizing equations". A lock shows no sum,
+  no "= ?", no subject name: the idea is in how the thing behaves, he finds it by trying, a
+  wrong try costs nothing and says what happened (never what to do), and the equation is kept
+  in the Atlas for whoever goes looking. The ratchet door is the model (`RatchetSpec`): a
+  bolt, stones that each throw it a fixed length, a lock to land in. Still to be remade this
+  way: the race's question gates, the Warden's answer orbs, the totems, the bridge's sum.
+  Wren's pages are offered on the card, never played at him.
+- **Films are made in Blender on mac2024, by script.** `art/<name>.py` builds and films a
+  scene with no hand-made files; `sh art/render.sh film <name>` renders it there and brings
+  `public/film/<name>.mp4` home. A chapter names its film in `content/story.json`. A film
+  needs a connection and a decoder; without either the story goes on without it.
 - **One concept: a Challenge, and none of them is a quiz.** A lock is a mechanism from
   `shared/challenges.ts`. Never a menu of answers in a dialog. A new one must make an idea
   physical: he works it out first, with no symbols, and only when it opens does the page show

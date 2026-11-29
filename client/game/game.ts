@@ -19,6 +19,7 @@ import { inLockRoom } from "../../shared/room";
 import { MiniHost } from "../mini/host";
 import { LessonHost } from "../lesson/host";
 import { Sharer } from "./share";
+import { Film } from "./film";
 import { addPing, pingList } from "./pings";
 import { report } from "../oops";
 import { raceGame } from "../mini/race";
@@ -56,6 +57,7 @@ export class Game {
   private lessons: LessonHost;
   private lessonSeen = "";
   private sharer = new Sharer();
+  private film: Film;
   private followWho = "";
   /** the cut scene running in the world itself, if one is */
   private cine: { t: number; x: number; z: number; y: number; hex: number; waves: number; done: () => void } | null = null;
@@ -116,7 +118,8 @@ export class Game {
     };
     this.mini = new MiniHost(audio);
     this.lessons = new LessonHost(audio, story.keeper);
-    input.onKey = (k) => this.cineKey(k) || this.lessons.key(k) || this.mini.key(k, true) || hud.key(k);
+    this.film = new Film(audio);
+    input.onKey = (k) => this.film.key(k) || this.cineKey(k) || this.lessons.key(k) || this.mini.key(k, true) || hud.key(k);
     document.getElementById("cine-next")!.onclick = () => this.endCine();
   }
 
@@ -373,7 +376,21 @@ export class Game {
           const mine = m.unlocked ? "A Warden has woken at the gate!" : counts && left > 0 ? `${left} more to reach the gate` : "";
           // one adventure: a lock a friend opened elsewhere on the level is his too, and he is told so
           const more = m.near ? mine : `A friend opened this one. It is yours too.${mine ? `  ${mine}` : ""}`;
-          this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.spark, text: beat } : null);
+          // The page Wren wrote about it is there to read if he wants it, and in the Atlas afterwards.
+          // It is never made to stand between him and the next room (Felix, 2026-11-28: "avoid the
+          // formalities that just lead to bordem and memorization").
+          // from now on it is also in the Atlas, under Bento's lessons, whether he reads it today or not
+          if (m.near && lesson && LessonHost.has(kind)) localStorage.setItem(seen, "1");
+          const read = m.near && lesson && LessonHost.has(kind) ? {
+            label: "Read Wren's page about it  ▸",
+            pick: () => {
+              localStorage.setItem(seen, "1");
+              this.lessonSeen = "";
+              this.audio.hush();
+              this.lessons.open(kind, lesson, () => {});
+            },
+          } : null;
+          this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.spark, text: beat } : null, read);
           // said once: if the cut scene told it, the card only shows it
           if (beat && !toldInScene) this.audio.speak(beat);
         };
@@ -382,21 +399,13 @@ export class Game {
         const kind = site?.def.kind ?? "";
         const lesson = story.lessons?.[kind];
         const seen = `wesley.lesson.${this.profile?.id}.${kind}`;
-        const teach = () => {
-          // the lesson is for whoever was at the lock; a friend elsewhere can watch it over their shoulder
-          if (!m.first || !m.near || !lesson || !LessonHost.has(kind) || localStorage.getItem(seen)) return show();
-          localStorage.setItem(seen, "1");
-          this.lessonSeen = seen;
-          this.audio.hush();
-          this.lessons.open(kind, lesson, show);
-        };
         // Every lock he opens himself gets its cut scene first: the Hush lets go of the room, and the
         // story moves on a beat (Felix, 2026-11-28: "epic cut scene with each mission to push the
         // story line"). A lock a friend opened elsewhere, or one opened again, goes straight on.
         const go = () => {
-          if (!m.first || !m.near || !site) return teach();
+          if (!m.first || !m.near || !site) return show();
           toldInScene = !!beat;
-          this.startCine(site, (m.page as PageInfo).title, counts ? `Page ${nth} of ${this.world!.sites.length}` : (story.cine?.open ?? ""), beat ?? this.tell(story.cine?.lifts ?? ""), teach);
+          this.startCine(site, (m.page as PageInfo).title, counts ? `Page ${nth} of ${this.world!.sites.length}` : (story.cine?.open ?? ""), beat ?? this.tell(story.cine?.lifts ?? ""), show);
         };
         // One thing on the screen at a time: a page that arrives during a talk, a cut scene, a lesson or
         // another page's card waits until that is over (a friend may open a lock while his is playing).
@@ -766,7 +775,12 @@ export class Game {
     const seen = `wesley.arrived.${p.id}.${w.realm}`;
     if (this.pagesHere() > 0 || localStorage.getItem(seen)) return;
     const chapter = chapterFor(story, w.realm);
-    const lines = chapter.arrive.map((l) => this.tell(l));
+    let lines = chapter.arrive.map((l) => this.tell(l));
+    // The level's film, if it has one, comes first, with one of the arriving lines told over it; the
+    // rest are said by the fire afterwards. With no connection the film is skipped and nothing is lost.
+    const film = this.link?.online ? chapter.film : undefined;
+    const over = film ? lines[film.over] : undefined;
+    if (film && over) lines = lines.filter((_, k) => k !== film.over);
     if (w.realm === 0) {
       lines.push(this.input.touch
         ? "Tap the sword to swing. Hold the bow to aim and let go to shoot. The arrow button beside it dashes. Open five locks and the last hall is yours."
@@ -786,7 +800,8 @@ export class Game {
         },
       }]);
     };
-    show();
+    if (film && over) this.film.play(film.name, story.keeper, over, show);
+    else show();
   }
 
   // ---- the cut scene when a lock opens ----
@@ -1252,7 +1267,7 @@ export class Game {
       return;
     }
     const w = this.world;
-    this.control(dt, this.hud.busy || this.mini.active || this.lessons.active || !!this.cine);
+    this.control(dt, this.hud.busy || this.mini.active || this.lessons.active || !!this.cine || this.film.active);
     this.context();
 
     const k = 1 - Math.exp(-dt * 12);
@@ -1493,6 +1508,7 @@ export class Game {
       mini: this.mini.active,
       lesson: this.lessons.active,
       cine: !!this.cine,
+      film: this.film.debug(),
       view: this.gfx.viewHeight,
       watching: this.hud.watch.who,
       pings: pingList(),

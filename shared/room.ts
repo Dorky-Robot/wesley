@@ -8,7 +8,7 @@ import {
   type EchoSpec, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
   type Spec, type State, type StonesSpec, type StonesState,
   FLOW, MIRRORS, RACE, STONES, TARGETS, isMini,
-  type FlowSpec, type FlowState, type RaceSpec, flowFault, flowPos, generate, mixName, pageFor, stoneAt, takeStep, targetPos, traceBeam,
+  type FlowSpec, type FlowState, type RaceSpec, type RatchetSpec, type RatchetState, RATCHET, ratchetPos, ratchetThrow, flowFault, flowPos, generate, mixName, pageFor, stoneAt, takeStep, targetPos, traceBeam,
 } from "./challenges";
 import {
   type BossView, type ClientMsg, type DropView, type EnemyView, type PlayerView, type Profile, type ServerMsg, type SiteView,
@@ -482,6 +482,30 @@ export class Room {
           this.changed(s);
           p.send({ t: "say", site: s.def.index, text: cell.note, good: false });
           back();
+        }
+      } else if (s.spec.kind === "ratchet") {
+        const spec = s.spec as RatchetSpec;
+        const st = s.state as RatchetState;
+        // a stone for each throw, and after them the stone that pulls the bolt back
+        const i = nearest(spec.pads.length + 1, (k) => ratchetPos(k, spec.pads.length), RATCHET.touch);
+        if (!on(i >= 0 ? `pad${i}` : "")) continue;
+        if (i === spec.pads.length) {
+          st.at = 0;
+          st.used = [];
+          this.changed(s);
+          continue;
+        }
+        const thrown = ratchetThrow(spec, st.at, spec.pads[i]!);
+        st.used = thrown.why === "ok" ? [...st.used, i] : [];
+        st.at = thrown.at;
+        this.changed(s);
+        if (thrown.why === "ok" && st.at === spec.target) {
+          this.count(p, s, "ratchet", "math.multiples", true);
+          this.solve(s);
+        } else if (thrown.why !== "ok") {
+          // trying is how it is worked out: it costs nothing, and says what happened, not what to do
+          this.count(p, s, "ratchet", "math.multiples", false);
+          p.send({ t: "say", site: s.def.index, good: false, text: thrown.why === "over" ? "Too far! The bolt struck the end and sprang all the way back." : "That notch is broken. It would not hold the bolt, and it slid back." });
         }
       } else if (s.spec.kind === "flow") {
         const spec = s.spec as FlowSpec;

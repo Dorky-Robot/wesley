@@ -392,10 +392,20 @@ export class Hud {
     return false;
   }
 
-  pageCard(page: PageInfo, first: boolean, coins: number, more: string, beat: { who: string; text: string } | null = null): void {
-    const formal = $("pagecard-formal");
-    formal.hidden = !page.formal;
-    formal.textContent = page.formal ?? "";
+  /** `read`: something more he may look at if he likes (the page Wren wrote about it), never something he must */
+  pageCard(page: PageInfo, first: boolean, coins: number, more: string, beat: { who: string; text: string } | null = null, read: { label: string; pick: () => void } | null = null): void {
+    // How it is written down is kept in the Atlas for whoever goes looking. It is not put in front of
+    // him as the prize for opening a door: that is what made a lock read as homework.
+    $("pagecard-formal").hidden = true;
+    const more_ = $("pagecard-read");
+    more_.hidden = !read;
+    if (read) {
+      more_.textContent = read.label;
+      more_.onclick = () => {
+        $("pagecard").hidden = true;
+        read.pick();
+      };
+    }
     const story = $("pagecard-story");
     story.hidden = !beat;
     if (beat) {
@@ -405,7 +415,7 @@ export class Hud {
     }
     $("pagecard").hidden = false;
     const tag = $("pagecard-tag");
-    tag.textContent = first ? `${SUBJECT_NAME[page.subject]} page found` : "Practice";
+    tag.textContent = first ? "A page of the Atlas" : "Opened again";
     tag.style.background = hex(SUBJECT_HEX[page.subject]);
     $("pagecard-title").textContent = first ? page.title : "Well done!";
     $("pagecard-fact").textContent = page.fact;

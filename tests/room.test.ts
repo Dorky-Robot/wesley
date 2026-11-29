@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Hub } from "../shared/hub";
 import { Room } from "../shared/room";
 import { newProfile, type ClientMsg, type Profile, type ServerMsg, MAX_HP } from "../shared/protocol";
-import { MIRRORS, STONES, generate, stoneCenter, targetPos, flowFault, flowPos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
+import { MIRRORS, banner, generate, ratchetPos, ratchetThrow, ratchetWay, targetPos, flowFault, flowPos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
 import { Rng } from "../shared/rng";
 import type { Pack } from "../shared/content";
 import type { SiteKind } from "../shared/world";
@@ -57,48 +57,59 @@ function roomWith(kind: SiteKind, seed = 20261128) {
 }
 
 describe("a room", () => {
-  it("lets a player find the way across the number maze and earn the page", () => {
-    const { room, def } = roomWith("stones");
+  it("opens the ratchet door when the bolt is thrown exactly into the lock, and costs nothing when it is not", () => {
+    const { room, def } = roomWith("ratchet");
     const p = seat(room, "wes");
-    p.walkTo(def.x, def.z + STONES.startZ);
-    const site = p.sites.get(def.index)!;
-    if (site.spec.kind !== "stones") throw new Error("kind");
-    const cells = site.spec.cells;
-    const { cols, rows } = STONES;
-    // a wrong stone in the near row breaks, says why, and sends you back
-    const wrong = cells.findIndex((c, i) => i < cols && !c.ok);
-    const w = stoneCenter(wrong, 0);
-    p.walkTo(def.x + w.x, def.z + w.z);
-    expect(p.seen.some((m) => m.t === "say" && !m.good && m.text === cells[wrong]!.note)).toBe(true);
-    expect(p.seen.some((m) => m.t === "zap")).toBe(true);
-    expect((p.sites.get(def.index)!.state as { broken: number[] }).broken).toEqual([wrong]);
-    // now walk a true path, found the way he would: stone to neighbouring stone
-    const prev = new Map<number, number>();
-    const queue = cells.map((c, i) => (i < cols && c.ok ? i : -1)).filter((i) => i >= 0);
-    for (const i of queue) prev.set(i, -1);
-    let end = -1;
-    while (queue.length && end < 0) {
-      const i = queue.shift()!;
-      if (Math.floor(i / cols) === rows - 1) end = i;
-      const c = i % cols;
-      for (const n of [i + cols, i - cols, c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1]) {
-        if (n >= 0 && n < cells.length && cells[n]!.ok && !prev.has(n)) {
-          prev.set(n, i);
-          queue.push(n);
-        }
-      }
+    p.walkTo(def.x, def.z + 11);
+    const spec = p.sites.get(def.index)!.spec;
+    if (spec.kind !== "ratchet") throw new Error("kind");
+    const n = spec.pads.length;
+    const step = (i: number) => {
+      const q = ratchetPos(i, n);
+      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+      p.walkTo(def.x + q.x, def.z + q.z);
+      p.walkTo(def.x + q.x, def.z + q.z + 3.5);
+    };
+    const at = () => (p.sites.get(def.index)!.state as { at: number }).at;
+    // one throw moves it by that stone's own length, every time
+    step(0);
+    expect(at()).toBe(ratchetThrow(spec, 0, spec.pads[0]!).at);
+    // and the stone at the end takes it back
+    step(n);
+    expect(at()).toBe(0);
+    // the smallest throw up to one short of a full run, then a bigger one: past the lock, and it springs back
+    const small = spec.pads.indexOf(Math.min(...spec.pads));
+    const big = spec.pads.indexOf(Math.max(...spec.pads));
+    let guard = 0;
+    while (ratchetThrow(spec, at(), spec.pads[small]!).why === "ok" && at() + spec.pads[small]! < spec.target && guard++ < 20) step(small);
+    const before = at();
+    step(big);
+    if (before + spec.pads[big]! > spec.target) {
+      expect(at()).toBe(0);
+      expect(p.seen.some((m) => m.t === "say" && !m.good && /Too far! The bolt struck the end/.test(m.text))).toBe(true);
     }
-    const path: number[] = [];
-    for (let i = end; i >= 0; i = prev.get(i)!) path.unshift(i);
-    for (const i of path) {
-      const c = stoneCenter(i % cols, Math.floor(i / cols));
-      p.walkTo(def.x + c.x, def.z + c.z);
-    }
+    expect(p.sites.get(def.index)!.solved).toBe(false);
+    // the shortest way lands it, and the page says how without ever having asked a sum
+    step(n);
+    for (const i of ratchetWay(spec)!) step(i);
+    expect(p.sites.get(def.index)!.solved).toBe(true);
     const page = p.seen.find((m) => m.t === "page");
     expect(page && page.t === "page" && page.first).toBe(true);
-    expect(p.profile.pages[def.key]!.title).toBe("The Number Maze");
-    // he got one wrong first, so this visit does not count as knowing it yet
-    expect(p.profile.mastery[site.spec.skill]).toEqual({ right: 0, wrong: 1, streak: 0 });
+    expect(p.profile.pages[def.key]!.title).toBe("The Ratchet Door");
+    expect(p.profile.pages[def.key]!.formal).toMatch(/= \d+$/);
+  });
+
+  it("makes every ratchet door one that can be opened, never in one step, with nothing written on it", () => {
+    for (let seed = 1; seed < 300; seed++) {
+      for (const right of [0, 3, 9]) {
+        const { spec } = generate({ kind: "ratchet", subject: "math" }, { rng: new Rng(seed), mastery: { "math.multiples": { right, wrong: 0, streak: right } }, pack, metEchoes: [] });
+        if (spec.kind !== "ratchet") throw new Error("kind");
+        const way = ratchetWay(spec);
+        expect(way && way.length >= 2, `seed ${seed}: ${spec.pads} to ${spec.target}, broken ${spec.broken}`).toBe(true);
+        expect(new Set(spec.pads).size).toBe(spec.pads.length);
+        expect(banner(spec, { at: 0, used: [] })).not.toMatch(/[0-9×=+]/);
+      }
+    }
   });
 
   it("opens the totem range to arrows shot in the right order, and resets on a wrong one", () => {
@@ -620,7 +631,7 @@ describe("his cars", () => {
   });
 
   it("wait at the door of a lock that is awake: a mechanism is worked by hand", () => {
-    const { room, def } = roomWith("stones");
+    const { room, def } = roomWith("ratchet");
     const w = seat(room, "wes");
     w.profile.cars = ["cybertruck"];
     w.walkTo(def.x - 12, def.z + 12);

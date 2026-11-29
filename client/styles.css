@@ -337,3 +337,16 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 #cine-next { min-width: 104px; min-height: 54px; border-radius: 14px; background: var(--gold); color: #2b1d08; font-weight: 900; font-size: 17px; }
 body.cine #hud > *:not(#floaters):not(#flash) { opacity: 0; pointer-events: none; transition: opacity 0.4s; }
 body.cine #labels { opacity: 0; transition: opacity 0.4s; }
+
+/* A film made in Blender: it fills the screen, and what is told over it runs across the bottom. */
+#film { position: fixed; inset: 0; z-index: 7; background: #000; display: flex; flex-direction: column; }
+#film[hidden] { display: none; }
+#film-video { flex: 1; min-height: 0; width: 100%; object-fit: cover; background: #000; }
+#film-bottom { display: flex; align-items: center; gap: 16px; background: #000; padding: 14px calc(18px + var(--safe-r)) calc(14px + var(--safe-b)) calc(18px + var(--safe-l)); min-height: 18vh; }
+#film-bottom > div { flex: 1; min-width: 0; }
+#film-who { font: 700 13px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+#film-text { margin: 4px 0 0; font-size: clamp(16px, 2.3vw, 22px); line-height: 1.42; font-weight: 600; color: var(--ink); }
+#film-next { min-width: 104px; min-height: 54px; border-radius: 14px; background: var(--gold); color: #2b1d08; font-weight: 900; font-size: 17px; }
+
+#pagecard-read { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--ink-soft); font-weight: 800; font-size: 15px; }
+#pagecard-read[hidden] { display: none; }

@@ -45,11 +45,11 @@
       "turn": "Your turn. Turn the mirror until the beam hits the gem.",
       "done": "You did not guess. You aimed. The Hush hides in corners, and now you can send light around them."
     },
-    "stones": {
+    "ratchet": {
       "title": "Equal Jumps",
       "skill": "Multiples",
       "lines": [
-        "This page is about things that come in equal lots. Wren counted the whole Deep that way: stairs by the flight, torches by the wall, pages by the level.",
+        "This page is about equal jumps. The bolt you threw moved the same length every time you stepped on the same stone. Wren counted the whole Deep that way: stairs by the flight, torches by the wall.",
         "Take the same jump again and again, and where you land are the multiples. Jumps of three land on three, six, nine, twelve.",
         "Lay them out as rows and you can see it without counting. Three rows of four is twelve. Turn your head, and it is four rows of three. Still twelve."
       ],
@@ -88,6 +88,10 @@
         "The way down is locked, room after room. Each lock is a small piece of how the world works. Understand it, and it opens. Take this lantern. The spark inside is named Ember. She talks. A lot.",
         "One more thing. The Murks down there will come at you, and you will have to fight. But try not to hate them. I have a rule. Do not laugh at a thing, do not cry over it, do not hate it. Understand it."
       ],
+      "film": {
+        "name": "opening",
+        "over": 1
+      },
       "beats": [
         "Ha! The door opened and the color came back! I'm Ember. I live in your lantern. You carry me, I light the way. Good deal, right?",
         "Two pages! Bento says the last Mapkeeper was a girl named Wren. Best there ever was. One day she went down into the fog and never came back up.",

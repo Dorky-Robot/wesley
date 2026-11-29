@@ -3,8 +3,8 @@ import { type SiteDef, type Subject, SITE_RADIUS } from "../../shared/world";
 import type { SiteView } from "../../shared/protocol";
 import {
   type EchoSpec, type FlowSpec, type FlowState, type MirrorsSpec, type MirrorsState, type MixingSpec, type MixingState, type OrderSpec, type OrderState,
-  type StonesSpec, type StonesState,
-  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, flowFault, flowPos, stoneCenter, targetPos, traceBeam,
+  type RatchetSpec, type RatchetState, type StonesSpec, type StonesState,
+  ECHO, MIRRORS, PAINT_HEX, STONES, TARGETS, flowFault, flowPos, ratchetPos, stoneCenter, targetPos, traceBeam,
 } from "../../shared/challenges";
 import { type Gfx, disposeTree, grit, pixelTexture } from "../engine/gfx";
 import { type EchoModel, makeEcho } from "../engine/models";
@@ -101,6 +101,7 @@ export class SitePlace {
 function build(view: SiteView, def: SiteDef): Inner {
   switch (view.spec.kind) {
     case "stones": return stones(view.spec);
+    case "ratchet": return ratchet(view.spec);
     case "race": return race();
     case "flow": return flow(view.spec);
     case "targets": return targets(view.spec);
@@ -425,6 +426,96 @@ function flow(spec: FlowSpec): Inner {
       cartM.emissive.setHex(total > spec.gap ? 0xff3a2a : total === spec.gap ? 0x2fd04a : 0x6b4a00);
       // the stone that sends it beats brighter once the plan fits
       goMat.emissiveIntensity = total === spec.gap ? 1.6 + Math.sin(t * 6) * 0.8 : 0.9;
+    },
+  };
+}
+
+// ---- the ratchet door: a bolt thrown along a notched rail by stepping on stones ----
+
+function ratchet(spec: RatchetSpec): Inner {
+  const group = new THREE.Group();
+  const n = spec.pads.length;
+  const railZ = -5.5;
+  const x0 = -9;
+  // one notch along the rail; the strip beside each stone is drawn to the same measure
+  const unit = 17.5 / (spec.target + 1.5);
+  const at = (k: number) => x0 + k * unit;
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(unit * (spec.target + 1.2) + 1, 0.22, 0.9), flat(0x3f4354));
+  rail.position.set((at(0) + at(spec.target + 1.2)) / 2, 0.11, railZ);
+  rail.receiveShadow = true;
+  group.add(rail);
+  for (let k = 0; k <= spec.target; k++) {
+    const gone = spec.broken.includes(k);
+    // a notch is a pale tooth across the rail; a broken one is a dark gap with a red lip
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(gone ? unit * 0.7 : 0.12, gone ? 0.06 : 0.2, 1.1), gone ? new THREE.MeshStandardMaterial({ color: 0x1a0d10, emissive: 0xff3a2a, emissiveIntensity: 0.5 }) : flat(k === spec.target ? 0xffe08a : 0xb9bfd0));
+    tooth.position.set(at(k), gone ? 0.24 : 0.3, railZ);
+    group.add(tooth);
+  }
+  // the lock: a bright gate standing over the last notch, and the stop the bolt strikes if it goes past
+  const lockM = new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb454, emissiveIntensity: 1.5 });
+  for (const dz of [-0.75, 0.75]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.4, 0.28), lockM);
+    post.position.set(at(spec.target), 1.2, railZ + dz);
+    group.add(post);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 1.9), lockM);
+  lintel.position.set(at(spec.target), 2.5, railZ);
+  const stop = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 1.6), flat(0x55596a));
+  stop.position.set(at(spec.target + 1.2), 0.75, railZ);
+  stop.castShadow = true;
+  group.add(lintel, stop);
+  const boltM = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffa53a, emissiveIntensity: 1.3, roughness: 0.4 });
+  const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.75), boltM);
+  bolt.castShadow = true;
+  group.add(bolt);
+  // each stone, in its own color, with a strip beside it exactly as long as its throw, and one stud for each notch of it
+  const hues = [0xffa53a, 0x4fd6c8, 0xff7ab8, 0xa98bff, 0x9dff7a];
+  const stones = spec.pads.map((pad, i) => {
+    const p = ratchetPos(i, n);
+    const color = hues[i % hues.length]!;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7690, roughness: 0.7, emissive: color, emissiveIntensity: 0.35 });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 8), mat);
+    mesh.position.set(p.x, 0.18, p.z);
+    mesh.receiveShadow = true;
+    const glow = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.6 });
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(pad * unit, 0.1, 0.34), glow);
+    // each strip in a row of its own, so three lengths can be told apart and laid against the rail by eye
+    strip.position.set(p.x, 0.08, p.z - 2.1 - i * 0.6);
+    group.add(mesh, strip);
+    for (let k = 0; k < pad; k++) {
+      const stud = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.5), glow);
+      stud.position.set(p.x - (pad * unit) / 2 + (k + 1) * unit, 0.16, p.z - 2.1 - i * 0.6);
+      group.add(stud);
+    }
+    return { mat, color, x: p.x, z: p.z };
+  });
+  const back = ratchetPos(n, n);
+  const backStone = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.3, 8), flat(0x4a4f63));
+  backStone.position.set(back.x, 0.18, back.z);
+  group.add(backStone);
+  let want = 0;
+  let shown = 0;
+  let last = -1;
+  let solved = false;
+  return {
+    group,
+    update(view) {
+      const st = view.state as RatchetState;
+      want = st.at;
+      last = st.used.length ? st.used[st.used.length - 1]! : -1;
+      solved = view.solved;
+    },
+    words(gfx, ox, oy, oz) {
+      // nothing to read here but how to take the bolt back: the rest is to be seen and tried
+      gfx.label("↩", ox + back.x, oy + 0.6, oz + back.z, { size: 0.9, color: "#cfd4e6" });
+    },
+    tick(t) {
+      // the bolt slides to where it has been thrown; thrown back, it goes quicker
+      shown += (want - shown) * (want < shown ? 0.3 : 0.18);
+      bolt.position.set(at(shown), 0.55, railZ);
+      boltM.emissive.setHex(solved ? 0x2fd04a : last >= 0 ? stones[last]!.color : 0xffa53a);
+      lockM.emissiveIntensity = solved ? 2.4 : 1.2 + Math.sin(t * 3) * 0.4;
+      stones.forEach((s, i) => (s.mat.emissiveIntensity = i === last ? 1.1 : 0.35));
     },
   };
 }

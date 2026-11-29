@@ -141,6 +141,16 @@ async function enter(ctx, link) {
   await page.waitForSelector("#cover-play:not([hidden])", { timeout: 15000 });
   await page.click("#cover-play");
   await page.waitForFunction(() => window.__wesley?.debug().world, null, { timeout: 20000 });
+  // The opening film, where this browser can play it: watch a moment of it, then go on. (The plain
+  // Chromium the proof runs in has no decoder for it and goes straight on, as any such browser does.)
+  await sleep(500);
+  page.film = await page.evaluate(() => window.__wesley.debug().film);
+  if (page.film.active) {
+    await sleep(1800);
+    page.film = await page.evaluate(() => window.__wesley.debug().film);
+    await page.keyboard.press("Enter");
+    await sleep(200);
+  }
   return page;
 }
 
@@ -157,6 +167,14 @@ try {
   const knock = await fetch(`${s.url}/ws`, { headers: { Connection: "Upgrade", Upgrade: "websocket", Origin: "null", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Sec-WebSocket-Version": "13" } }).then((r) => r.status).catch(() => 0);
   const alive = await fetch(`${s.url}/healthz`).then((r) => r.ok).catch(() => false);
   check("a malformed socket request is refused and the server stays up", alive && knock !== 101, `status ${knock}`);
+
+  // ---- the opening film, made in Blender, is served the way a phone asks for one: in pieces ----
+  {
+    const whole = await fetch(`${s.url}/film/opening.mp4`, { method: "HEAD" });
+    const piece = await fetch(`${s.url}/film/opening.mp4`, { headers: { Range: "bytes=0-99" } });
+    const got = (await piece.arrayBuffer()).byteLength;
+    check("the opening film is there, and the server will send a part of it when asked", whole.status === 200 && whole.headers.get("content-type") === "video/mp4" && Number(whole.headers.get("content-length")) > 200_000 && piece.status === 206 && got === 100 && /^bytes 0-99\//.test(piece.headers.get("content-range") ?? ""), `${whole.headers.get("content-length")} bytes; a part: ${piece.status}, ${got} bytes`);
+  }
 
   // ---- the story has voices, made ahead of time ----
   const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
@@ -184,7 +202,8 @@ try {
   check("and calls him by his name", /^There you are, Wesley\./.test(await page.textContent("#dialog-text")));
   await sleep(600);
   await shot(page, "1-quill");
-  for (let i = 0; i < 5; i++) { await page.keyboard.press("Enter"); await sleep(180); }
+  // one press for each thing Bento says, and not one more (a stray Enter opens the chat box)
+  for (let i = 0; i < 8 && (await dbg(page)).talking; i++) { await page.keyboard.press("Enter"); await sleep(180); }
   check("the story closes after its last line", !(await dbg(page)).talking);
   await sleep(3400);
   await shot(page, "2-village");
@@ -274,8 +293,8 @@ try {
     await route(page, points, c.index);
   };
 
-  // ---- the number maze (math) ----
-  let st = await site(page, "stones");
+  // ---- the ratchet door: equal jumps, with not a sum in sight ----
+  let st = await site(page, "ratchet");
   await walk(page, st.x + 10, st.z + 12, st.index);
   check("the room is full of things that come for him", (await dbg(page)).foes.filter((f) => f.st !== 5 && Math.abs(f.x - st.x) <= 17 && Math.abs(f.z - st.z) <= 17).length >= 4);
   await shot(page, "3-a-room-to-clear");
@@ -286,36 +305,50 @@ try {
   check("and they fall to his sword", await clearRoom(st));
   check("fighting makes him stronger", (await dbg(page)).profile.xp > 0);
   const mazeDoor = await door(st);
-  await around(st, st.x, st.z + 8.4);
-  st = await site(page, "stones");
-  const cells = st.view.spec.cells;
-  const tile = (i) => [st.x + ((i % 5) - 2) * 2.4, st.z + (2 - Math.floor(i / 5)) * 2.4];
-  await shot(page, "4-number-maze");
-  const wrongCell = cells.findIndex((c, i) => i < 5 && !c.ok);
-  await walk(page, ...tile(wrongCell), st.index);
-  await sleep(400);
-  const afterWrong = await dbg(page);
-  check("a wrong stone breaks, explains why, and sends you back to the start",
-    (await site(page, "stones")).view.state.broken.length === 1 && (await page.textContent("#say")) === cells[wrongCell].note && Math.abs(afterWrong.me.z - (st.z + 8.4)) < 1.5,
-    `${await page.textContent("#say")} | ${cells[wrongCell].note}`);
-  const prev = new Map();
-  const queue = cells.map((c, i) => (i < 5 && c.ok ? i : -1)).filter((i) => i >= 0);
-  for (const i of queue) prev.set(i, -1);
-  let end = -1;
-  while (queue.length && end < 0) {
-    const i = queue.shift();
-    if (Math.floor(i / 5) === 4) end = i;
-    for (const n of [i + 5, i - 5, i % 5 > 0 ? i - 1 : -1, i % 5 < 4 ? i + 1 : -1]) {
-      if (n >= 0 && n < 25 && cells[n].ok && !prev.has(n)) { prev.set(n, i); queue.push(n); }
+  await around(st, st.x, st.z + 11);
+  st = await site(page, "ratchet");
+  const rs = st.view.spec;
+  const padAt = (i) => [st.x + (i - rs.pads.length / 2) * 3.6, st.z + 5];
+  const stepOn = async (i) => {
+    await settle(st, padAt(i)[0], padAt(i)[1] + 3.4);
+    await walk(page, padAt(i)[0], padAt(i)[1] + 3.4, st.index);
+    await walk(page, ...padAt(i), st.index);
+    await walk(page, padAt(i)[0], padAt(i)[1] + 3.4, st.index);
+  };
+  const boltAt = async () => (await site(page, "ratchet")).view.state.at;
+  // the same rules the room keeps, to know ahead what a throw will do
+  const thrown = (at, pad) => (at + pad > rs.target || rs.broken.includes(at + pad) ? 0 : at + pad);
+  await sleep(500);
+  await shot(page, "4-ratchet-door");
+  const words = await page.textContent("#banner");
+  check("the lock says only what to try: there is no sum on it and no number", /Throw the bolt into the lock/.test(words) && !/[0-9×÷=+]/.test(words), words);
+  // a stone whose throws never land in the lock: he steps on it until the bolt goes past and springs back
+  let dud = rs.pads.findIndex((pad) => { let at = 0; for (let k = 0; k < 20; k++) { const to = thrown(at, pad); if (to === rs.target) return false; if (to === 0) return true; at = to; } return true; });
+  if (dud >= 0) {
+    for (let k = 0; k < 14; k++) {
+      await stepOn(dud);
+      if (/Too far|broken/.test(await page.textContent("#say")) && !(await page.isHidden("#say"))) break;
     }
+    check("a throw that goes wrong costs nothing: the bolt springs back, and he is told what happened, not what to do", (await boltAt()) === 0 && /Too far! The bolt struck the end|That notch is broken/.test(await page.textContent("#say")), await page.textContent("#say"));
   }
-  const path = [];
-  for (let i = end; i >= 0; i = prev.get(i)) path.unshift(i);
+  await stepOn(0);
+  const out = await boltAt();
+  await stepOn(rs.pads.length);
+  check("a stone takes the bolt back to the start whenever he likes", out === (thrown(0, rs.pads[0]) || 0) && (await boltAt()) === 0, `out to ${out}`);
+  // the shortest way there, found the way he would find it: by where each throw lands
+  const seenAt = new Map([[0, null]]);
+  const todo = [0];
+  while (todo.length && !seenAt.has(rs.target)) {
+    const at = todo.shift();
+    rs.pads.forEach((pad, i) => { const to = thrown(at, pad); if (to && !seenAt.has(to)) { seenAt.set(to, { from: at, pad: i }); todo.push(to); } });
+  }
+  const way = [];
+  for (let at = rs.target; at; at = seenAt.get(at).from) way.unshift(seenAt.get(at).pad);
   if (mazeDoor) check("its far door is shut until the lock is worked", mazeDoor.shut === true);
-  for (const i of path) await walk(page, ...tile(i), st.index);
+  for (const i of way) await stepOn(i);
   // ---- the cut scene: the Hush lets go of the room, and the story moves on a beat ----
   {
-    check("opening a lock starts its cut scene: two bars close in and the page is named", await until(page, () => window.__wesley.debug().cine && !document.getElementById("cine").hidden, null, 5000) && (await page.textContent("#cine-title")) === "The Number Maze" && (await page.textContent("#cine-kicker")) === "Page 1 of 8");
+    check("opening a lock starts its cut scene: two bars close in and the page is named", await until(page, () => window.__wesley.debug().cine && !document.getElementById("cine").hidden, null, 5000) && (await page.textContent("#cine-title")) === "The Ratchet Door" && (await page.textContent("#cine-kicker")) === "Page 1 of 8", `${rs.pads.join("/")} to ${rs.target}: ${way.map((i) => rs.pads[i]).join(" + ")}`);
     check("Ember tells the next beat of the story over it", /^Ha! The door opened/.test(await page.textContent("#cine-text")) && (await page.textContent("#cine-who")) === "Ember");
     const before = (await dbg(page)).view;
     await sleep(2700);
@@ -323,28 +356,24 @@ try {
     await shot(page, "4-cut-scene");
     check("the camera rises over the room, and the game's buttons step aside", pulled > before + 8 && (await page.evaluate(() => getComputedStyle(document.getElementById("stats")).opacity)) === "0", `${before.toFixed(0)} to ${pulled.toFixed(0)} steps tall`);
     await page.click("#cine-next");
-    check("it ends when he goes on, and the lesson follows", await until(page, () => !window.__wesley.debug().cine && window.__wesley.debug().lesson, null, 4000));
+    check("it ends when he goes on, and nothing stands between him and the next room but the page he won", await until(page, () => !window.__wesley.debug().cine && !window.__wesley.debug().lesson && !document.getElementById("pagecard").hidden, null, 4000));
   }
-
-  // ---- Bento's lesson: the page of the Atlas this kind of lock was hiding ----
-  {
-    const l = await passLesson(page);
-    check("the first time a kind of lock opens, Bento teaches the idea behind it", !!l && l.title.endsWith(story.lessons.stones.title) && l.first === story.lessons.stones.lines[0], l ? l.title : "no lesson came up");
-    const voiced = await Promise.all([...story.lessons.stones.lines, story.lessons.stones.turn, story.lessons.stones.done].map((t) => fetch(`${s.url}/voice/${key(t)}.mp3`).then((r) => r.status === 200)));
-    check("in his own voice, made ahead of time", voiced.every(Boolean));
-    check("it ends with a turn of his own, and he goes on only by doing it", !!l && l.held && l.stamp === `Mastered: ${story.lessons.stones.skill}`, l ? `"${l.stamp}"` : "");
-    await shot(page, "4a-lesson");
-    check("the page waits behind the lesson", await page.isHidden("#pagecard"));
-    await endLesson(page);
-  }
-  await passCine(page);
-  await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("the first page, wherever it is found, tells the story's first beat", /^Ember\s*Ha! The door opened/.test(await page.textContent("#pagecard-story")));
-  check("and shows how what he just did is written down", /multiples of n|one value/.test(await page.textContent("#pagecard-formal")));
+  check("the card does not hand him an equation: how it is written is kept in the Atlas for whoever looks", await page.isHidden("#pagecard-formal"));
+
+  // ---- Wren's page about it: there to read if he likes, never in his way ----
   {
-    const gone = await dismissPage(page);
+    check("the page Wren wrote about it is offered, not imposed", (await page.isVisible("#pagecard-read")) && /Read Wren's page/.test(await page.textContent("#pagecard-read")));
+    await page.click("#pagecard-read");
+    const l = await passLesson(page);
+    check("reading it, Bento tells the idea in general, in his own voice", !!l && l.title.endsWith(story.lessons.ratchet.title) && l.first === story.lessons.ratchet.lines[0], l ? l.title : "no page came up");
+    const voiced = await Promise.all([...story.lessons.ratchet.lines, story.lessons.ratchet.turn, story.lessons.ratchet.done].map((t) => fetch(`${s.url}/voice/${key(t)}.mp3`).then((r) => r.status === 200)));
+    check("every line of it voiced ahead of time", voiced.every(Boolean));
+    check("it ends with a turn of his own", !!l && l.held && l.stamp === `Mastered: ${story.lessons.ratchet.skill}`, l ? `"${l.stamp}"` : "");
+    await shot(page, "4a-lesson");
+    await endLesson(page);
     const d = await dbg(page);
-    check("finding a way across the number maze earns the page", gone && !!d.profile.pages[st.key], `card dismissed ${gone}; page kept ${!!d.profile.pages[st.key]}; cine ${d.cine}; lesson ${d.lesson}; card showing ${await page.isVisible("#pagecard")}`);
+    check("landing the bolt in the lock earns the page", !d.lesson && !!d.profile.pages[st.key] && d.profile.pages[st.key].title === "The Ratchet Door");
   }
 
   // ---- the two trees: a page is a point of tech, a level a point of skill ----
@@ -411,11 +440,6 @@ try {
   }
   check("a wrong gate stalls the cart and is counted", wrongOnce);
   check("the race is won by driving through the right gates", await until(page, () => window.__mini?.debug()?.over === "won" || document.getElementById("mini").hidden, null, 8000));
-  {
-    const l = await passLesson(page);
-    check("the race has its lesson: multiplying is adding in a hurry", l?.stamp === `Mastered: ${story.lessons.race.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
-    await endLesson(page);
-  }
   await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("winning the Lantern Run earns the page, and the game steps back out", (await page.isHidden("#mini")) && (await page.textContent("#pagecard-title")) === "The Lantern Run");
@@ -460,15 +484,9 @@ try {
   await settle(fl, go[0], go[1] + 3.6);
   await walk(page, go[0], go[1] + 3.6, fl.index);
   await walk(page, ...go, fl.index);
-  {
-    const l = await passLesson(page);
-    await shot(page, "7a-lesson-integral");
-    check("the bridge has its lesson: speed added up is distance", l?.stamp === `Mastered: ${story.lessons.flow.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
-    await endLesson(page);
-  }
   await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
-  check("a plan of speeds that adds up carries the bridge across, and then he is shown the integral", /∫/.test(await page.textContent("#pagecard-formal")), `${plan.join(" + ")} = ${flow.gap}`);
+  check("a plan of speeds that adds up carries the bridge across; how that is written is kept in the Atlas, not put on the card", (await page.textContent("#pagecard-title")) === "The Rolling Bridge" && (await page.isHidden("#pagecard-formal")) && /∫/.test((await dbg(page)).profile.pages[fl.key]?.formal ?? ""), `${plan.join(" + ")} = ${flow.gap}`);
   check("the rolling bridge earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[fl.key]);
 
   // ---- the hall of light (turning mirrors, real angles) ----
@@ -518,15 +536,9 @@ try {
       await sleep(120);
     }
   }
-  {
-    const l = await passLesson(page);
-    await shot(page, "8a-lesson-mirror");
-    check("the mirrors have their lesson: angle in is angle out", l?.stamp === `Mastered: ${story.lessons.mirrors.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
-    await endLesson(page);
-  }
   await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
-  check("turning the mirrors to the right angles lights the crystal, and names the law", /angle in = angle out/.test(await page.textContent("#pagecard-formal")));
+  check("turning the mirrors to the right angles lights the crystal; the law's name waits in the Atlas", (await page.isHidden("#pagecard-formal")) && /angle in = angle out/.test((await dbg(page)).profile.pages[mr.key]?.formal ?? ""));
   check("the hall of light earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[mr.key]);
   check("four pages do not wake the Warden", (await dbg(page)).profile.unlocked === 0 && !(await dbg(page)).boss);
 
@@ -622,11 +634,6 @@ try {
       await shot(page, "10-paint-bench");
     }
     await tapMini((await mini()).brush);
-  }
-  {
-    const l = await passLesson(page);
-    check("the paint bench has its lesson: three colors make the rest", l?.stamp === `Mastered: ${story.lessons.mixing.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
-    await endLesson(page);
   }
   await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
@@ -945,6 +952,7 @@ try {
     try {
       const ctx = await safari.newContext({ ...devices["iPhone 15 Pro Max"] });
       const phone = await enter(ctx, s.invite("Sara"));
+      check("on an iPhone the game opens with its film, and the film really plays", phone.film.active && phone.film.at > 0.3 && phone.film.length > 8, JSON.stringify(phone.film));
       for (let i = 0; i < 6; i++) { await sleep(250); await phone.locator("#dialog-choices button").first().tap({ timeout: 600 }).catch(() => {}); }
       await sleep(600);
       const box = async (id) => phone.locator(`#${id}`).boundingBox();

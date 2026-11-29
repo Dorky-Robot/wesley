@@ -88,6 +88,7 @@
       <p class="story" id="pagecard-story" hidden></p>
       <p class="small" id="pagecard-more"></p>
       <button id="pagecard-ok" class="primary">Keep exploring</button>
+      <button id="pagecard-read" class="quiet" hidden></button>
     </div>
   </div>
 
@@ -148,6 +149,14 @@
       <p class="small" id="qr-link"></p>
       <p class="small">Only show it to them: whoever scans it plays as them.</p>
       <div class="row"><button id="qr-copy">Copy the link</button><button id="qr-close" class="primary">Done</button></div>
+    </div>
+  </div>
+
+  <div id="film" hidden>
+    <video id="film-video" playsinline muted preload="auto"></video>
+    <div id="film-bottom">
+      <div><b id="film-who"></b><p id="film-text"></p></div>
+      <button id="film-next" class="primary">Go on</button>
     </div>
   </div>
 
