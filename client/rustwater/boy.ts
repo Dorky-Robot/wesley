@@ -7,19 +7,25 @@ import * as THREE from "three";
 export type Paint = (r: number, g: number, b: number) => THREE.Material;
 export type Boy = { legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group };
 
-export function buildBoy(boy: THREE.Group, flat: Paint): Boy {
+type Rgb = [number, number, number];
+export type Dress = { overalls: Rgb; shirt: Rgb; skin: Rgb; hair: Rgb; boot: Rgb; bag: Rgb | null };
+const HIS: Dress = { overalls: [0.20, 0.36, 0.62], shirt: [0.80, 0.42, 0.20], skin: [0.86, 0.62, 0.45], hair: [0.20, 0.13, 0.11], boot: [0.30, 0.18, 0.14], bag: [0.55, 0.34, 0.16] };
+/** His uncle is the same few shapes in other clothes: a leather apron over a pale shirt, and no bag. He is stood taller by whoever places him. */
+export const UNCLE: Dress = { overalls: [0.42, 0.26, 0.14], shirt: [0.84, 0.78, 0.62], skin: [0.80, 0.56, 0.40], hair: [0.16, 0.11, 0.10], boot: [0.22, 0.14, 0.11], bag: null };
+
+export function buildBoy(boy: THREE.Group, flat: Paint, dress: Dress = HIS): Boy {
   const part = (shape: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, to: THREE.Object3D = boy): THREE.Mesh => {
     const m = new THREE.Mesh(shape, mat);
     m.position.set(x, y, z);
     to.add(m);
     return m;
   };
-  const OVERALLS = flat(0.20, 0.36, 0.62), SHIRT = flat(0.80, 0.42, 0.20), SKIN = flat(0.86, 0.62, 0.45), HAIR = flat(0.20, 0.13, 0.11), BOOT = flat(0.30, 0.18, 0.14), BAG = flat(0.55, 0.34, 0.16);
+  const OVERALLS = flat(...dress.overalls), SHIRT = flat(...dress.shirt), SKIN = flat(...dress.skin), HAIR = flat(...dress.hair), BOOT = flat(...dress.boot);
   part(new THREE.CapsuleGeometry(0.17, 0.26, 4, 12), OVERALLS, 0, 0.74, 0).scale.set(1, 1, 0.8);
   part(new THREE.CapsuleGeometry(0.155, 0.10, 4, 12), SHIRT, 0, 0.98, 0).scale.set(1.05, 1, 0.8);
   part(new THREE.SphereGeometry(0.15, 16, 12), SKIN, 0, 1.24, 0);
   part(new THREE.SphereGeometry(0.175, 16, 12), HAIR, 0, 1.30, 0.03).scale.set(1.02, 0.86, 1.02);
-  part(new THREE.BoxGeometry(0.24, 0.24, 0.11), BAG, 0, 0.86, 0.16);
+  if (dress.bag) part(new THREE.BoxGeometry(0.24, 0.24, 0.11), flat(...dress.bag), 0, 0.86, 0.16);
   const limb = (x: number, y: number, len: number, wide: number, mat: THREE.Material, foot?: THREE.Material): THREE.Group => {
     const joint = new THREE.Group();
     joint.position.set(x, y, 0);
