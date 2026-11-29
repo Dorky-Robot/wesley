@@ -145,7 +145,8 @@ export function buildLevel(world: WorldDef, px: { value: number } = { value: 800
   const brick = pixelTexture(256, (g, n) => {
     g.fillStyle = "#5a5a5a";
     g.fillRect(0, 0, n, n);
-    bricks(g, n, (i, j, inset) => (inset === 0 ? ["#a8a8a8", "#9a9a9a", "#a1a1a1"][(i + j * 2) % 3]! : null));
+    // (a brick that runs off one edge of the picture comes back on the other: both halves are the same brick, and one color)
+    bricks(g, n, (i, j, inset) => (inset === 0 ? ["#a8a8a8", "#9a9a9a", "#a1a1a1"][((i % 2) + j * 2) % 3]! : null));
     grit(g, n, 0.1, 9);
   });
   const brickRelief = reliefTexture(256, (g, n) => {

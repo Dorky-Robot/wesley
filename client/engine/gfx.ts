@@ -128,6 +128,9 @@ export class Gfx {
   private fast = 0; // frames in them
   private calm = 0; // seconds it has run smoothly at this size
   private wait = 6; // how long it runs smoothly before being made sharper again
+  private sinceUp = 99; // seconds since it was last made sharper
+  private floor = 0; // the frame time this device will not go under whatever is drawn, once that is known
+  private before: { each: number; scale: number } | null = null; // the pace and size just before the last cut
   /** device pixels down the picture: things sized in pixels (sparks, dust) ask for it */
   readonly px = { value: 800 };
   private target = new THREE.Vector3();
@@ -327,18 +330,31 @@ export class Gfx {
     const each = this.slow / this.fast; // seconds a frame, over the last half second or so
     this.slow = 0;
     this.fast = 0;
-    if (each > 1 / 45 && this.scale > 0.45) {
+    this.sinceUp += 0.6;
+    // Drawing fewer pixels did not make it any quicker: something else sets the pace (a screen or a
+    // power-saving mode that shows 30 pictures a second, say). Give the pixels back and aim for that pace.
+    if (this.before && each > this.before.each * 0.92) {
+      this.scale = this.before.scale;
+      this.floor = each * 1.15;
+      this.before = null;
+      this.resize();
+      return;
+    }
+    this.before = null;
+    if (each > Math.max(1 / 45, this.floor) && this.scale > 0.45) {
       // too slow: straight to about the size it can manage, not a little at a time
+      this.before = { each, scale: this.scale };
       this.scale = Math.max(0.45, this.scale * Math.min(0.92, Math.max(0.6, (1 / 58) / each)));
-      // and if this follows soon after being made sharper, it waits twice as long before trying that again
-      if (this.calm < 4) this.wait = Math.min(240, this.wait * 2);
+      // if this comes right after it was made sharper, it waits twice as long before trying that again
+      if (this.sinceUp < 4) this.wait = Math.min(240, this.wait * 2);
       this.calm = 0;
       this.resize();
-    } else if (each < 1 / 57) {
+    } else if (each < Math.max(1 / 57, this.floor * 0.9)) {
       this.calm += 0.6;
       if (this.calm > this.wait && this.scale < 1) {
         this.scale = Math.min(1, this.scale * 1.12);
         this.calm = 0;
+        this.sinceUp = 0;
         this.resize();
       }
     }
