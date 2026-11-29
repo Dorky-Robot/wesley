@@ -224,6 +224,34 @@ try {
     await wc.close();
   }
 
+  // ---- Rustwater's yard: the game as it is played, a painting seen from above with a boy walking in it ----
+  {
+    const yc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const yp = await yc.newPage();
+    const faults = [];
+    yp.on("pageerror", (e) => faults.push(String(e)));
+    yp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
+    await yp.goto(`${s.url}/rustwater/yard/`);
+    const up = await until(yp, () => window.__yard && document.body.classList.contains("ready"), null, 20000);
+    check("Rustwater's yard opens: one painting, and a boy standing in it", up && faults.length === 0, faults.join("; ").slice(0, 200));
+    if (up) {
+      const tap = async (x, y) => {
+        const at = await yp.evaluate(([x, y]) => window.__yard.screen(x, y), [x, y]);
+        await yp.mouse.click(at.x, at.y);
+      };
+      // a tap on a roof is not ground: he goes to the ground nearest it, round whatever is in the way
+      await tap(1500, 120);
+      await sleep(3500);
+      const st = await yp.evaluate(() => { const s = window.__yard.state(); return { ...s, ok: window.__yard.standable(s.x, s.y) }; });
+      check("a tap sends him walking, and he stays on the ground the painting shows", st.walked > 150 && st.ok, `walked ${st.walked.toFixed(0)} dots to ${st.x.toFixed(0)}, ${st.y.toFixed(0)}`);
+      const door = (await yp.evaluate(() => window.__yard.doors))[0];
+      await tap(door.x, door.y);
+      const through = await yp.waitForURL((u) => u.pathname === "/rustwater/", { timeout: 15000 }).then(() => true, () => false);
+      check("stepping into the workshop doorway opens the nearer view, the bench", through);
+    }
+    await yc.close();
+  }
+
   // ---- the story has voices, made ahead of time ----
   const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
   const key = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0") + text.length.toString(16); };

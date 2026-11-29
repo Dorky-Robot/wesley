@@ -18,10 +18,12 @@
     #hint { position: fixed; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid rgba(255, 220, 160, .9); z-index: 1; opacity: 0; pointer-events: none; }
     body.play:not(.touched) #hint { animation: pulse 1.8s ease-out infinite; }
     @keyframes pulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(9); } }
+    #back { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); z-index: 4; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 22px; background: rgba(20, 14, 6, .7); color: #fbeccb; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; }
   </style>
 </head>
 <body>
   <canvas id="view"></canvas>
+  <a id="back" href="/rustwater/yard/">← The yard</a>
   <div class="bar" id="bar-top"></div>
   <div class="bar" id="bar-bottom"></div>
   <div id="hint"></div>

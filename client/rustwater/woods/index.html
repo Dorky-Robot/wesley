@@ -12,10 +12,12 @@
     body.ready #veil { opacity: 0; }
     #say { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2; padding: 9px 18px; border-radius: 20px; background: rgba(40, 22, 20, .55); color: #fbeccb; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; transition: opacity 1s; pointer-events: none; }
     body.touched #say { opacity: 0; }
+    #back { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); z-index: 4; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 22px; background: rgba(40, 22, 20, .55); color: #fbeccb; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; }
   </style>
 </head>
 <body>
   <canvas id="view"></canvas>
+  <a id="back" href="/rustwater/yard/">← The yard</a>
   <div id="say">Hold and drag to walk</div>
   <div id="veil"></div>
   <script type="module" src="./main.ts"></script>
