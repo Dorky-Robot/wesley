@@ -127,6 +127,9 @@ BRASS_PAINT = painted("brass-paint", "brass.jpg", rough=0.5, metal=0.45, relief=
 BACKDROP = painted("backdrop", "wall.jpg", rough=0.95, relief=0.0, glow=0.55, wide=1792)
 STEEL = painted("steel-paint", "steel.jpg", rough=0.6, metal=0.4, relief=0.5, glow=0.25, wide=768)
 IRON = STEEL
+# the face of a gear: one painted medallion, laid over each gear from above, so every gear is engraved
+GEAR_FACE = painted("gear-face", "medallion.jpg", rough=0.40, metal=0.6, relief=1.0, glow=0.55, wide=1024)
+MEDALLION = 0.80  # how much of the painting's width a gear covers: its teeth reach the bright outer ring
 CHALK = material("chalk", (0.80, 0.79, 0.74), rough=0.95, emit=(0.9, 0.88, 0.8), strength=0.3)
 WAX = material("wax", (0.70, 0.62, 0.44), rough=0.6, emit=(0.6, 0.5, 0.3), strength=0.2)
 
@@ -158,51 +161,86 @@ def cyl(name, loc, radius, depth, mat, sides=32, smooth=True):
     return finish(bpy.context.object, mat, name, smooth)
 
 
-# ---- a gear: real teeth, so two of them can be seen to mesh ----
+# ---- a gear: clockwork, not a stamped disc ----
+# (Felix, 11-29, beside the painting of the boy holding two small glowing gears: "the wrench a gear dont
+# look and feel as i imagine".) A rim that carries the teeth, spokes with daylight between them, a
+# raised hub, teeth with rounded shoulders, and an engraved face. Two of them still truly mesh.
 MODULE = 0.015  # tooth size; two gears mesh only if they share it
+# one tooth, from the middle of one gap to the middle of the next: (how far round, how far out)
+TOOTH = ((-0.36, 0.0), (-0.29, 0.06), (-0.24, 0.42), (-0.18, 0.86), (-0.11, 1.0), (0.11, 1.0), (0.18, 0.86), (0.24, 0.42), (0.29, 0.06), (0.36, 0.0))
 
 
-def gear(name, teeth, loc, thick=0.022, mat=None, phase=0.0, hole=0.34):
-    """A flat gear lying on the bench, turning about z. Its pitch radius is teeth * MODULE / 2."""
+def ring(bm, outer, inner, z0, z1):
+    """A band between two outlines of the same number of points, standing from z0 to z1."""
+    n = len(outer)
+    lo = [(bm.verts.new((x, y, z0)), bm.verts.new((u, v, z0))) for (x, y), (u, v) in zip(outer, inner)]
+    hi = [(bm.verts.new((x, y, z1)), bm.verts.new((u, v, z1))) for (x, y), (u, v) in zip(outer, inner)]
+    for k in range(n):
+        j = (k + 1) % n
+        bm.faces.new((hi[k][0], hi[j][0], hi[j][1], hi[k][1]))
+        bm.faces.new((lo[j][0], lo[k][0], lo[k][1], lo[j][1]))
+        bm.faces.new((lo[k][0], lo[j][0], hi[j][0], hi[k][0]))
+        bm.faces.new((lo[j][1], lo[k][1], hi[k][1], hi[j][1]))
+
+
+def circle(r, n, turn=0.0):
+    return [(r * math.cos(turn + 2 * math.pi * k / n), r * math.sin(turn + 2 * math.pi * k / n)) for k in range(n)]
+
+
+def gear(name, teeth, loc, thick=0.014, mat=None, phase=0.0):
+    """A gear lying on the bench, turning about z. Its pitch radius is teeth * MODULE / 2."""
     pitch = teeth * MODULE / 2
     root, tip = pitch - 1.2 * MODULE, pitch + 0.95 * MODULE
-    inner = max(pitch * hole, 0.012)
     step = 2 * math.pi / teeth
     outline = []
     for k in range(teeth):
-        a = k * step + phase
-        # root, up the flank, across the tip, down the flank: a tooth is a little under half the pitch wide
-        for da, r in ((-0.27, root), (-0.19, tip), (0.19, tip), (0.27, root)):
-            outline.append((a + da * step, r))
-    bm = bmesh.new()
+        for da, out in TOOTH:
+            a = k * step + phase + da * step
+            r = root + (tip - root) * out
+            outline.append((r * math.cos(a), r * math.sin(a)))
     n = len(outline)
-    rings = []
-    for z in (-thick / 2, thick / 2):
-        outer = [bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for a, r in outline]
-        inn = [bm.verts.new((inner * math.cos(a), inner * math.sin(a), z)) for a, _ in outline]
-        rings.append((outer, inn))
-    (o0, i0), (o1, i1) = rings
-    for k in range(n):
-        j = (k + 1) % n
-        bm.faces.new((o1[k], o1[j], i1[j], i1[k]))  # top
-        bm.faces.new((o0[j], o0[k], i0[k], i0[j]))  # bottom
-        bm.faces.new((o0[k], o0[j], o1[j], o1[k]))  # teeth
-        bm.faces.new((i0[j], i0[k], i1[k], i1[j]))  # bore
+    band = root - 0.75 * MODULE                      # the rim's inner edge
+    hub, bore = max(pitch * 0.26, 0.013), max(pitch * 0.09, 0.0055)
+    inner = [(band * x / math.hypot(x, y), band * y / math.hypot(x, y)) for x, y in outline]
+    bm = bmesh.new()
+    h = thick / 2
+    ring(bm, outline, inner, -h, h)                  # teeth and rim: the full thickness
+    ring(bm, circle(hub, 32), circle(bore, 32), -h, h + thick * 0.45)  # the hub stands proud
+    ring(bm, circle(hub * 1.28, 32), circle(hub * 0.96, 32), -h * 0.7, h + thick * 0.12)  # a collar round it
+    if band - hub * 1.28 > 0.022:
+        # spokes, waisted in the middle, with daylight between them
+        count = 5 if teeth < 20 else 6
+        for k in range(count):
+            a = phase + (k + 0.5) * 2 * math.pi / count
+            left, right = [], []
+            for t in (0.0, 0.25, 0.5, 0.75, 1.0):
+                r = hub * 1.1 + (band * 1.02 - hub * 1.1) * t
+                half = (0.30 - 0.36 * t * (1 - t)) * (2 * math.pi / count) * (hub * 1.6 / r + 0.55) * 0.5
+                left.append((r * math.cos(a - half), r * math.sin(a - half)))
+                right.append((r * math.cos(a + half), r * math.sin(a + half)))
+            ring(bm, left, right, -h * 0.62, h * 0.62)
+    else:
+        ring(bm, circle(band * 1.02, 32), circle(hub * 1.1, 32), -h * 0.6, h * 0.6)  # too small for spokes: a dished web
+    # a ring of rivet heads round the hub
+    for a, _ in ((2 * math.pi * k / 8 + phase, 0) for k in range(8)):
+        cx, cy, rr = hub * 1.12 * math.cos(a), hub * 1.12 * math.sin(a), max(hub * 0.09, 0.0012)
+        ring(bm, [(cx + x, cy + y) for x, y in circle(rr, 8)], [(cx + x * 0.05, cy + y * 0.05) for x, y in circle(rr, 8)], h, h + thick * 0.24)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # the brass is painted on from above; each gear takes its own patch of the painting
+    # the engraved face is laid on from above, its middle on the gear's middle
     uv = bm.loops.layers.uv.new("UVMap")
-    ox, oy = random.uniform(0.3, 0.7), random.uniform(0.3, 0.7)
+    across = 2 * tip / MEDALLION
     for f in bm.faces:
         for corner in f.loops:
-            corner[uv].uv = (corner.vert.co.x / 0.5 + ox, corner.vert.co.y / 0.5 + oy)
+            corner[uv].uv = (corner.vert.co.x / across + 0.5, corner.vert.co.y / across + 0.5)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
     obj = bpy.data.objects.new(name, mesh)
     obj.location = loc
     bpy.context.collection.objects.link(obj)
-    mesh.materials.append(mat or BRASS_PAINT)
-    bevel(obj, 0.0012)
+    mesh.materials.append(mat or GEAR_FACE)
+    bevel(obj, 0.0007)
     return obj, pitch, tip
 
 
@@ -228,18 +266,18 @@ wall = finish(bpy.context.object, BACKDROP, "Backdrop")
 wall.scale = (4.2, 4.2 * 9 / 16, 1)
 
 # ---- what is on the bench ----
-T = 0.022
+T = 0.014
 small, small_pitch, small_tip = gear("GearSmall", 8, (-0.12, -0.06, TOP + T / 2))
 # the big one is turned half a tooth, so its gap takes the small one's tooth
 big, big_pitch, big_tip = gear("GearBig", 24, (-0.12 + small_pitch + 24 * MODULE / 2, -0.06, TOP + T / 2), phase=math.pi / 24)
-chalk(small, small_tip - MODULE * 0.85, 0.0, T)
-chalk(big, big_tip - MODULE * 0.85, math.pi / 24 + 12 * (2 * math.pi / 24), T)
+chalk(small, small_tip - MODULE * 0.9, 0.0, T)
+chalk(big, big_tip - MODULE * 0.9, math.pi / 24 + 12 * (2 * math.pi / 24), T)
 # a pin through each, so they turn in place
 for g in (small, big):
-    cyl(g.name + "Pin", (g.location.x, g.location.y, TOP + T / 2 + 0.004), 0.008, T + 0.012, IRON, sides=16)
+    cyl(g.name + "Pin", (g.location.x, g.location.y, TOP + T / 2 + 0.006), 0.0045, T + 0.016, IRON, sides=16)
 
 # the box the gears came out of
-bx, by = 0.52, 0.12
+bx, by = -0.74, 0.16
 box("BoxFloor", (bx, by, TOP + 0.006), (0.34, 0.24, 0.012), OLD_BOARDS)
 for dx, dy, sx, sy in ((0, 0.114, 0.34, 0.012), (0, -0.114, 0.34, 0.012), (0.164, 0, 0.012, 0.24), (-0.164, 0, 0.012, 0.24)):
     box("BoxSide", (bx + dx, by + dy, TOP + 0.04), (sx, sy, 0.08), OLD_BOARDS)
@@ -247,26 +285,76 @@ for k, (teeth, dx, dy) in enumerate(((12, -0.07, 0.03), (16, 0.06, -0.02), (10, 
     g, _, _ = gear(f"Spare{k}", teeth, (bx + dx, by + dy, TOP + 0.022 + k * 0.007), phase=random.random())
     g.rotation_euler = (random.uniform(-0.12, 0.12), random.uniform(-0.12, 0.12), 0)
 
-# the wrench, across the far end of the bench: it is what lifts
-wrench = bpy.data.objects.new("Wrench", None)
-wrench.location = (-0.30, 0.20, TOP + 0.008)
-wrench.rotation_euler = (0, 0, math.radians(14))
-bpy.context.collection.objects.link(wrench)
-for name, loc, size in (("WrenchHandle", (0, 0, 0), (0.30, 0.030, 0.011)), ("WrenchJawA", (0.185, 0.026, 0), (0.075, 0.020, 0.013)),
-                        ("WrenchJawB", (0.185, -0.026, 0), (0.075, 0.020, 0.013)), ("WrenchNeck", (0.150, 0, 0), (0.035, 0.068, 0.013))):
-    part = box(name, (0, 0, 0), size, STEEL)
-    part.parent = wrench
-    part.location = loc
-bpy.ops.mesh.primitive_torus_add(major_radius=0.026, minor_radius=0.008, location=(0, 0, 0), major_segments=24, minor_segments=10)
-ring = finish(bpy.context.object, STEEL, "WrenchRing", smooth=True)
-ring.parent = wrench
-ring.location = (-0.168, 0, 0)
+# the wrench, across the far end of the bench: it is what lifts. An old combination spanner: an open
+# jaw at one end, a ring at the other, a handle that swells toward the jaw and carries a raised rib.
+def arc(r, a0, a1, n, cx=0.0, cy=0.0):
+    return [(cx + r * math.cos(a0 + (a1 - a0) * k / (n - 1)), cy + r * math.sin(a0 + (a1 - a0) * k / (n - 1))) for k in range(n)]
 
-# nuts, a stick of chalk, a candle stub
+
+def strip(bm, left, right, z0, z1):
+    """A bar between two edges of the same number of points (not closed into a loop)."""
+    lo = [(bm.verts.new((x, y, z0)), bm.verts.new((u, v, z0))) for (x, y), (u, v) in zip(left, right)]
+    hi = [(bm.verts.new((x, y, z1)), bm.verts.new((u, v, z1))) for (x, y), (u, v) in zip(left, right)]
+    for k in range(len(left) - 1):
+        j = k + 1
+        bm.faces.new((hi[k][0], hi[j][0], hi[j][1], hi[k][1]))
+        bm.faces.new((lo[j][0], lo[k][0], lo[k][1], lo[j][1]))
+        bm.faces.new((lo[k][0], lo[j][0], hi[j][0], hi[k][0]))
+        bm.faces.new((lo[j][1], lo[k][1], hi[k][1], hi[j][1]))
+    for k in (0, len(left) - 1):
+        bm.faces.new((lo[k][0], lo[k][1], hi[k][1], hi[k][0]))
+
+
+bm = bmesh.new()
+xs = [-0.135 + 0.26 * k / 8 for k in range(9)]
+half = [0.0085 + 0.0045 * (k / 8) ** 1.5 for k in range(9)]           # the handle swells toward the jaw
+strip(bm, [(x, w) for x, w in zip(xs, half)], [(x, -w) for x, w in zip(xs, half)], -0.0032, 0.0032)
+strip(bm, [(x, w * 0.36) for x, w in zip(xs[1:-1], half[1:-1])], [(x, -w * 0.36) for x, w in zip(xs[1:-1], half[1:-1])], -0.0046, 0.0046)  # the rib
+gap = math.radians(34)
+strip(bm, arc(0.033, gap, 2 * math.pi - gap, 28, 0.150, 0), arc(0.0145, gap, 2 * math.pi - gap, 28, 0.150, 0), -0.0045, 0.0045)  # the jaw
+ring(bm, [(x - 0.158, y) for x, y in circle(0.027, 28)], [(x - 0.158, y) for x, y in circle(0.0135, 28)], -0.0055, 0.0055)  # the ring end
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+uv = bm.loops.layers.uv.new("UVMap")
+for f in bm.faces:
+    for corner in f.loops:
+        corner[uv].uv = (corner.vert.co.x / 0.4 + 0.5, corner.vert.co.y / 0.4 + 0.5)
+mesh = bpy.data.meshes.new("Wrench")
+bm.to_mesh(mesh)
+bm.free()
+wrench = bpy.data.objects.new("Wrench", mesh)
+wrench.location = (-0.16, 0.17, TOP + 0.0058)
+wrench.rotation_euler = (0, 0, math.radians(11))
+bpy.context.collection.objects.link(wrench)
+mesh.materials.append(STEEL)
+bevel(wrench, 0.0012, 3)
+
+# nuts and a stick of chalk
 for k in range(7):
     cyl("Nut", (random.uniform(-0.75, 0.2), random.uniform(-0.3, -0.16), TOP + 0.006), 0.013, 0.012, IRON, sides=6, smooth=False).rotation_euler = (0, 0, random.random())
 box("ChalkStick", (0.16, -0.27, TOP + 0.008), (0.075, 0.014, 0.014), CHALK, turn=0.5)
-cyl("Candle", (0.30, -0.22, TOP + 0.022), 0.021, 0.044, WAX, sides=20)
+
+# the lamp under a glass dome, back right: the warm light is on the bench with the gears, as in the painting
+GLASS = material("dome-glass", (0.06, 0.12, 0.12), rough=0.05)
+GLASS.blend_method = "BLEND"
+GLASS.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.22
+EMBER = material("ember", (1.0, 0.70, 0.30), rough=0.5, emit=(1.0, 0.58, 0.20), strength=5.0)
+dx, dy = 0.50, 0.20
+cyl("DomeBase", (dx, dy, TOP + 0.012), 0.082, 0.024, GEAR_FACE)
+cyl("DomeGlassWall", (dx, dy, TOP + 0.085), 0.070, 0.122, GLASS, sides=32)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.070, location=(dx, dy, TOP + 0.146), segments=32, ring_count=16)
+finish(bpy.context.object, GLASS, "DomeGlassTop", smooth=True)
+cyl("DomeKnob", (dx, dy, TOP + 0.224), 0.011, 0.018, GEAR_FACE, sides=16)
+cyl("DomeCandle", (dx, dy, TOP + 0.045), 0.016, 0.042, WAX, sides=16)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.010, location=(dx, dy, TOP + 0.082), segments=12, ring_count=8)
+finish(bpy.context.object, EMBER, "DomeFlame", smooth=True).scale = (1, 1, 2.0)
+# a few small gears and a pot of tools strewn about, for the feel of a bench somebody works at
+for k, (teeth, x, y) in enumerate(((6, 0.30, -0.24), (9, -0.47, -0.20), (7, 0.62, -0.10), (10, -0.58, 0.02))):
+    g, _, _ = gear(f"Strewn{k}", teeth, (x, y, TOP + 0.005), thick=0.008, phase=random.random())
+    g.scale = (0.55, 0.55, 0.9)
+cyl("ToolPot", (-0.52, 0.27, TOP + 0.05), 0.04, 0.10, STEEL, sides=20)
+for k in range(5):
+    stick = cyl("ToolStick", (-0.52 + random.uniform(-0.02, 0.02), 0.27 + random.uniform(-0.02, 0.02), TOP + 0.13), 0.004, 0.16, random.choice((BENCH_TOP, STEEL)), sides=8)
+    stick.rotation_euler = (random.uniform(-0.25, 0.25), random.uniform(-0.25, 0.25), 0)
 
 # ---- light ----
 def light(name, kind, loc, color, power, shadow=True, **kw):
@@ -281,7 +369,9 @@ def light(name, kind, loc, color, power, shadow=True, **kw):
 
 
 # the lantern is in the painting, up by the window; its light is hung just in front of it
-light("LampLight", "POINT", (-0.95, 0.34, TOP + 0.95), (1.0, 0.60, 0.28), 150.0)
+light("LampLight", "POINT", (-0.95, 0.34, TOP + 0.95), (1.0, 0.60, 0.28), 60.0)
+# the flame under the dome: low and close, so it rakes across the gears and picks out every edge
+light("DomeLight", "POINT", (dx, dy, TOP + 0.14), (1.0, 0.56, 0.22), 6.0)
 # the night through the window: cold, weak, from the left and behind
 moon = light("WindowLight", "SPOT", (-0.80, 0.48, TOP + 0.78), (0.22, 0.72, 0.85), 22.0, spot_size=math.radians(120), spot_blend=0.7)
 moon.rotation_euler = (Vector((0.55, -0.55, -0.6))).to_track_quat("-Z", "Y").to_euler()
@@ -299,7 +389,7 @@ scene.camera = cam
 cam.rotation_mode = "QUATERNION"
 mid = Vector(((small.location.x + big.location.x) / 2 + 0.02, 0.0, TOP))
 FROM, FROM_AT = Vector((-0.62, -1.18, 1.52)), Vector((0.02, 0.05, TOP + 0.03))  # over where his shoulder would be
-TO, TO_AT = mid + Vector((0.0, -0.36, 1.02)), mid + Vector((0.0, 0.03, 0.0))   # the bench is the whole picture
+TO, TO_AT = mid + Vector((0.03, -0.50, 0.60)), mid + Vector((0.03, 0.02, 0.0))   # the bench is the whole picture, seen at a slant
 for f in range(1, FRAMES + 1):
     t = (f - 1) / (FRAMES - 1)
     e = t * t * t * (t * (t * 6 - 15) + 10)  # eases out of the start and into the end, with no jolt at either
