@@ -166,8 +166,13 @@ same site; the rules above describe the game that is live, and stay in force for
   rock, walkways and floating beams are made from a plan of where the plateaus stand.
   `sh art/render.sh still reach <1|2|3>` renders a view on mac2024 with the path tracer (about a
   minute and a half), `sh art/render.sh model reach` writes the model to `public/rustwater/reach/`,
-  and `/rustwater/reach` turns it in a browser. Weathering made inside Blender's renderer does not
-  come across to the browser: there every surface is its plain colour.
+  with `plan.json` beside it: where each plateau's top ends, where the walkways run, how much ground
+  each building takes. `/rustwater/reach` (`client/rustwater/reach/main.ts`) stands the boy in it,
+  seen from above like every place he walks; holding Space draws the eye back so the spires stand
+  over him; `?turn` is the model alone. Each kind of building is one shape drawn many times, which
+  is what keeps 4,600 pieces at 60 frames a second. Weathering made inside Blender's renderer does
+  not come across to the browser: there every surface is its plain colour.
+  `node scripts/reach-look.mjs <server> <folder>` saves pictures.
 - **A place may also be drawn by the page, with no painting** (`client/rustwater/drawn/main.ts`,
   made when Felix asked "is there any way to not use generated images but render this
   programatically?"). Foliage is brush strokes, the light is painted once from above into one
