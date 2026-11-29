@@ -65,6 +65,41 @@ const route = (page, points, into = -1) => page.evaluate(async ([points, into]) 
   await new Promise((r) => setTimeout(r, 170));
 }, [points, into]);
 const walk = (page, x, z, into = -1) => route(page, [[x, z]], into);
+/**
+ * The way from where he stands to a spot, round the walls: corners to walk to in turn. The level is a road of
+ * rooms, so a straight line from one end of it to the other runs into stone. Found over the level's own map
+ * of where one can stand, keeping a square clear of the walls where it can.
+ */
+const wayTo = (page, x, z) => page.evaluate(([x, z]) => {
+  const g = window.__wesley, w = g.world, { res, cell, size, heights } = w;
+  // (the map's squares are centred on its lines, as shared/world.ts heightAt reads them)
+  const at = (px, pz) => [Math.max(0, Math.min(res - 1, Math.round((px + size / 2) / cell))), Math.max(0, Math.min(res - 1, Math.round((pz + size / 2) / cell)))];
+  const floor = (i, j) => i >= 0 && j >= 0 && i < res && j < res && heights[j * res + i] > 0;
+  const roomy = (i, j) => floor(i, j) && floor(i + 1, j) && floor(i - 1, j) && floor(i, j + 1) && floor(i, j - 1);
+  const [si, sj] = at(g.me.x, g.me.z), [ti, tj] = at(x, z);
+  for (const ok of [roomy, floor]) {
+    const came = new Int32Array(res * res).fill(-1), queue = [sj * res + si];
+    came[queue[0]] = queue[0];
+    for (let q = 0; q < queue.length && came[tj * res + ti] === -1; q++) {
+      const k = queue[q], i = k % res, j = (k - i) / res;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = (j + dj) * res + i + di;
+        // the square he is going to is taken as it is: a lock's own ground may be tight
+        if (!floor(i + di, j + dj) || came[n] !== -1 || (!ok(i + di, j + dj) && n !== tj * res + ti)) continue;
+        came[n] = k;
+        queue.push(n);
+      }
+    }
+    if (came[tj * res + ti] === -1) continue;
+    const squares = [];
+    for (let k = tj * res + ti; k !== sj * res + si; k = came[k]) squares.push(k);
+    squares.reverse();
+    const pts = squares.filter((_, n) => n % 2 === 1).map((k) => [(k % res) * cell - size / 2, Math.floor(k / res) * cell - size / 2]);
+    pts.push([x, z]);
+    return pts;
+  }
+  return [[x, z]];
+}, [x, z]);
 
 const face = (page, x, z) => page.evaluate(([x, z]) => { const g = window.__wesley; g.me.yaw = Math.atan2(x - g.me.x, z - g.me.z); }, [x, z]);
 const dbg = (page) => page.evaluate(() => window.__wesley.debug());
@@ -1017,7 +1052,8 @@ try {
     // the stairs: the friend left behind is offered the way after him, though she has opened no stairs herself
     const stairs = async () => {
       const g = (await dbg(page)).world.gate;
-      await walk(page, g.x, g.z + 2.2);
+      // (he may be back at the start of the level, a whole road of rooms away: he goes round the walls, not through them)
+      await route(page, await wayTo(page, g.x, g.z + 2.2));
       await until(page, () => !document.getElementById("act").hidden, null, 4000);
       await page.keyboard.press("e");
       await until(page, () => window.__wesley.debug().talking);
