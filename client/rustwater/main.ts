@@ -21,7 +21,7 @@ let turned = 0; // how far the small gear has been turned, in radians, counted t
 let lift = 0;
 
 async function start(): Promise<void> {
-  const gltf = await stage.load("/rustwater/bench/bench.gltf");
+  const gltf = await stage.load("/rustwater/bench/bench.gltf", "/rustwater/bench/wall.jpg");
   const find = (name: string): THREE.Object3D => {
     const o = gltf.scene.getObjectByName(name);
     if (!o) throw new Error(`the workbench has no ${name}`);
@@ -30,11 +30,24 @@ async function start(): Promise<void> {
   const small = find("GearSmall"), big = find("GearBig"), wrench = find("Wrench");
   // the lamp may be the thing of that name or hang under it, depending on how the scene was written out
   let lamp: THREE.PointLight | undefined;
-  gltf.scene.getObjectByName("LampLight")?.traverse((o) => {
+  gltf.scene.getObjectByName("DomeLight")?.traverse((o) => {
     if ((o as THREE.PointLight).isPointLight) lamp = o as THREE.PointLight;
   });
   const lampGlow = lamp?.intensity ?? 0;
   const wrenchHome = wrench.position.clone(), wrenchTurn = wrench.quaternion.clone();
+  // dust in the lamplight: a room somebody works in is never quite still
+  const MOTES = 140;
+  const spots = new Float32Array(MOTES * 3);
+  const seed = new Float32Array(MOTES);
+  for (let k = 0; k < MOTES; k++) {
+    // kept to the far half of the bench: a mote that drifts up to the camera is a square the size of a gear
+    spots.set([(Math.random() - 0.5) * 1.8, 0.95 + Math.random() * 0.75, -0.45 + Math.random() * 0.6], k * 3);
+    seed[k] = Math.random() * 100;
+  }
+  const dustShape = new THREE.BufferGeometry();
+  dustShape.setAttribute("position", new THREE.BufferAttribute(spots, 3));
+  const dust = new THREE.Points(dustShape, new THREE.PointsMaterial({ color: 0xffc27a, size: 0.006, sizeAttenuation: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  stage.scene.add(dust);
   const mixer = new THREE.AnimationMixer(gltf.scene);
   const move = mixer.clipAction(gltf.animations[0]);
   move.setLoop(THREE.LoopOnce, 1);
@@ -123,7 +136,7 @@ async function start(): Promise<void> {
       const e = lift * lift * (3 - 2 * lift);
       const t = clock.elapsedTime;
       wrench.position.copy(wrenchHome);
-      wrench.position.y += e * 0.2 + Math.sin(t * 1.7) * 0.006 * e;
+      wrench.position.y += e * 0.11 + Math.sin(t * 1.7) * 0.005 * e; // a hand's height: any higher and it leaves the picture
       wrench.quaternion.copy(wrenchTurn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * 1.3) * 0.12 * e, e * 0.9, Math.sin(t * 0.9) * 0.1 * e)));
       if (lamp) lamp.intensity = lampGlow * (1 + 0.35 * e);
       if (lift >= 1 && phase === "lift") {
@@ -131,6 +144,13 @@ async function start(): Promise<void> {
         document.body.classList.add("done");
       }
     }
+    for (let k = 0; k < MOTES; k++) {
+      const t = clock.elapsedTime * 0.25 + seed[k];
+      spots[k * 3] += Math.sin(t * 1.3) * 0.0004;
+      spots[k * 3 + 1] += 0.00035 + Math.sin(t) * 0.0002;
+      if (spots[k * 3 + 1] > 1.75) spots[k * 3 + 1] = 0.95;
+    }
+    dustShape.attributes.position.needsUpdate = true;
     const c = stage.onScreen(small);
     hint.style.left = `${c.x}px`;
     hint.style.top = `${c.y}px`;

@@ -196,7 +196,7 @@ try {
       await rp.mouse.up();
       const lifted = await until(rp, () => window.__rustwater.state().phase === "done", null, 8000);
       const st = await rp.evaluate(() => window.__rustwater.state());
-      check("three turns of the small gear bring the chalk marks together, and the wrench lifts", lifted && st.wrench > 0.15, `turned ${(st.turned / (2 * Math.PI)).toFixed(2)} times, wrench up ${st.wrench.toFixed(2)}`);
+      check("three turns of the small gear bring the chalk marks together, and the wrench lifts", lifted && st.wrench > 0.08, `turned ${(st.turned / (2 * Math.PI)).toFixed(2)} times, wrench up ${st.wrench.toFixed(2)}`);
     }
     await rw.close();
   }

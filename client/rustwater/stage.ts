@@ -60,9 +60,20 @@ export class Stage {
 
   private cap: number;
 
-  /** Bring in a place made in Blender, and stand at its camera. */
-  async load(url: string): Promise<GLTF> {
+  /** Bring in a place made in Blender, and stand at its camera. `around` is a painting of the place:
+   *  metal in the scene reflects it, so brass is lit rust and teal like everything else, not by a white room. */
+  async load(url: string, around?: string): Promise<GLTF> {
     const gltf = await new GLTFLoader().loadAsync(url);
+    if (around) {
+      const picture = await new THREE.TextureLoader().loadAsync(around);
+      picture.mapping = THREE.EquirectangularReflectionMapping;
+      picture.colorSpace = THREE.SRGBColorSpace;
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromEquirectangular(picture).texture;
+      this.scene.environmentIntensity = 0.6;
+      pmrem.dispose();
+      picture.dispose();
+    }
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
@@ -78,7 +89,7 @@ export class Stage {
       if (light.isLight) {
         light.intensity *= LIGHT;
         // only the lights their maker gave a shadow keep one: every shadow is the scene drawn again
-        light.castShadow = /Lamp|Window/.test(light.parent?.name ?? light.name);
+        light.castShadow = /Dome|Window/.test(light.name);
         if (light.castShadow) {
           light.shadow.mapSize.set(1024, 1024);
           light.shadow.bias = -0.0015;

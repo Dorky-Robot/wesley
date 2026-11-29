@@ -11,9 +11,9 @@ try {
   pg.on("pageerror", (e) => errs.push(String(e)));
   await pg.goto(base + "/rustwater/");
   await pg.waitForFunction(() => window.__rustwater, null, { timeout: 20000 });
-  await sleep(1700);
+  await sleep(2600);
   await pg.screenshot({ path: `${out}/rw-1-film-start.png` });
-  await sleep(3200);
+  await sleep(2400);
   await pg.screenshot({ path: `${out}/rw-2-film-mid.png` });
   await pg.waitForFunction(() => window.__rustwater.state().phase === "play", null, { timeout: 15000 });
   await sleep(1800);
