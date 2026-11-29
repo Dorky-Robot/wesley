@@ -129,6 +129,7 @@ page=f'''<!doctype html>
   <p class="line">{mmss(before)} of film, and then he is loose in the scrapyard. Play and film trade places five times before the title, with no menu and no loading screen between them, and it ends in his first fight.</p>
   <div class="strip">{strip}</div>
   <p class="key"><b>■</b> film &nbsp; <b class="p">■</b> he is playing</p>
+  <p class="key"><a href="/rustwater/">First look at the real thing: shot 13 into the first play, drawn by the game →</a></p>
 
   <div class="board">
 {chr(10).join(cards)}
@@ -207,13 +208,39 @@ md.append('''
 - **The second time he opens the game** it starts where he left off; the film can be watched again
   from the title.
 
-## How it would be made
+## How it is made
 
-The filmed shots are Blender on mac2024 by script (`art/<name>.py`, `sh art/render.sh film <name>`),
-as the opening film of the game that exists now is. Every line is voiced ahead with
-`scripts/voice.ts`; nothing is generated while he plays. The handover in shot 12 needs the game's
-own camera to start exactly where the film's ends, so that shot is rendered by the game, not by
-Blender. A film needs a connection and a decoder; without either the game opens on shot 12.
+(Felix, 11-29: "we can make that opening sequence. in blender so that we can drop right into the
+game with similar graphics. so the cut scenes and gameplay is seemless", and of the concept
+paintings: "i like the visual feel of your generate images. so make the cutscene and blender look
+like that with the texture, illustrative feel".)
+
+**A cut scene is not a video.** A place is made in Blender by a script (`art/<name>.py`) and written
+out once as a folder: its shapes, its lights, its camera and the camera's moves
+(`sh art/render.sh model <name>` on mac2024 brings `public/rustwater/<name>/` home). The game draws
+that folder itself (`client/rustwater/stage.ts`). The film is the scene's own camera playing its
+move; play is the same camera, lights and shapes with his hands on them. Nothing is decoded and
+nothing is swapped, so there is no seam, the film is as sharp as the game on any screen, and it
+plays with no connection.
+
+**It looks like the paintings because it wears them.** Surfaces are painted by Grok as flat pictures
+(`art/paint/`, `sh art/paint/make.sh`): the bench planks, brass, steel, old boards. The wall behind
+the bench is one painting hung like the back of a stage. A painted surface keeps part of its own
+colour whatever the lamps do, since a painting already has its light in it. The last step of every
+frame makes it a painting again (`client/rustwater/paint.ts`): each point takes the colour of the
+most even patch beside it, shade leans teal and light leans rust, the corners fall off.
+
+**What exists:** the workbench, shot 13 into the first play, at https://wesley.felixflor.es/rustwater
+(`art/bench.py`). The camera comes in, the bars slide away, and the gears turn under a finger; three
+turns of the small one lift the wrench. It is the plain version of that moment: the Quiet is not
+built yet, and there is no boy in the shot yet.
+
+**What is not solved:** people. The boy, his uncle and Dent have to be modelled and moved, and a
+scripted model of a person is the hardest thing here to make look like the paintings. Wide shots
+(the city, the highway) are the next hardest: they will likely be paintings in layers that slide
+past each other, with only what he touches made solid.
+
+Every line is voiced ahead with `scripts/voice.ts`; nothing is generated while he plays.
 
 ## What Felix has decided
 

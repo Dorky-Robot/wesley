@@ -128,4 +128,24 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
 - **Ship with `sh ship.sh` from main.** It proves the build, backs up the data and rolls back
   by itself. Production is mac2019; run it there.
 
+## Rustwater, being built beside it
+
+Felix called for a clean slate on 2026-11-28: a story first, then a game worked back from it. The
+story is `docs/STORY.md`, its opening shot by shot is `docs/OPENING.md`, and both are shown at
+`/concept`. What is built of it lives at `/rustwater` (`client/rustwater/`), a second page of the
+same site; the rules above describe the game that is live, and stay in force for it.
+
+- **A cut scene is not a video.** A place is made in Blender by a script (`art/<name>.py`) and written
+  out as a folder (`sh art/render.sh model <name>`, into `public/rustwater/<name>/`); the game draws
+  it (`client/rustwater/stage.ts`). The film is that scene's own camera playing its move, and play
+  is the same camera with his hands on things. Felix: "so the cut scenes and gameplay is seemless".
+- **It looks like its concept paintings.** Felix: "make the cutscene and blender look like that with
+  the texture, illustrative feel". Surfaces wear flat paintings from `art/paint/` (Grok, on a box
+  whose `xgrok check` says "up"; no names or real people in a prompt), a wall may be one painting
+  hung as a backdrop, and every frame ends in the painter's pass (`client/rustwater/paint.ts`). A new
+  surface is painted, never a plain colour.
+- **A scene's paintings are files beside it, not packed inside it.** The page may fetch only from its
+  own address, and a packed picture reaches the browser as a blob, which that rule refuses.
+- **He plays before he is asked anything, and a power is charged in the Quiet** (`docs/STORY.md`).
+
 Commit in micro-commits: one idea each, and the message says why.
