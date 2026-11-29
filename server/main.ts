@@ -40,7 +40,7 @@ const hub = new Hub(SEED, loadPacks(), { save: (p) => store.saveProfile(p) }, tr
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml",
+  ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml",
   ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
 };
 
@@ -96,6 +96,17 @@ function page(title: string, text: string): string {
 function serveFile(req: IncomingMessage, res: ServerResponse, path: string): void {
   let file = normalize(join(WEB, path));
   if (!file.startsWith(WEB)) return send(res, 403, "no");
+  // a folder with a page of its own (/concept) serves that page; its pictures are named beside
+  // it, so the address must end in a slash for the browser to find them
+  if (path !== "/index.html" && existsSync(file) && statSync(file).isDirectory() && existsSync(join(file, "index.html"))) {
+    if (!path.endsWith("/")) {
+      // built from the folder found, not from what was asked for: "//concept" must not become
+      // an address on another host
+      res.writeHead(302, { Location: file.slice(WEB.length).replace(/\/+$/, "") + "/" });
+      return void res.end();
+    }
+    file = join(file, "index.html");
+  }
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(WEB, "index.html");
   if (!existsSync(file)) return send(res, 503, "The game has not been built yet.");
   // built assets carry a hash in their name; a voiced line is filed under a hash of its words
