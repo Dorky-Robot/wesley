@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Rustwater</title>
+  <meta name="theme-color" content="#06080f">
+  <style>
+    html, body { margin: 0; height: 100%; background: #06080f; overflow: hidden; overscroll-behavior: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .bar { position: fixed; left: 0; right: 0; height: 12vh; background: #000; transition: transform 1.4s cubic-bezier(.6, 0, .2, 1); z-index: 2; pointer-events: none; }
+    #bar-top { top: 0; } #bar-bottom { bottom: 0; }
+    body.play #bar-top { transform: translateY(-101%); } body.play #bar-bottom { transform: translateY(101%); }
+    #veil { position: fixed; inset: 0; background: #06080f; z-index: 3; transition: opacity 1.2s; pointer-events: none; }
+    body.ready #veil { opacity: 0; }
+    #again { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 4; min-width: 48px; min-height: 48px; padding: 0 18px; border-radius: 24px; border: 1px solid rgba(255, 200, 120, .6); background: rgba(20, 14, 6, .7); color: #ffd9a0; font: 600 16px/1 ui-sans-serif, system-ui, sans-serif; opacity: 0; transition: opacity .8s; pointer-events: none; }
+    body.done #again { opacity: 1; pointer-events: auto; }
+    #hint { position: fixed; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid rgba(255, 220, 160, .9); z-index: 1; opacity: 0; pointer-events: none; }
+    body.play:not(.touched) #hint { animation: pulse 1.8s ease-out infinite; }
+    @keyframes pulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(9); } }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div class="bar" id="bar-top"></div>
+  <div class="bar" id="bar-bottom"></div>
+  <div id="hint"></div>
+  <div id="veil"></div>
+  <button id="again" type="button">Again</button>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
