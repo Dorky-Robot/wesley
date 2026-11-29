@@ -98,10 +98,6 @@ export interface MixingSpec { kind: "mixing"; paints: string[]; rounds: MixRound
 export interface MixingState { round: number }
 
 /**
- * A cart race against a Murk, played as a game of its own. Gates stand across the three lanes,
- * each carrying an answer; the right gate is a burst of speed, a wrong one a stall.
- */
-/**
  * The Lantern Run. The track is broken by gaps; before each gap every lane has a ramp, and the three
  * ramps are different lengths. How far the car flies is the ramp's length times the gear it is in, and
  * he sees where that lands before he commits: a ghost of the jump is drawn ahead of him. Nothing is
@@ -672,12 +668,14 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
       return { title: "The Totem Range", subject, fact: `${spec.steps.join(", then ")}. ${spec.why}`, formal: /^[\d/ ,.×]+$/.test(spec.steps.join("")) ? spec.steps.join("  <  ") : spec.steps.join("  →  ") };
     case "race": {
       // for the Atlas: one gap that could be cleared two ways, if this run had one, else any of them
-      const j = spec.jumps.find((q) => q.ramps.filter((r) => q.gap % r === 0 && q.gap / r <= RACE.gears).length > 1) ?? rng.pick(spec.jumps);
-      const ways = j.ramps.filter((r) => j.gap % r === 0 && j.gap / r <= RACE.gears).map((r) => `gear ${j.gap / r} on a ramp of ${r}`);
+      const waysOver = (q: RaceJump) => q.ramps.filter((r) => q.gap % r === 0 && q.gap / r <= RACE.gears).map((ramp) => ({ ramp, gear: q.gap / ramp }));
+      const j = spec.jumps.find((q) => waysOver(q).length > 1) ?? rng.pick(spec.jumps);
+      const [a, b] = waysOver(j);
+      const said = (w: { ramp: number; gear: number }) => `gear ${w.gear} on a ramp of ${w.ramp}`;
       return {
         title: "The Lantern Run", subject,
-        fact: `A longer ramp throws the car farther, and so does a higher gear. ${ways.length > 1 ? `${ways[0]![0]!.toUpperCase()}${ways[0]!.slice(1)} lands in the same place as ${ways[1]}.` : `${ways[0]![0]!.toUpperCase()}${ways[0]!.slice(1)} carried it ${j.gap} lengths.`}`,
-        formal: ways.length > 1 ? `${j.gap / j.ramps.find((r) => j.gap % r === 0 && j.gap / r <= RACE.gears)!} × ${j.ramps.find((r) => j.gap % r === 0 && j.gap / r <= RACE.gears)} = ${j.gap}` : `${ways[0]!.replace("gear ", "").replace(" on a ramp of ", " × ")} = ${j.gap}`,
+        fact: `A longer ramp throws the car farther, and so does a higher gear. ${b ? `Gear ${a!.gear} on a ramp of ${a!.ramp} lands in the same place as ${said(b)}.` : `Gear ${a!.gear} on a ramp of ${a!.ramp} carried it ${j.gap} lengths.`}`,
+        formal: `${a!.gear} × ${a!.ramp} = ${j.gap}`,
       };
     }
     case "mirrors":
