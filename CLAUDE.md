@@ -147,9 +147,12 @@ same site; the rules above describe the game that is live, and stay in force for
 - **It is an illustration, not a rendering.** Felix: "i really wnat it to look like an illustration".
   The game draws everything, with three.js; Blender only makes shapes. The look is decided in
   `client/rustwater/woods/main.ts` and is five things: foliage is brush strokes (cards that face the
-  eye, one dab of one colour); a colour is chosen, light or shade, never computed from a lamp; the
-  light is painted once from above into one picture of the ground; distance is haze; the painter's
-  pass goes over the frame. A new place is made this way. `node scripts/woods-look.mjs <server>
+  eye, one dab of one colour); light melts into shade with a soft edge; the light is painted once from
+  above into one picture of the ground; distance is haze; the painter's pass goes over the frame.
+  And it is soft and flowing, never straight and precise (Felix: "it just feels softer and flowy,
+  not straight and precise. we can you diffusion filters on the camera"): trunks bend, shadows
+  waver, wind passes in gusts, the last pass bends every line (`wobble`), and a diffusion filter
+  (`soft`, with a glow pass before it) is turned up and down by the scene. A new place is made this way. `node scripts/woods-look.mjs <server>
   <folder>` saves pictures to look at; compare them with the concept art before shipping.
 - **A scene's paintings are files beside it, not packed inside it.** The page may fetch only from its
   own address, and a packed picture reaches the browser as a blob, which that rule refuses.

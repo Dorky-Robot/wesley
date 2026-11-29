@@ -77,10 +77,11 @@ autumn wood from the game Getting There: "i really wnat it to look like an illus
 the wrong tool? should we render everythign in something like like three.js?") Blender was never
 what drew the picture: the game does, with three.js. What makes a frame an illustration is decided
 there, and it is five things, all in `client/rustwater/woods/main.ts`: leaves, grass and litter are
-brush strokes (flat cards that face the eye, one dab of one colour each); a colour is chosen, light
-or shade with a soft edge, never computed from a lamp; the light is painted once from above into
-one picture of the ground that everything asks; distance is haze; and the painter's pass goes over
-the frame. A wood, a field or a road is made by the page itself from a few numbers. Blender is kept
+brush strokes (flat cards that face the eye, one dab of one colour each); light melts into shade
+with a soft edge; the light is painted once from above into one picture of the ground that
+everything asks; distance is haze; and the painter's pass goes over the frame. Nothing in it is
+straight or still ("it just feels softer and flowy, not straight and precise"), and a diffusion
+filter comes up over the picture from time to time. A wood, a field or a road is made by the page itself from a few numbers. Blender is kept
 for things with a particular shape that must move: a person, a robot, a car, a gear.
 
 **What exists:** the road out of Rustwater, walkable, at https://wesley.felixflor.es/rustwater/woods,
