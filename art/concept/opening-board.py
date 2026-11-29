@@ -130,6 +130,7 @@ page=f'''<!doctype html>
   <div class="strip">{strip}</div>
   <p class="key"><b>■</b> film &nbsp; <b class="p">■</b> he is playing</p>
   <p class="key"><a href="/rustwater/">First look at the real thing: shot 13 into the first play, drawn by the game →</a></p>
+  <p class="key"><a href="/rustwater/woods/">The illustrated look, walkable: the road out of Rustwater →</a></p>
 
   <div class="board">
 {chr(10).join(cards)}
@@ -230,7 +231,19 @@ colour whatever the lamps do, since a painting already has its light in it. The 
 frame makes it a painting again (`client/rustwater/paint.ts`): each point takes the colour of the
 most even patch beside it, shade leans teal and light leans rust, the corners fall off.
 
-**What exists:** the workbench, shot 13 into the first play, at https://wesley.felixflor.es/rustwater
+**It is an illustration, and the game draws all of it.** (Felix, 11-29, with frames of a painted
+autumn wood from the game Getting There: "i really wnat it to look like an illustration. is blender
+the wrong tool? should we render everythign in something like like three.js?") Blender was never
+what drew the picture: the game does, with three.js. What makes a frame an illustration is decided
+there, and it is five things, all in `client/rustwater/woods/main.ts`: leaves, grass and litter are
+brush strokes (flat cards that face the eye, one dab of one colour each); a colour is chosen, light
+or shade with a soft edge, never computed from a lamp; the light is painted once from above into
+one picture of the ground that everything asks; distance is haze; and the painter's pass goes over
+the frame. A wood, a field or a road is made by the page itself from a few numbers. Blender is kept
+for things with a particular shape that must move: a person, a robot, a car, a gear.
+
+**What exists:** the road out of Rustwater, walkable, at https://wesley.felixflor.es/rustwater/woods,
+and the workbench, shot 13 into the first play, at https://wesley.felixflor.es/rustwater
 (`art/bench.py`). The camera comes in, the bars slide away, and the gears turn under a finger; three
 turns of the small one lift the wrench. It is the plain version of that moment: the Quiet is not
 built yet, and there is no boy in the shot yet.
