@@ -41,7 +41,7 @@ const hub = new Hub(SEED, loadPacks(), { save: (p) => store.saveProfile(p) }, tr
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml",
-  ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
+  ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
 };
 
 const SECURITY: Record<string, string> = {
@@ -100,11 +100,27 @@ function serveFile(req: IncomingMessage, res: ServerResponse, path: string): voi
   if (!existsSync(file)) return send(res, 503, "The game has not been built yet.");
   // built assets carry a hash in their name; a voiced line is filed under a hash of its words
   const hashed = /\/(assets|voice)\//.test(file);
-  res.writeHead(200, {
+  const head = {
     "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
     "Cache-Control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
+    "Accept-Ranges": "bytes",
     ...SECURITY,
-  });
+  };
+  // A film is asked for in pieces: an iPhone will not play one from a server that cannot send a part.
+  const size = statSync(file).size;
+  const part = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+  if (part && (part[1] || part[2])) {
+    const start = part[1] ? Number(part[1]) : Math.max(0, size - Number(part[2]));
+    const end = part[1] && part[2] ? Math.min(Number(part[2]), size - 1) : size - 1;
+    if (start >= size || start > end) {
+      res.writeHead(416, { "Content-Range": `bytes */${size}`, ...SECURITY });
+      return void res.end();
+    }
+    res.writeHead(206, { ...head, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1) });
+    if (req.method === "HEAD") return void res.end();
+    return void createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...head, "Content-Length": String(size) });
   if (req.method === "HEAD") return void res.end();
   createReadStream(file).pipe(res);
 }
