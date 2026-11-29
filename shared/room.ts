@@ -277,7 +277,8 @@ export class Room {
         for (const q of this.players.values()) {
           if (q.id === p.id) continue;
           if (frame !== null && q.watching !== p.id) {
-            if (now - (q.thumbAt.get(p.id) ?? 0) < 2500) continue;
+            // a little under the pace the browser sends them at, so one that comes a moment early still passes
+            if (now - (q.thumbAt.get(p.id) ?? 0) < 2000) continue;
             q.thumbAt.set(p.id, now);
           }
           q.send(out);

@@ -249,6 +249,9 @@ export class Game {
         this.closeTalk();
         // a new level: an offer to follow someone from the old one no longer points anywhere
         this.hud.follow(null);
+        // and the room he has just come into knows of nobody watching anybody
+        this.hud.watch.reset();
+        this.sharer.watchers = 0;
         this.intro();
         return;
       }

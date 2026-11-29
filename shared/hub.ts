@@ -98,7 +98,10 @@ export class Hub {
         if (!open) return;
         open = false;
         const at = room.where(profile.id);
-        if (at) this.lastAt.set(profile.id, { realm: room.realm, ...at, t: Date.now() });
+        const now = Date.now();
+        if (at) this.lastAt.set(profile.id, { realm: room.realm, ...at, t: now });
+        // nobody is kept on this list for longer than it would be used
+        for (const [id, was] of this.lastAt) if (now - was.t > 120_000) this.lastAt.delete(id);
         room.leave(profile.id);
         if (this.sessions.get(profile.id) === session) this.sessions.delete(profile.id);
       },

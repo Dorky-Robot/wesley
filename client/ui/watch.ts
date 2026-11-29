@@ -59,6 +59,14 @@ export class Watch {
     this.draw();
   }
 
+  /** A new level, or the connection came back: nobody here is being watched, and the room knows of none. */
+  reset(): void {
+    this.shows.clear();
+    this.watching = "";
+    this.told = "";
+    this.draw();
+  }
+
   /** A picture of someone's activity arrived, or word that it is over (frame null). */
   update(from: string, name: string, title: string, frame: string | null, caption: string): void {
     if (frame === null) this.shows.delete(from);
@@ -76,7 +84,7 @@ export class Watch {
     for (const [from, s] of this.shows) {
       s.age += dt;
       // a small picture comes every few seconds while it is not open large: give it time
-      if (s.age > 8) {
+      if (s.age > 10) {
         this.shows.delete(from);
         gone = true;
       }
