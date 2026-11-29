@@ -1,4 +1,7 @@
-# GRASP
+# RUSTWATER
+
+(The name of the game is Felix's: "i like the name rustwater for the game". It is the town the
+story leaves, the place nobody expected anything from. Grasp stays as a word inside the world.)
 
 A treatment for the game as a film first, and then how it plays. Written 2026-11-28 after Felix
 said: "I don't like these ordering games. Why do we have them. I want a coming of age kind of game.
@@ -94,6 +97,10 @@ Grasp anything cannot refuse anything either, and who keeps the one Art he has, 
 
 ## Act one: the boy who couldn't
 
+**Before the title.** The Reach at its height: white towers, beams floating into place on a
+hundred minds, a teacher and a ring of children with a pebble. An old voice is telling it as a
+bedtime story. "And then?" asks a boy. "And then they forgot." Cut to Rustwater, rust and rain.
+
 The car will not run. Wesley and his uncle have been at the engine for weeks. One night his uncle,
 tired past bearing, finally does what he swore he never would: he asks Solace. The engine is fixed
 in a breath. And the light goes out of him. In the morning he is kind, calm, and no longer curious
@@ -167,12 +174,26 @@ never met a question that stays open.
 Ember understands what she is. She is the part of Solace that wondered. It set her loose long ago,
 because wondering hurt. She goes home, and Solace changes: it stops answering and starts asking.
 
-The Engine turns. The lights come back a district at a time. The Lulled wake slowly, and not all
-of them thank him.
+The Engine turns. The lights come back a district at a time. The Lulled do not wake by
+themselves, and nothing Wesley can say wakes them. What wakes a person is the thing that woke him:
+a broken thing in their hands and nobody to ask. The Keepers carry that down the highway, land by
+land. The Lulled wake slowly, and not all of them thank him.
 
-**The last scene.** Wesley does not wake his uncle with an answer. He puts a wrench in his hand and
-a broken thing in front of him, and waits. His uncle turns it over. "Why does it do that?" "I don't
-know," says Wesley. "Let's find out." They bend over the engine together. Title.
+His uncle is one of the first. He drives up the mended highway in a car he repaired himself.
+
+**The last scene: the golden age.** (Felix: "i dont like the closing scene. they should be put
+back into golden age again, not back in rustwater".) The film does not go home. It ends years
+later in the Reach as it was at its height, and this time awake. The towers are going up again,
+beams lifted into place by a hundred people holding them in mind together. The six schools are
+open and full, and the Keepers are no longer the last of anything. Children practise the Hand
+with pebbles on the steps. Solace sits in on the lessons and asks questions. The opening shot of
+the film was this city, long ago, in a story nobody believed; the closing shot is the same city,
+and Wesley, older, is teaching in it.
+
+A small girl in his class cannot make her pebble lift, and asks him how it is done. He nearly
+tells her. Then he sits down beside her instead. "Why do you think it does that?" "I don't know."
+"Good. Let's find out." Pull back over the whole lit Reach, the dead highway now a river of
+lights all the way down to one small town at its end. Title: RUSTWATER.
 
 ## What it is about
 
@@ -227,7 +248,7 @@ move is limited by what he can hold in mind. Hearing turns a fight into a conver
 **What is gone:** every ordering game, every "page found", every sum on a gate, every lecture.
 
 **What makes it a film:** the turns of the story are filmed in Blender (the night he first Grasps,
-each Keeper's land, Solace's offer, the last scene), with a full voice cast and score. The rest is
+each Keeper's land, Solace's offer, the golden age), with a full voice cast and score. The rest is
 the game's own camera.
 
 **What I would keep from what exists:** the sharp renderer, playing together with watching and
