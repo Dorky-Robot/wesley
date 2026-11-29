@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Rustwater: a world grown a tile at a time</title>
+  <meta name="theme-color" content="#06100f">
+  <style>
+    html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 45%, #0f2a28 0%, #06100f 62%, #020505 100%); overflow: hidden; overscroll-behavior: none; }
+    canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
+    #veil { position: fixed; inset: 0; background: #06100f; z-index: 3; transition: opacity 1.2s; pointer-events: none; }
+    body.ready #veil { opacity: 0; }
+    .pill { position: fixed; left: 50%; transform: translateX(-50%); z-index: 2; padding: 10px 18px; border-radius: 22px; background: rgba(6, 20, 18, .72); color: #d9fff0; font: 600 14px/1.3 ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; text-align: center; pointer-events: none; max-width: 88vw; }
+    #count { top: max(16px, env(safe-area-inset-top)); }
+    #say { bottom: max(22px, env(safe-area-inset-bottom)); text-transform: uppercase; transition: opacity 1s; }
+    body.touched #say { opacity: 0; }
+    #look { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 4; min-width: 84px; min-height: 64px; border-radius: 32px; border: 1px solid rgba(190, 255, 230, .6); background: rgba(6, 20, 18, .7); color: #d9fff0; font: 700 15px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; touch-action: none; }
+    #task { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(2, 8, 8, .62); color: #d9fff0; font: 600 16px/1.4 ui-sans-serif, system-ui, sans-serif; }
+    #task > div { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 22px; }
+    #task-say { font: 22px/1.35 Georgia, serif; text-align: center; max-width: 620px; }
+    #piles { display: flex; gap: min(40px, 6vw); }
+    #piles canvas { width: min(240px, 40vw); height: min(240px, 40vw); border-radius: 22px; background: rgba(10, 34, 32, .9); border: 2px solid rgba(127, 255, 220, .55); touch-action: none; cursor: pointer; }
+    #piles canvas.yes { border-color: #ffd36a; box-shadow: 0 0 34px #ffd36a; }
+    #piles canvas.no { animation: shake .4s; }
+    @keyframes shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
+    #tray { min-height: 26px; color: #ffd36a; font-size: 24px; letter-spacing: 6px; }
+    #task-leave { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid rgba(190, 255, 230, .5); background: transparent; color: #bfe; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div class="pill" id="count"></div>
+  <div class="pill" id="say"></div>
+  <button id="look" type="button">Look</button>
+  <div id="task" hidden><div>
+    <div id="task-say"></div>
+    <div id="piles"><canvas id="pile-left" width="300" height="300"></canvas><canvas id="pile-right" width="300" height="300"></canvas></div>
+    <div id="tray"></div>
+    <button id="task-leave" type="button">Not now</button>
+  </div></div>
+  <div id="veil"></div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
