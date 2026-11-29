@@ -153,6 +153,13 @@ same site; the rules above describe the game that is live, and stay in force for
   `client/rustwater/yard/main.ts`: where the ground is, which spots lead to another place or into a
   nearer view, where he starts. Read the ground off the painting and check it with `?mask`, which
   draws its edge. `node scripts/yard-look.mjs <server> <folder>` saves pictures.
+- **Chapter one is a list of steps** (`client/rustwater/yard/story.ts`): a film, a thing to do in a
+  place, or a nearer view he steps into. A film is paintings with their lines (`film.ts`). The fight
+  and the Quiet are `fight.ts`: his turn stops the world, flashes come, and how many he gets is how
+  strong the power is; a wrong one costs only its time and he cannot lose. Every line is written in
+  the file ahead of time and nothing is made up while he plays. `?restart`, `?step=N` and `?free`
+  are for whoever is working on it; `node scripts/chapter-look.mjs <server> <folder>` opens every
+  step and saves a picture.
 - **A place may also be drawn by the page, with no painting** (`client/rustwater/drawn/main.ts`,
   made when Felix asked "is there any way to not use generated images but render this
   programatically?"). Foliage is brush strokes, the light is painted once from above into one

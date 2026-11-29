@@ -85,6 +85,18 @@ of every line and a diffusion filter keep a painting from being a still ("it jus
 flowy, not straight and precise"). A lit spot leads to another painting or into a nearer view: the
 workshop door opens the bench. Only a nearer view may look any other way than from above.
 
+**Chapter one is playable** (Felix, 11-29: "ok. lets create the first chapter of the game"), at
+https://wesley.felixflor.es/rustwater/yard, from the bedtime story to the first Echo
+(`client/rustwater/yard/story.ts`). A film is the storyboard's paintings shown one after another
+with their lines (`film.ts`); voices are not recorded yet. In the yard he finds three parts for the
+car, and nothing there can be failed. The bench is the nearer view where the gears turn. Back in the
+yard he carries the gear by mind, starts the car, wakes Dent and takes the road. On the road he
+drives, and the first Echo is a fight (`fight.ts`): his turn stops the world, and in that Quiet two
+piles of stones flash up over and over; taking the bigger each time is what he throws. A wrong one
+costs only its time, he cannot lose, and the piles get harder as he gets quicker. His uncle, Dent,
+the car and the Echo are a few plain shapes each, like the boy. Where he has got to is kept on the
+device; `?restart` begins again, `?step=N` opens a step, `?free` is only the places.
+
 **What exists:** two places, at https://wesley.felixflor.es/rustwater/yard: the yard, and the road
 out of town, reached by walking under the old highway. And one nearer view: the workbench, shot 13
 into the first play (`art/bench.py`). The camera comes in, the bars slide away, and the gears turn
