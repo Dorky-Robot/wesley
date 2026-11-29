@@ -862,7 +862,7 @@ export class Game {
   /** Who is waiting at this level's race: one of his crew, a different one each time the lock changes. */
   private rivalFor(spec: RaceSpec): { name: string; car: CarDef } {
     const crew = crewFor(story, this.profile?.name ?? "");
-    const n = spec.gates.reduce((a, g) => a + g.prompt.length, (this.world?.realm ?? 0) * 3);
+    const n = spec.jumps.reduce((a, j) => a + j.gap * 7 + j.ramps[0]!, (this.world?.realm ?? 0) * 3);
     return { name: crew[n % crew.length]!, car: CARS[n % 3]! };
   }
 

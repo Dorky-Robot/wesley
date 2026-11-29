@@ -1,19 +1,24 @@
-import { type RaceSpec, RACE } from "../../shared/challenges";
+import { type RaceSpec, RACE, raceThrow } from "../../shared/challenges";
 import type { CarDef } from "../../shared/cars";
 import { type MiniCtx, type MiniGame, FONT, GOLD, INK, PANEL, SOFT, button, inside, wrap } from "./host";
 
 // The Lantern Run. A track that drops away into the Deep, and beside him one
 // of his own crew, by name, who would very much like to win. He drives the
 // car he chose in the garage; until he has one, an old mine cart. Every
-// stretch a row of three gates comes up, each with an answer painted on it;
-// the right gate is a burst of speed, a wrong one stalls the cart. Rocks to
-// swerve around, coins to scoop up. First through the far gate wins.
+// stretch the track is broken by a gap. Each lane has a ramp before it, and
+// the three ramps are different lengths; the car also has three gears. How
+// far it flies is the ramp taken once for each gear, and he is shown where
+// that lands before he gets there: a ghost of the jump, drawn ahead. A jump
+// that lands on the far lip is a burst of speed; short, and he drops into
+// the gap; long, and he bounces in the rough. Rocks to swerve around, coins
+// to scoop up. First through the far gate wins. Nothing on it is a sum.
 //
 // It is a racing game first (Wesley likes racing cars), drawn the old way: a
 // flat road and things on it, each scaled by how far away it is.
 
 const LANES = [-1, 0, 1];
-const STRETCH = 150; // rail between one row of gates and the next
+const STRETCH = 170; // track between one gap and the next
+const UNIT = 5; // how much track one length of ramp, in first gear, carries the car over
 const BASE = 31;
 const BOOST = 17;
 const STALL = 15;
@@ -28,7 +33,7 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
   const them = ride.rival.name;
   const { g } = ctx;
-  const length = spec.gates.length * STRETCH + 130;
+  const length = spec.jumps.length * STRETCH + 150;
   let s = 0; // how far down the rail
   let rival = 0;
   let x = 0; // where the cart is across the rail, -1..1
@@ -42,29 +47,36 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
   let note = "";
   let noteFor = 0;
   let noteGood = false;
-  const answers: number[] = [];
+  const throws: number[] = []; // how far each jump carried
+  let gear = 1;
+  /** in the air: where he left the ground, where he comes down, and what waits there */
+  let air: { from: number; to: number; how: "clean" | "short" | "long"; lip: number } | null = null;
+  let lever: Array<{ x: number; y: number; w: number; h: number }> = [];
   let again: ReturnType<typeof button> | null = null;
   let shake = 0;
   let short = false; // got there first, but with too few right gates
-  // which gate of each row carries which answer: the right one is never always in the middle
-  const rows = spec.gates.map((gate, i) => ({ gate, z: 170 + i * STRETCH, passed: false }));
+  // a gap begins where its ramps end, and is as wide as its count of lengths
+  const rows = spec.jumps.map((jump, i) => ({ jump, z: 190 + i * STRETCH, passed: false }));
   const things: Thing[] = [];
-  let seed = spec.gates.reduce((a, q) => a + q.prompt.length * 31 + q.correct, 7);
+  let seed = spec.jumps.reduce((a, q) => a + q.gap * 31 + q.ramps[0]!, 7);
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
   for (let z = 90; z < length - 40; z += 26 + rnd() * 30) {
-    // nothing on the last run-up to a row of gates: that stretch is for reading and choosing
-    if (rows.some((r) => r.z - z < 62 && r.z - z > -14)) continue;
+    // nothing on the run-up to a gap, in it, or where he comes down: that stretch is for choosing and flying
+    if (rows.some((r) => r.z - z < 70 && r.z - z > -(r.jump.gap * UNIT + 30))) continue;
     things.push({ z, lane: Math.floor(rnd() * 3), kind: rnd() < 0.42 ? "rock" : "coin" });
   }
 
   const steer = (d: number) => (lane = Math.max(0, Math.min(2, lane + d)));
+  const shift = (d: number) => (gear = Math.max(1, Math.min(RACE.gears, gear + d)));
   const reset = () => {
     s = rival = x = boost = stall = coins = next = 0;
     lane = 1;
     over = null;
     short = false;
     countdown = 3.2;
-    answers.length = 0;
+    throws.length = 0;
+    gear = 1;
+    air = null;
     for (const r of rows) r.passed = false;
     for (const t of things) t.hit = false;
   };
@@ -74,6 +86,8 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
       if (!down) return;
       if (k === "ArrowLeft" || k === "a") steer(-1);
       if (k === "ArrowRight" || k === "d") steer(1);
+      if (k === "ArrowUp" || k === "w") shift(1);
+      if (k === "ArrowDown" || k === "s") shift(-1);
       if (over === "lost" && (k === "Enter" || k === " ")) reset();
     },
     tap(px, py) {
@@ -81,13 +95,22 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
         if (inside(again, px, py)) reset();
         return;
       }
-      // tap a lane to drive there; or tap either side of the cart to nudge over one
-      const third = Math.floor((px / ctx.w) * 3);
+      // the gear stick, at the edge of the screen; anywhere else below the sky, a tap is the lane to drive in
+      const g_ = lever.findIndex((b) => inside(b, px, py));
+      if (g_ >= 0) return void (gear = RACE.gears - g_);
+      if (px > ctx.w - 96) return;
+      const third = Math.floor((px / (ctx.w - 96)) * 3);
       if (py > ctx.h * 0.35) lane = Math.max(0, Math.min(2, third));
     },
     debug() {
       const row = rows[next];
-      return { lane, over, s: Math.round(s), rival: Math.round(rival), next: row ? { index: next, correct: row.gate.correct, ahead: Math.round(row.z - s) } : null, answers: answers.slice(), coins, car: ride.car?.id ?? null, against: them };
+      const mid = (b?: { x: number; y: number; w: number; h: number }) => (b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null);
+      return {
+        lane, gear, over, flying: !!air, s: Math.round(s), rival: Math.round(rival),
+        next: row ? { index: next, gap: row.jump.gap, ramps: row.jump.ramps, ahead: Math.round(row.z - s) } : null,
+        // where to tap for each gear, lowest first, so a proof can change gear the way a thumb does
+        lever: [...lever].reverse().map(mid), throws: throws.slice(), coins, car: ride.car?.id ?? null, against: them,
+      };
     },
     frame(dt, t) {
       const { w, h } = ctx;
@@ -108,26 +131,42 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
         s += speed * dt;
         rival += (BASE + 2.4 + Math.sin(t * 0.7) * 1.5) * dt;
         const row = rows[next];
-        if (row && s >= row.z) {
+        if (row && !air && s >= row.z) {
+          // off the end of the ramp: how far he flies was settled by the lane and the gear he arrived in
           row.passed = true;
-          answers[next] = lane;
-          if (lane === row.gate.correct) {
-            boost = 2.1;
-            note = `${row.gate.prompt.replace(" = ?", "")} = ${row.gate.options[row.gate.correct]}!`;
-            noteGood = true;
-            ctx.audio.play("right");
-          } else {
-            stall = 1.6;
-            shake = 0.5;
-            note = row.gate.why;
-            noteGood = false;
-            ctx.audio.play("wrong");
-          }
-          noteFor = 3.2;
+          const far = raceThrow(row.jump, lane, gear);
+          throws[next] = far;
+          air = { from: row.z, to: row.z + far * UNIT, how: far === row.jump.gap ? "clean" : far < row.jump.gap ? "short" : "long", lip: row.z + row.jump.gap * UNIT };
+          ctx.audio.play("swing");
           next++;
         }
+        if (air && s >= air.to) {
+          // down again. What happened is said; what to do about it is his to find.
+          if (air.how === "clean") {
+            boost = 2.2;
+            note = "A clean jump!";
+            noteGood = true;
+            ctx.audio.play("right");
+          } else if (air.how === "short") {
+            // into the gap: he is set back on the track at its far side, having lost the time
+            s = air.lip + 2;
+            stall = 2.2;
+            shake = 0.6;
+            note = "Too short. The car dropped into the gap.";
+            noteGood = false;
+            ctx.audio.play("wrong");
+          } else {
+            stall = 1.3;
+            shake = 0.4;
+            note = "Too far. It flew past the landing and bounced in the rough.";
+            noteGood = false;
+            ctx.audio.play("hit");
+          }
+          noteFor = 2.6;
+          air = null;
+        }
         for (const th of things) {
-          if (th.hit || Math.abs(th.z - s) > 1.6 || th.lane !== lane || Math.abs(x - LANES[lane]!) > 0.45) continue;
+          if (air || th.hit || Math.abs(th.z - s) > 1.6 || th.lane !== lane || Math.abs(x - LANES[lane]!) > 0.45) continue;
           th.hit = true;
           if (th.kind === "coin") {
             coins++;
@@ -139,14 +178,14 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
           }
         }
         if (s >= length || rival >= length) {
-          const right = answers.filter((a, i) => a === spec.gates[i]!.correct).length;
-          // First through the gate is not enough: the lock wants the answers too, and the screen must agree
+          const right = throws.filter((far, i) => far === spec.jumps[i]!.gap).length;
+          // First through the gate is not enough: the lock wants clean jumps too, and the screen must agree
           // with the room about what a win is.
           short = s >= length && s >= rival && right < RACE.needRight;
           over = s >= length && s >= rival && !short ? "won" : "lost";
           if (over === "won") {
             ctx.audio.play("page");
-            setTimeout(() => ctx.done({ answers: answers.slice(), won: true, coins, right }), 1500);
+            setTimeout(() => ctx.done({ throws: throws.slice(), won: true, coins, right }), 1500);
           } else ctx.audio.play("zap");
         }
       }
@@ -229,39 +268,63 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
 
       // ---- what is on the rail, far to near ----
       const draw: Array<{ z: number; paint(): void }> = [];
+      // a band of the track from one distance to another, in one lane or right across
+      const band = (z0: number, z1: number, lx: number, half: number, fill: string) => {
+        const a = project(lx, Math.max(0, z1));
+        const b = project(lx, Math.max(0, z0));
+        const wa = road * 0.62 * a.k * 2 * half;
+        const wb = road * 0.62 * b.k * 2 * half;
+        g.fillStyle = fill;
+        g.beginPath();
+        g.moveTo(a.x - wa, a.y);
+        g.lineTo(a.x + wa, a.y);
+        g.lineTo(b.x + wb, b.y);
+        g.lineTo(b.x - wb, b.y);
+        g.fill();
+      };
       for (const row of rows) {
         const z = row.z - s;
-        if (z < -4 || z > 300) continue;
+        const wide = row.jump.gap * UNIT;
+        if (z + wide < -6 || z > 300) continue;
         draw.push({
-          z, paint() {
-            row.gate.options.forEach((opt, i) => {
-              const p = project(LANES[i]!, z);
-              const gw = road * 0.62 * p.k * 2 * 0.47;
-              const gh = gw * 1.25;
-              const chosen = row.passed && answers[rows.indexOf(row)] === i;
-              const right = i === row.gate.correct;
-              g.fillStyle = row.passed ? (right ? "rgba(70,210,110,0.9)" : chosen ? "rgba(230,80,70,0.9)" : "rgba(60,66,90,0.7)") : "rgba(24,30,56,0.94)";
-              g.strokeStyle = row.passed && right ? "#9dffb0" : GOLD;
-              g.lineWidth = Math.max(1.5, gw * 0.07);
-              g.beginPath();
-              g.roundRect(p.x - gw, p.y - gh * 1.75, gw * 2, gh * 1.1, gw * 0.18);
-              g.fill();
-              g.stroke();
-              // posts
-              g.fillStyle = "#6b4a1a";
-              g.fillRect(p.x - gw, p.y - gh * 0.66, gw * 0.14, gh * 0.66);
-              g.fillRect(p.x + gw * 0.86, p.y - gh * 0.66, gw * 0.14, gh * 0.66);
-              const size = Math.min(gw * 0.74, (gw * 3.1) / Math.max(2.2, opt.length));
-              if (size >= 7) {
-                g.fillStyle = INK;
-                g.font = `800 ${size}px ${FONT}`;
-                g.textAlign = "center";
-                g.textBaseline = "middle";
-                g.fillText(opt, p.x, p.y - gh * 1.2);
-              }
+          // painted as far away as its far side, so the car is drawn over it
+          z: z + wide + 12, paint() {
+            // the gap: the track simply is not there, and its far lip is lit where a clean jump comes down
+            band(z, z + wide, 0, 1.72, "#04050b");
+            band(z + wide, z + wide + 9, 0, 1.6, row.passed ? "rgba(70,210,110,0.5)" : "rgba(120,255,170,0.85)");
+            // a ramp in each lane, as long as its length: the longer it is, the farther it throws
+            row.jump.ramps.forEach((len, i) => {
+              const back = z - len * 6;
+              band(back, z, LANES[i]!, 0.42, i === lane && !row.passed ? "#c9862f" : "#7a5320");
+              // one bright bar across it for each length, so three ramps can be told apart far off
+              for (let k = 0; k < len; k++) band(back + k * 6 + 1.6, back + k * 6 + 3.6, LANES[i]!, 0.36, i === lane && !row.passed ? "#fff1c4" : "#e0b46a");
             });
           },
         });
+        // the ghost of the jump he would make right now, in this lane and this gear: an arc of dots, and where it comes down
+        if (row === rows[next] && !air && z > 2 && z < 250) {
+          const far = raceThrow(row.jump, lane, gear) * UNIT;
+          const good = far === wide;
+          draw.push({
+            z: -1, paint() {
+              for (let k = 1; k <= 14; k++) {
+                const f = k / 14;
+                const p = project(LANES[lane]!, z + far * f);
+                const lift = Math.sin(f * Math.PI) * 150 * p.k * Math.min(1.6, 0.6 + far / 40);
+                g.fillStyle = good ? "rgba(140,255,180,0.9)" : "rgba(255,200,120,0.85)";
+                g.beginPath();
+                g.arc(p.x, p.y - lift, Math.max(1.5, 9 * p.k), 0, Math.PI * 2);
+                g.fill();
+              }
+              const end = project(LANES[lane]!, z + far);
+              g.strokeStyle = good ? "#8cffb4" : far < wide ? "#ff7a6a" : "#ffc878";
+              g.lineWidth = Math.max(2, 9 * end.k);
+              g.beginPath();
+              g.ellipse(end.x, end.y, 70 * end.k, 20 * end.k, 0, 0, Math.PI * 2);
+              g.stroke();
+            },
+          });
+        }
       }
       for (const th of things) {
         const z = th.z - s;
@@ -389,6 +452,8 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
       for (const d of draw) if (d.z >= 0.6) d.paint();
       // his own cart, always just ahead of the eye
       const me = project(x, 0.9);
+      // in the air he rises and comes down again over the length of the jump
+      if (air) me.y -= Math.sin(Math.min(1, Math.max(0, (s - air.from) / Math.max(1, air.to - air.from))) * Math.PI) * h * 0.2;
       if (boost > 0) {
         g.fillStyle = "rgba(255,200,90,0.5)";
         for (let i = 0; i < 6; i++) g.fillRect(me.x - 60 + Math.random() * 120, me.y - Math.random() * 30, 3, 26 + Math.random() * 40);
@@ -399,23 +464,31 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
       g.restore();
 
       // ---- what he needs to read ----
-      const row = rows[next];
       g.textAlign = "center";
       g.textBaseline = "middle";
-      if (row && !over) {
-        const size = Math.min(54, w * 0.085);
-        g.font = `800 ${size}px ${FONT}`;
-        const tw = g.measureText(row.gate.prompt).width + size * 1.2;
-        g.fillStyle = PANEL;
-        g.beginPath();
-        g.roundRect(w / 2 - tw / 2, 14, tw, size * 1.5, 16);
-        g.fill();
-        g.strokeStyle = "rgba(255,190,110,0.5)";
+      // the gear stick: three steps at the edge of the screen, the one he is in lit. It is the only thing to read.
+      const lw = 76;
+      const lh = Math.min(74, h * 0.13);
+      const ly = h * 0.4;
+      lever = [];
+      for (let k = 0; k < RACE.gears; k++) {
+        const n = RACE.gears - k;
+        const box = { x: w - lw - 12, y: ly + k * (lh + 8), w: lw, h: lh };
+        lever.push(box);
+        g.fillStyle = n === gear ? GOLD : "rgba(9,13,26,0.82)";
+        g.strokeStyle = "rgba(255,190,110,0.6)";
         g.lineWidth = 2;
+        g.beginPath();
+        g.roundRect(box.x, box.y, box.w, box.h, 14);
+        g.fill();
         g.stroke();
-        g.fillStyle = GOLD;
-        g.fillText(row.gate.prompt, w / 2, 14 + size * 0.78);
+        g.fillStyle = n === gear ? "#2b1d08" : INK;
+        g.font = `800 ${lh * 0.46}px ${FONT}`;
+        g.fillText(String(n), box.x + box.w / 2, box.y + box.h / 2 + 1);
       }
+      g.font = `700 13px ${FONT}`;
+      g.fillStyle = SOFT;
+      g.fillText("gear", w - lw / 2 - 12, ly - 14);
       // the race so far: two dots on a line
       const bx = w * 0.12;
       const bw = w * 0.76;
@@ -453,10 +526,10 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
         g.fillRect(0, 0, w, h);
         g.fillStyle = INK;
         g.font = `800 ${Math.min(28, w * 0.05)}px ${FONT}`;
-        wrap(g, `Beat ${them} to the far gate. Drive through the gate with the right answer for a burst of speed.`, w / 2, h * 0.3, w * 0.8, 36);
+        wrap(g, `Beat ${them} to the far gate. Jump the gaps: pick a ramp and a gear so the ghost of your jump lands on the green.`, w / 2, h * 0.3, w * 0.8, 36);
         g.fillStyle = SOFT;
         g.font = `700 ${Math.min(18, w * 0.034)}px ${FONT}`;
-        g.fillText(matchMedia("(pointer: coarse)").matches ? "Tap a lane to steer there." : "Arrow keys steer. Or click a lane.", w / 2, h * 0.3 + 92);
+        g.fillText(matchMedia("(pointer: coarse)").matches ? "Tap a lane to steer there. Tap the gear stick to change gear." : "Left and right steer. Up and down change gear.", w / 2, h * 0.3 + 100);
         g.fillStyle = GOLD;
         g.font = `800 ${Math.min(120, h * 0.22)}px ${FONT}`;
         g.fillText(countdown > 0.6 ? String(Math.ceil(countdown - 0.6)) : "GO!", w / 2, h * 0.66);
@@ -467,10 +540,10 @@ export function raceGame(ctx: MiniCtx, spec: RaceSpec, ride: Ride): MiniGame {
         g.fillStyle = over === "won" ? "#9dffb0" : INK;
         g.font = `800 ${Math.min(56, w * 0.09)}px ${FONT}`;
         g.fillText(over === "won" ? "You won the Lantern Run!" : short ? "First! But the gate stays shut." : `${them} got there first.`, w / 2, h * 0.36);
-        const right = answers.filter((a, i) => a === spec.gates[i]!.correct).length;
+        const right = throws.filter((far, i) => far === spec.jumps[i]!.gap).length;
         g.fillStyle = SOFT;
         g.font = `700 ${Math.min(22, w * 0.04)}px ${FONT}`;
-        g.fillText(short ? `${right} of ${spec.gates.length} gates right. It opens for ${RACE.needRight}.` : `${right} of ${spec.gates.length} gates right. Every right gate is a burst of speed.`, w / 2, h * 0.36 + 54);
+        g.fillText(short ? `${right} of ${spec.jumps.length} clean jumps. It opens for ${RACE.needRight}.` : `${right} of ${spec.jumps.length} clean jumps. Every clean jump is a burst of speed.`, w / 2, h * 0.36 + 54);
         again = over === "lost" ? button(g, "Race again", w / 2 - 120, h * 0.56, 240, 64) : null;
       }
     },

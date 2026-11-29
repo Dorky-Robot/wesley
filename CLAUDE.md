@@ -23,8 +23,10 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   no "= ?", no subject name: the idea is in how the thing behaves, he finds it by trying, a
   wrong try costs nothing and says what happened (never what to do), and the equation is kept
   in the Atlas for whoever goes looking. The ratchet door is the model (`RatchetSpec`): a
-  bolt, stones that each throw it a fixed length, a lock to land in. Still to be remade this
-  way: the race's question gates, the Warden's answer orbs, the totems, the bridge's sum.
+  bolt, stones that each throw it a fixed length, a lock to land in. The Lantern Run is the
+  other: gaps, ramps of three lengths, a gear stick, and a ghost of the jump he would make
+  (`RaceJump`). Still to be remade this way: the Warden's answer orbs, the totems, the
+  bridge's sum.
   Wren's pages are offered on the card, never played at him.
 - **Films are made in Blender on mac2024, by script.** `art/<name>.py` builds and films a
   scene with no hand-made files; `sh art/render.sh film <name>` renders it there and brings

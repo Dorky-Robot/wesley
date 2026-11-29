@@ -320,6 +320,9 @@ try {
   const thrown = (at, pad) => (at + pad > rs.target || rs.broken.includes(at + pad) ? 0 : at + pad);
   await sleep(500);
   await shot(page, "4-ratchet-door");
+  // (something may wander in as he arrives: the room is quiet, and its lock awake, before its words are read)
+  await settle(st, st.x, st.z + 11);
+  await until(page, () => /Throw the bolt/.test(document.getElementById("banner").textContent), null, 6000);
   const words = await page.textContent("#banner");
   check("the lock says only what to try: there is no sum on it and no number", /Throw the bolt into the lock/.test(words) && !/[0-9×÷=+]/.test(words), words);
   // a stone whose throws never land in the lock: he steps on it until the bolt goes past and springs back
@@ -424,22 +427,30 @@ try {
   const lineup = await page.evaluate(() => window.__mini.debug());
   check("he races in his own car, against one of his crew by name", lineup.car === "tesla" && ["Avery", "Sara", "Emma", "Jacob", "Art", "Carol"].includes(lineup.against), `${lineup.car} against ${lineup.against}`);
   rc = await site(page, "race");
-  let wrongOnce = false;
+  let missedOnce = false;
   let shotRace = false;
-  for (let guard = 0; guard < 600; guard++) {
+  const jumps = rc.view.spec.jumps;
+  check("nothing on the race is a sum: there are gaps, ramps and a gear stick", jumps.length === 6 && jumps.every((j) => j.ramps.length === 3 && j.gap >= 2) && lineup.lever.length === 3 && lineup.gear === 1, JSON.stringify(jumps[0]));
+  for (let guard = 0; guard < 700; guard++) {
     const m = await mini();
     if (!m || m.over) break;
-    if (m.next) {
-      // the first gate wrong on purpose, to see the stall and the reason; every one after it right
-      const want = m.next.index === 0 ? (m.next.correct + 1) % 3 : m.next.correct;
-      if (m.lane !== want) await page.keyboard.press(m.lane < want ? "ArrowRight" : "ArrowLeft");
-      if (m.next.index === 1 && m.next.ahead < 60 && !shotRace) { shotRace = true; await shot(page, "6-lantern-run"); }
-      if (m.answers.length === 1 && m.answers[0] !== rc.view.spec.gates[0].correct) wrongOnce = true;
+    if (m.next && !m.flying) {
+      // every lane and gear he could arrive in, and how far each would carry him
+      const ways = [0, 1, 2].flatMap((lane) => [1, 2, 3].map((gear) => ({ lane, gear, far: m.next.ramps[lane] * gear })));
+      // the first gap missed on purpose (short if he can), to see what a miss costs; every one after it clean
+      const want = m.next.index === 0
+        ? (ways.find((x) => x.far < m.next.gap) ?? ways.find((x) => x.far !== m.next.gap))
+        : ways.find((x) => x.far === m.next.gap);
+      if (m.lane !== want.lane) await page.keyboard.press(m.lane < want.lane ? "ArrowRight" : "ArrowLeft");
+      else if (m.gear !== want.gear) await page.keyboard.press(m.gear < want.gear ? "ArrowUp" : "ArrowDown");
+      if (m.next.index === 1 && m.next.ahead < 70 && !shotRace) { shotRace = true; await shot(page, "6-lantern-run"); }
     }
-    await sleep(110);
+    if (m.throws.length >= 1 && m.throws[0] !== jumps[0].gap) missedOnce = true;
+    await sleep(90);
   }
-  check("a wrong gate stalls the cart and is counted", wrongOnce);
-  check("the race is won by driving through the right gates", await until(page, () => window.__mini?.debug()?.over === "won" || document.getElementById("mini").hidden, null, 8000));
+  const ran = await mini();
+  check("a jump that misses is counted, and costs him only time", missedOnce, ran ? `carried ${ran.throws.join(", ")} over gaps of ${jumps.map((j) => j.gap).join(", ")}` : "");
+  check("the race is won by landing clean jumps", await until(page, () => window.__mini?.debug()?.over === "won" || document.getElementById("mini").hidden, null, 8000));
   await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("winning the Lantern Run earns the page, and the game steps back out", (await page.isHidden("#mini")) && (await page.textContent("#pagecard-title")) === "The Lantern Run");

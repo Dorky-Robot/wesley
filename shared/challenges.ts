@@ -101,9 +101,20 @@ export interface MixingState { round: number }
  * A cart race against a Murk, played as a game of its own. Gates stand across the three lanes,
  * each carrying an answer; the right gate is a burst of speed, a wrong one a stall.
  */
-export interface RaceSpec { kind: "race"; gates: Pick[] }
+/**
+ * The Lantern Run. The track is broken by gaps; before each gap every lane has a ramp, and the three
+ * ramps are different lengths. How far the car flies is the ramp's length times the gear it is in, and
+ * he sees where that lands before he commits: a ghost of the jump is drawn ahead of him. Nothing is
+ * asked and nothing is written: he picks a ramp and a gear until the ghost lands on the far side, and
+ * finds for himself that gear 3 on a ramp of 2 carries as far as gear 2 on a ramp of 3. (The gates
+ * used to carry sums, "3 x 2 = ?", with three answers to drive through: a quiz at speed.)
+ */
+export interface RaceJump { gap: number; ramps: number[] }
+export interface RaceSpec { kind: "race"; jumps: RaceJump[] }
 export interface RaceState { won: boolean }
-export const RACE = { gates: 6, needRight: 4 };
+export const RACE = { gates: 6, needRight: 4, gears: 3 };
+/** how far a jump carries: the ramp's length, taken once for each gear */
+export const raceThrow = (jump: RaceJump, lane: number, gear: number): number => (jump.ramps[lane] ?? 0) * gear;
 
 /** Some locks are worked in the room. These are stepped into and played. */
 export const MINI_KINDS = ["race", "mixing", "echo"] as const;
@@ -569,15 +580,16 @@ export function generate(site: { kind: SiteDef["kind"]; subject: Subject }, ctx:
       return { spec: { kind: "targets", prompt: o.prompt, steps: o.steps, icons: o.icons, skill: o.skill, why: o.why, shown: scramble(rng, 4) }, state: { next: 0, done: [] } };
     }
     case "race": {
-      const gates: Pick[] = [];
-      const seen = new Set<string>();
-      for (let guard = 0; gates.length < RACE.gates && guard < 80; guard++) {
-        const p = mathPick(rng, mastery, 3);
-        if (seen.has(p.prompt)) continue;
-        seen.add(p.prompt);
-        gates.push({ ...p, prompt: mathAsk(p) });
+      // six gaps; before each, three ramps of three different lengths, and at least one way across
+      const jumps: RaceJump[] = [];
+      while (jumps.length < RACE.gates) {
+        const ramps = rng.shuffle([1, 2, 3, 4]).slice(0, 3);
+        const gap = rng.pick(ramps) * rng.int(1, RACE.gears);
+        // not the same gap twice running, and never one a single glance settles (the shortest hop there is)
+        if (gap < 2 || gap === jumps[jumps.length - 1]?.gap) continue;
+        jumps.push({ gap, ramps });
       }
-      return { spec: { kind: "race", gates }, state: { won: false } };
+      return { spec: { kind: "race", jumps }, state: { won: false } };
     }
     case "mirrors":
       return makeMirrors(rng, level(mastery, "sci.light"));
@@ -617,7 +629,7 @@ export function banner(spec: Spec, state: State): string {
     case "targets":
       return `Shoot them in order: ${spec.prompt}.`;
     case "race":
-      return "The Lantern Run: beat the Murk to the far gate. Drive through the right answers for a burst of speed.";
+      return "The Lantern Run: jump the gaps, and beat them to the far gate.";
     case "mirrors":
       return "Strike a mirror to turn it. Light leaves a mirror at the same angle it arrived.";
     case "flow": {
@@ -659,8 +671,14 @@ export function pageFor(spec: Spec, subject: Subject, rng: Rng): PageInfo {
     case "targets":
       return { title: "The Totem Range", subject, fact: `${spec.steps.join(", then ")}. ${spec.why}`, formal: /^[\d/ ,.×]+$/.test(spec.steps.join("")) ? spec.steps.join("  <  ") : spec.steps.join("  →  ") };
     case "race": {
-      const g = rng.pick(spec.gates);
-      return { title: "The Lantern Run", subject, fact: g.why, formal: `${g.prompt.replace(" = ?", "")} = ${g.options[g.correct]}` };
+      // for the Atlas: one gap that could be cleared two ways, if this run had one, else any of them
+      const j = spec.jumps.find((q) => q.ramps.filter((r) => q.gap % r === 0 && q.gap / r <= RACE.gears).length > 1) ?? rng.pick(spec.jumps);
+      const ways = j.ramps.filter((r) => j.gap % r === 0 && j.gap / r <= RACE.gears).map((r) => `gear ${j.gap / r} on a ramp of ${r}`);
+      return {
+        title: "The Lantern Run", subject,
+        fact: `A longer ramp throws the car farther, and so does a higher gear. ${ways.length > 1 ? `${ways[0]![0]!.toUpperCase()}${ways[0]!.slice(1)} lands in the same place as ${ways[1]}.` : `${ways[0]![0]!.toUpperCase()}${ways[0]!.slice(1)} carried it ${j.gap} lengths.`}`,
+        formal: ways.length > 1 ? `${j.gap / j.ramps.find((r) => j.gap % r === 0 && j.gap / r <= RACE.gears)!} × ${j.ramps.find((r) => j.gap % r === 0 && j.gap / r <= RACE.gears)} = ${j.gap}` : `${ways[0]!.replace("gear ", "").replace(" on a ramp of ", " × ")} = ${j.gap}`,
+      };
     }
     case "mirrors":
       return {

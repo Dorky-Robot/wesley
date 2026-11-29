@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Hub } from "../shared/hub";
 import { Room } from "../shared/room";
 import { newProfile, type ClientMsg, type Profile, type ServerMsg, MAX_HP } from "../shared/protocol";
-import { MIRRORS, banner, generate, ratchetPos, ratchetThrow, ratchetWay, targetPos, flowFault, flowPos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
+import { MIRRORS, banner, generate, raceThrow, ratchetPos, ratchetThrow, ratchetWay, targetPos, flowFault, flowPos, recipe, traceBeam, type Spec, type State } from "../shared/challenges";
 import { Rng } from "../shared/rng";
 import type { Pack } from "../shared/content";
 import type { SiteKind } from "../shared/world";
@@ -246,29 +246,36 @@ describe("a room", () => {
     expect(p.profile.pages[def.key]!.title).toBe(spec.echo.gift.name);
   });
 
-  it("opens the Lantern Run's lock only for a race won with enough right gates, and not from across the level", () => {
+  it("opens the Lantern Run's lock only for a race won with enough clean jumps, and not from across the level", () => {
     const { room, def } = roomWith("race");
     const p = seat(room, "wes");
-    const spec0 = generate({ kind: "race", subject: "math" }, { rng: new Rng(3), mastery: {}, pack, metEchoes: [] }).spec;
-    if (spec0.kind !== "race") throw new Error("kind");
-    expect(spec0.gates.length).toBe(6);
-    for (const g of spec0.gates) expect(g.options.length).toBe(3);
+    // every run has six gaps, each with three different ramps and a way across in some gear; nothing on it is a sum
+    for (let seed = 1; seed < 200; seed++) {
+      const made = generate({ kind: "race", subject: "math" }, { rng: new Rng(seed), mastery: {}, pack, metEchoes: [] });
+      if (made.spec.kind !== "race") throw new Error("kind");
+      expect(made.spec.jumps.length).toBe(6);
+      for (const j of made.spec.jumps) {
+        expect(new Set(j.ramps).size).toBe(3);
+        expect([0, 1, 2].some((lane) => [1, 2, 3].some((gear) => raceThrow(j, lane, gear) === j.gap)), `seed ${seed}: ${j.ramps} over ${j.gap}`).toBe(true);
+      }
+      expect(banner(made.spec, made.state)).not.toMatch(/[0-9×=?]/);
+    }
     // from the camp, far away, a result is not believed (the lock is not even awake yet)
-    p.send({ t: "mini", site: def.index, result: { answers: [0, 0, 0, 0, 0, 0], won: true } });
+    p.send({ t: "mini", site: def.index, result: { throws: [0, 0, 0, 0, 0, 0], won: true } });
     expect(p.sites.get(def.index)?.solved ?? false).toBe(false);
     p.walkTo(def.x, def.z + 6);
     const spec = p.sites.get(def.index)!.spec;
     if (spec.kind !== "race") throw new Error("kind");
-    const right = spec.gates.map((g) => g.correct);
-    const wrong = spec.gates.map((g) => (g.correct + 1) % 3);
-    p.send({ t: "mini", site: def.index, result: { answers: right, won: false } });
-    expect(p.sites.get(def.index)!.solved, "right answers but a lost race").toBe(false);
-    p.send({ t: "mini", site: def.index, result: { answers: wrong, won: true } });
-    expect(p.sites.get(def.index)!.solved, "a claim to have won with every gate wrong").toBe(false);
+    const clean = spec.jumps.map((j) => j.gap);
+    const short = spec.jumps.map((j) => j.gap - 1);
+    p.send({ t: "mini", site: def.index, result: { throws: clean, won: false } });
+    expect(p.sites.get(def.index)!.solved, "clean jumps but a lost race").toBe(false);
+    p.send({ t: "mini", site: def.index, result: { throws: short, won: true } });
+    expect(p.sites.get(def.index)!.solved, "a claim to have won with every jump short").toBe(false);
     // a straggler walks in as he crosses the line: the race he won is still won
     const foes = (room as unknown as { enemies: Array<Record<string, unknown>> }).enemies;
-    foes.push({ id: 9999, kind: "mote", x: def.x + 10, z: def.z + 10, hx: def.x + 10, hz: def.z + 10, yaw: 0, st: 0, hp: 1, camp: 0, timer: 9, target: "", vx: 0, vz: 0, deadFor: 0, homing: false });
-    p.send({ t: "mini", site: def.index, result: { answers: [...right.slice(0, 4), ...wrong.slice(4)], won: true } });
+    foes.push({ id: 9999, kind: "mote", x: def.x + 10, z: def.z + 10, hx: def.x + 10, hz: def.z + 10, yaw: 0, st: 0, hp: 1, camp: 0, timer: 9, target: "", vx: 0, vz: 0, deadFor: 0, homing: false, ramIn: 0 });
+    p.send({ t: "mini", site: def.index, result: { throws: [...clean.slice(0, 4), ...short.slice(4)], won: true } });
     expect(p.sites.get(def.index)!.solved).toBe(true);
     expect(p.profile.pages[def.key]!.title).toBe("The Lantern Run");
   });

@@ -644,13 +644,14 @@ export class Room {
     const tries = Number(r.tries) || 0;
     if (s.spec.kind === "race") {
       const spec = s.spec as RaceSpec;
-      const answers = Array.isArray(r.answers) ? r.answers.slice(0, spec.gates.length) : [];
+      // how far each of his jumps carried: a clean one is exactly as far as the gap is wide
+      const throws = Array.isArray((r as { throws?: unknown }).throws) ? ((r as { throws: unknown[] }).throws).slice(0, spec.jumps.length) : [];
       let right = 0;
-      spec.gates.forEach((g, i) => {
-        if (typeof answers[i] !== "number") return;
-        const ok = answers[i] === g.correct;
+      spec.jumps.forEach((j, i) => {
+        if (typeof throws[i] !== "number") return;
+        const ok = throws[i] === j.gap;
         if (ok) right++;
-        this.count(p, s, `gate${i}`, g.skill, ok);
+        this.count(p, s, `jump${i}`, "math.multiply", ok);
       });
       if (r.won === true && right >= RACE.needRight) this.solve(s);
     } else if (s.spec.kind === "mixing") {
