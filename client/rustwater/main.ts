@@ -15,6 +15,8 @@ const canvas = document.getElementById("view") as HTMLCanvasElement;
 const hint = document.getElementById("hint") as HTMLElement;
 const stage = new Stage(canvas);
 
+const told = new URLSearchParams(location.search).has("story"); // the chapter sent him here
+if (told) for (const id of ["again", "back"]) (document.getElementById(id) as HTMLElement).hidden = true;
 type Phase = "film" | "play" | "lift" | "done";
 let phase: Phase = "film";
 let turned = 0; // how far the small gear has been turned, in radians, counted the way he turns it
@@ -142,6 +144,8 @@ async function start(): Promise<void> {
       if (lift >= 1 && phase === "lift") {
         phase = "done";
         document.body.classList.add("done");
+        // sent here by the story, the way on is back into it; come to look by himself, he may do it again
+        if (told) (document.getElementById("on") as HTMLElement).hidden = false;
       }
     }
     for (let k = 0; k < MOTES; k++) {

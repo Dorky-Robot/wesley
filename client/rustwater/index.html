@@ -15,6 +15,8 @@
     body.ready #veil { opacity: 0; }
     #again { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 4; min-width: 48px; min-height: 48px; padding: 0 18px; border-radius: 24px; border: 1px solid rgba(255, 200, 120, .6); background: rgba(20, 14, 6, .7); color: #ffd9a0; font: 600 16px/1 ui-sans-serif, system-ui, sans-serif; opacity: 0; transition: opacity .8s; pointer-events: none; }
     body.done #again { opacity: 1; pointer-events: auto; }
+    #on { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 4; min-height: 52px; padding: 0 24px; display: inline-flex; align-items: center; border-radius: 26px; border: 1px solid rgba(255, 200, 120, .8); background: rgba(40, 24, 8, .85); color: #ffd9a0; font: 700 18px/1 ui-sans-serif, system-ui, sans-serif; text-decoration: none; }
+    [hidden] { display: none !important; }
     #hint { position: fixed; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid rgba(255, 220, 160, .9); z-index: 1; opacity: 0; pointer-events: none; }
     body.play:not(.touched) #hint { animation: pulse 1.8s ease-out infinite; }
     @keyframes pulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(9); } }
@@ -24,6 +26,7 @@
 <body>
   <canvas id="view"></canvas>
   <a id="back" href="/rustwater/yard/#workshop">← The yard</a>
+  <a id="on" href="/rustwater/yard/#workshop" hidden>Go on →</a>
   <div class="bar" id="bar-top"></div>
   <div class="bar" id="bar-bottom"></div>
   <div id="hint"></div>

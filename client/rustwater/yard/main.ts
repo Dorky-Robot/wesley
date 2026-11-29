@@ -6,6 +6,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { paintShader } from "../paint";
 import { buildBoy } from "../boy";
+import { chapterOne, type World, type Actor } from "./story";
 
 // Rustwater as it is played: paintings seen from high above, and a small boy who walks about in
 // them. (Felix, 2026-11-29, with four painted scenes seen from above: "i want to game play to look
@@ -168,7 +169,40 @@ const flat = (r: number, g: number, b: number): THREE.ShaderMaterial =>
       }`,
   });
 const { legL, legR, armL, armR } = buildBoy(boy, flat);
+// what he carries by mind: it hangs over his head and turns
+const carried = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 8, 16), flat(0.98, 0.78, 0.32));
+carried.position.set(0, 1.95, 0);
+carried.visible = false;
+boy.add(carried);
 const shadow = soft(0x1c0f22, 0.5);
+
+// ---- the others who stand in the paintings: the story puts them there, each drawn like the boy ----
+const metre = (y: number): number => (TALL * size(y)) / 1.13; // how many dots a metre is, that far up the painting
+const cast: Actor[] = [];
+const actor = (build: (g: THREE.Group) => void, where: string): Actor => {
+  const tip = new THREE.Group(), body = new THREE.Group(), shade = soft(0x1c0f22, 0.45);
+  tip.rotation.x = TILT;
+  tip.add(body);
+  build(body);
+  scene.add(tip, shade);
+  const a: Actor = { tip, body, shade, where, x: 0, y: 0, facing: Math.PI, shown: false, wide: 1 };
+  cast.push(a);
+  return a;
+};
+// things to find: a glint on the ground, breathing
+const glints: { m: THREE.Mesh; where: string; x: number; y: number; on: boolean }[] = [];
+const glint = (where: string, x: number, y: number, color: THREE.ColorRepresentation = 0xffe08a) => {
+  const m = soft(color, 0.9, true);
+  scene.add(m);
+  const g = { m, where, x, y, on: true };
+  glints.push(g);
+  return g;
+};
+const ticks: ((dt: number, t: number) => void)[] = [];
+let frozen = false; // a film or a fight is up: nothing here answers
+let riding: Actor | null = null; // the car he is driving, if he is
+const free = new URLSearchParams(location.search).has("free"); // no story: only the places, to walk about in
+document.getElementById("say")!.hidden = !free; // roaming free he is told the keys; in the story he is told what to do
 scene.add(shadow);
 
 // ---- where he may stand ----
@@ -362,7 +396,7 @@ const go = async (name: string, arrive: Dot, first = false): Promise<void> => {
 const frame = (): void => {
   const dt = Math.min(clock.getDelta(), 0.1);
   const t = clock.elapsedTime;
-  if (!touched && !goal && !busy) {
+  if (free && !touched && !goal && !busy) {
     idle -= dt;
     if (idle <= 0) {
       send(here.wander[Math.floor(Math.random() * here.wander.length)]);
@@ -377,7 +411,7 @@ const frame = (): void => {
   if (keys.has("arrowup") || keys.has("w")) my -= 1;
   if (keys.has("arrowdown") || keys.has("s")) my += 1;
   const push = Math.min(1, Math.hypot(mx, my));
-  if (push > 0.1 && !leaving && !busy) {
+  if (push > 0.1 && !leaving && !busy && !frozen) {
     want = push;
     const turn = Math.atan2(mx, -my) - facing;
     facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 12);
@@ -392,7 +426,7 @@ const frame = (): void => {
       facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 9);
     }
   }
-  pace += (want * 250 * size(at.y) - pace) * Math.min(1, dt * 7);
+  pace += (want * (riding ? 470 : 250) * size(at.y) - pace) * Math.min(1, dt * (riding ? 3 : 7)); // a car is faster, and slower to get going
   const sx = Math.sin(facing) * pace * dt, sy = -Math.cos(facing) * pace * dt * Math.sin(TILT);
   // a step onto ground is taken whole; if only part of it is ground he slides along the edge; if none, he stops
   if (standable(at.x + sx, at.y + sy)) (at.x += sx), (at.y += sy);
@@ -408,10 +442,34 @@ const frame = (): void => {
   armR.rotation.x = swing * 0.65;
   const big = (TALL * size(at.y)) / 1.13; // his height in the painting, for a boy 1.45 tall seen at this slant
   lean.scale.setScalar(big);
-  put(lean, at.x, at.y, 10);
+  put(lean, at.x, at.y, 10 + (at.y / H) * 300); // what stands lower in the painting is nearer the eye, and is drawn over what stands above
+  lean.visible = !riding;
+  carried.rotation.y += dt * 2.4;
+  if (riding) Object.assign(riding, { x: at.x, y: at.y, facing, shown: true, where: place });
+  for (const a of cast) {
+    const here_ = a.shown && a.where === place;
+    a.tip.visible = a.shade.visible = here_;
+    if (!here_) continue;
+    const m = metre(a.y);
+    a.tip.scale.setScalar(m);
+    put(a.tip, a.x, a.y, 10 + (a.y / H) * 300);
+    a.body.rotation.y = -a.facing;
+    a.shade.scale.set(m * 1.5 * a.wide, m * 0.6 * a.wide, 1);
+    a.shade.rotation.z = -0.5;
+    put(a.shade, a.x + m * 0.4, a.y + m * 0.2, 1);
+    (a.shade.material as THREE.MeshBasicMaterial).opacity = 0.45 * inSun.value;
+  }
+  for (const g of glints) {
+    g.m.visible = g.on && g.where === place;
+    const beat = 1 + 0.25 * Math.sin(t * 4 + g.x);
+    g.m.scale.set(70 * beat, 70 * beat * Math.sin(TILT), 1);
+    put(g.m, g.x, g.y, 4);
+  }
+  for (const tick of ticks) tick(dt, t);
   boy.position.y = Math.abs(Math.cos(stride)) * 0.03 * Math.min(1, pace / 150);
   boy.rotation.y = -facing;
   // his shadow lies down and to the right, away from the sun
+  shadow.visible = !riding;
   shadow.scale.set(big * 1.25, big * 0.5, 1);
   shadow.rotation.z = -0.5;
   put(shadow, at.x + big * 0.42, at.y + big * 0.2, 1);
@@ -445,7 +503,7 @@ const frame = (): void => {
   // it: the spot he arrives on does not send him straight back.
   const under = doorUnder();
   if (!under) onDoor = null;
-  else if (under !== onDoor && touched && !busy && !leaving) {
+  else if (under !== onDoor && touched && !busy && !leaving && free) { // in the story a door opens when the story says so
     onDoor = under;
     if (under.place) void go(under.place, under.arrive ?? PLACES[under.place].start);
     else if (under.page) {
@@ -477,7 +535,27 @@ requestAnimationFrame(frame);
 {
   const tag = location.hash.slice(1);
   const back = PLACES.yard.arrivals?.[tag];
-  void go(PLACES[tag] ? tag : "yard", back ?? (PLACES[tag] ?? PLACES.yard).start, true);
+  const begun = go(PLACES[tag] ? tag : "yard", back ?? (PLACES[tag] ?? PLACES.yard).start, true);
+  // the story: chapter one, unless the address asks only for the places ("?free")
+  const world: World = {
+    K, at, flat, actor, glint,
+    place: () => place,
+    go: (name, arrive) => go(name, arrive ?? PLACES[name].start),
+    busy: () => busy,
+    each: (f) => void ticks.push(f),
+    freeze: (b) => {
+      frozen = b;
+      keys.clear();
+    },
+    ride: (a) => {
+      if (riding && !a) riding.shown = false;
+      riding = a;
+    },
+    carry: (b) => void (carried.visible = b),
+    near: (x, y, r) => Math.hypot(at.x - x, (at.y - y) / Math.sin(TILT)) < r,
+    standable,
+  };
+  if (!free) void begun.then(() => { first(); return chapterOne(world); });
 }
 // for the proof, and for whoever is looking over its shoulder
 (window as unknown as { __yard: unknown }).__yard = {
