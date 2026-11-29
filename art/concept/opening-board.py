@@ -130,7 +130,7 @@ page=f'''<!doctype html>
   <div class="strip">{strip}</div>
   <p class="key"><b>■</b> film &nbsp; <b class="p">■</b> he is playing</p>
   <p class="key"><a href="/rustwater/">First look at the real thing: shot 13 into the first play, drawn by the game →</a></p>
-  <p class="key"><a href="/rustwater/woods/">The illustrated look, walkable: the road out of Rustwater →</a></p>
+  <p class="key"><a href="/rustwater/yard/">Play it: the yard at Rustwater, seen from above →</a></p>
 
   <div class="board">
 {chr(10).join(cards)}
@@ -243,7 +243,17 @@ straight or still ("it just feels softer and flowy, not straight and precise"), 
 filter comes up over the picture from time to time. A wood, a field or a road is made by the page itself from a few numbers. Blender is kept
 for things with a particular shape that must move: a person, a robot, a car, a gear.
 
-**What exists:** the road out of Rustwater, walkable, at https://wesley.felixflor.es/rustwater/woods,
+**The game is played from above, in a painting.** (Felix, 11-29, with four painted scenes seen from
+high up: "i want to game play to look like this. and we can have minigames you jump into if yo
+uwant a more zoomed in view".) A place is one painting seen from a steep angle (`art/paint/`, painted
+by Grok from a description) and a few lines that say what a painting cannot
+(`client/rustwater/yard/main.ts`): where the ground is, how big a person is at the top and bottom of
+it, where the sun is, which spots lead somewhere. The boy is the one thing the machine draws; he
+finds his own way round what is in the way. Cloud shadow, dust, a breathing lamp and the wobble of
+every line keep the painting from being a still. A spot that leads somewhere opens a nearer view:
+the workshop door opens the bench, the old highway opens the road.
+
+**What exists:** the yard, playable, at https://wesley.felixflor.es/rustwater/yard; the road out of Rustwater, walkable, at https://wesley.felixflor.es/rustwater/woods;
 and the workbench, shot 13 into the first play, at https://wesley.felixflor.es/rustwater
 (`art/bench.py`). The camera comes in, the bars slide away, and the gears turn under a finger; three
 turns of the small one lift the wrench. It is the plain version of that moment: the Quiet is not

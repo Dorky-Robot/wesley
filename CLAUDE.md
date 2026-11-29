@@ -144,6 +144,13 @@ same site; the rules above describe the game that is live, and stay in force for
   whose `xgrok check` says "up"; no names or real people in a prompt), a wall may be one painting
   hung as a backdrop, and every frame ends in the painter's pass (`client/rustwater/paint.ts`). A new
   surface is painted, never a plain colour.
+- **It is played from above, in a painting; a nearer view is a mini-game you step into.** Felix: "i
+  want to game play to look like this. and we can have minigames you jump into if yo uwant a more
+  zoomed in view". A place is one painting (`art/paint/`, 16:9, seen from a steep angle, no people in
+  it) and the few lines in `client/rustwater/yard/main.ts` that say where the ground is, how big a
+  person is, where the sun is and which spots lead somewhere. Read the ground off the painting and
+  check it with `?mask`, which draws its edge. He finds his own way (`wayTo`); a tap on a roof sends
+  him to the ground nearest it. `node scripts/yard-look.mjs <server> <folder>` saves pictures.
 - **It is an illustration, not a rendering.** Felix: "i really wnat it to look like an illustration".
   The game draws everything, with three.js; Blender only makes shapes. The look is decided in
   `client/rustwater/woods/main.ts` and is five things: foliage is brush strokes (cards that face the
