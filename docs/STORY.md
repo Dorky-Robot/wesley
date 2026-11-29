@@ -17,7 +17,8 @@ Nothing here is built. It is a proposal for Felix to accept, change or throw out
 
 Concept art and a story map for it are in `public/concept/` (painted by Grok from the prompts
 in `art/concept/prompts.tsv`; `sh art/concept/make.sh` on a box whose `xgrok check` says "up"), and
-can be read at https://wesley.felixflor.es/concept.
+can be read at https://wesley.felixflor.es/concept. The opening is storyboarded shot by shot in
+`docs/OPENING.md` (https://wesley.felixflor.es/concept/opening).
 
 ## The one line
 
