@@ -18,8 +18,9 @@ if [ "$mode" = still ]; then
   rsync -a "$host:$there/out/still-$(printf %03d "$frame").png" "$here/out/$name-$(printf %03d "$frame").png"
   echo "art/out/$name-$(printf %03d "$frame").png"
 else
-  ssh "$host" "cd $there && rm -rf out/$name && mkdir -p out/$name && /opt/homebrew/bin/blender -b -P $name.py -- anim out/$name > out/$name.log 2>&1; ls out/$name | wc -l; /opt/homebrew/bin/ffmpeg -y -loglevel error -framerate 24 -i out/$name/frame-%04d.png -c:v libx264 -pix_fmt yuv420p -crf 23 -preset slow -movflags +faststart -an out/$name.mp4; ls -l out/$name.mp4"
+  ssh "$host" "cd $there && rm -rf out/$name out/$name.mp4 && mkdir -p out/$name && /opt/homebrew/bin/blender -b -P $name.py -- anim out/$name > out/$name.log 2>&1; ls out/$name | wc -l; /opt/homebrew/bin/ffmpeg -y -loglevel error -framerate 24 -i out/$name/frame-%04d.png -c:v libx264 -pix_fmt yuv420p -crf 23 -preset slow -movflags +faststart -an out/$name.mp4; ls -l out/$name.mp4"
   mkdir -p "$here/../public/film"
+  # the last film made is cleared away there before this one is rendered, so what comes home is this run's or nothing
   rsync -a "$host:$there/out/$name.mp4" "$here/../public/film/$name.mp4"
   [ -s "$here/../public/film/$name.mp4" ] || { echo "no film came back"; exit 1; }
   echo "public/film/$name.mp4"
