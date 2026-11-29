@@ -201,29 +201,6 @@ try {
     await rw.close();
   }
 
-  // ---- Rustwater's painted road: an illustration that is walked through, drawn by this page alone ----
-  {
-    const wc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
-    const wp = await wc.newPage();
-    const faults = [];
-    wp.on("pageerror", (e) => faults.push(String(e)));
-    wp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
-    await wp.goto(`${s.url}/rustwater/woods/`);
-    const up = await until(wp, () => window.__woods && window.__woods.state().walked > 1, null, 20000);
-    check("Rustwater's painted road draws, and he walks up it by himself until someone takes hold", up && faults.length === 0, faults.join("; ").slice(0, 200));
-    if (up) {
-      const before = await wp.evaluate(() => window.__woods.state());
-      await wp.mouse.move(512, 420);
-      await wp.mouse.down();
-      await wp.mouse.move(640, 420, { steps: 5 });
-      await sleep(2500);
-      await wp.mouse.up();
-      const after = await wp.evaluate(() => window.__woods.state());
-      check("a finger held and dragged to the right walks him off to the right", after.touched && after.x - before.x > 2, `${(after.x - before.x).toFixed(1)} m to the right`);
-    }
-    await wc.close();
-  }
-
   // ---- Rustwater's yard: the game as it is played, a painting seen from above with a boy walking in it ----
   {
     const yc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
@@ -235,19 +212,59 @@ try {
     const up = await until(yp, () => window.__yard && document.body.classList.contains("ready"), null, 20000);
     check("Rustwater's yard opens: one painting, and a boy standing in it", up && faults.length === 0, faults.join("; ").slice(0, 200));
     if (up) {
-      const tap = async (x, y) => {
-        const at = await yp.evaluate(([x, y]) => window.__yard.screen(x, y), [x, y]);
-        await yp.mouse.click(at.x, at.y);
+      // he is walked with the keyboard: hold the keys that point at a spot until he is there
+      const steer = async (x, y, ms = 9000) => {
+        const want = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false };
+        for (const stop = Date.now() + ms; Date.now() < stop; ) {
+          const at = await yp.evaluate(() => window.__yard.state());
+          const dx = x - at.x, dy = y - at.y;
+          const now = { ArrowLeft: dx < -14, ArrowRight: dx > 14, ArrowUp: dy < -14, ArrowDown: dy > 14 };
+          for (const k of Object.keys(now)) if (now[k] !== want[k]) await (now[k] ? yp.keyboard.down(k) : yp.keyboard.up(k));
+          Object.assign(want, now);
+          if (!Object.values(now).some(Boolean)) return true;
+          await sleep(60);
+        }
+        for (const k of Object.keys(want)) if (want[k]) await yp.keyboard.up(k);
+        return false;
       };
-      // a tap on a roof is not ground: he goes to the ground nearest it, round whatever is in the way
-      await tap(1500, 120);
-      await sleep(3500);
+      const K = 1792 / 1400; // spots are read off a copy of the painting 1400 dots wide
+      const from = await yp.evaluate(() => window.__yard.state());
+      await yp.mouse.click(300, 300); // a tap is not a way to move him any more
+      await sleep(600);
+      const still = await yp.evaluate(() => window.__yard.state());
+      await yp.keyboard.down("ArrowRight");
+      await sleep(900);
+      await yp.keyboard.up("ArrowRight");
       const st = await yp.evaluate(() => { const s = window.__yard.state(); return { ...s, ok: window.__yard.standable(s.x, s.y) }; });
-      check("a tap sends him walking, and he stays on the ground the painting shows", st.walked > 150 && st.ok, `walked ${st.walked.toFixed(0)} dots to ${st.x.toFixed(0)}, ${st.y.toFixed(0)}`);
-      const door = (await yp.evaluate(() => window.__yard.doors))[0];
-      await tap(door.x, door.y);
+      check("the keyboard walks him: the right arrow takes him to the right, and he stays on the ground the painting shows", !still.touched && st.touched && st.x - from.x > 80 && st.ok, `${(st.x - from.x).toFixed(0)} dots to the right`);
+      // out under the old highway: another painting, seen from above like this one
+      await steer(700 * K, 470 * K);
+      await steer(560 * K, 300 * K);
+      await steer(438 * K, 150 * K, 6000);
+      const out = await until(yp, () => window.__yard.state().place === "road" && !window.__yard.state().busy, null, 8000);
+      const onRoad = await yp.evaluate(() => { const s = window.__yard.state(); return { ...s, ok: window.__yard.standable(s.x, s.y) }; });
+      check("walking under the old highway leads to the road, another painting seen from above", out && onRoad.ok, `in the ${onRoad.place}`);
+      // and back: the spot he arrives on does not send him straight back, he has to walk onto it
+      await sleep(1200);
+      const stayed = (await yp.evaluate(() => window.__yard.state())).place === "road";
+      await steer(668 * K, 762 * K, 6000);
+      const home = await until(yp, () => window.__yard.state().place === "yard" && !window.__yard.state().busy, null, 8000);
+      check("he stays on the road until he walks back down it, and then he is in the yard again", stayed && home);
+      // round the buggy to the workshop: across the yard and into the doorway
+      const door = (await yp.evaluate(() => window.__yard.doors())).find((d) => d.to === "/rustwater/");
+      await steer(700 * K, 330 * K);
+      await steer(896, 372);
+      await steer(door.x, 372);
+      await steer(door.x, door.y, 6000);
       const through = await yp.waitForURL((u) => u.pathname === "/rustwater/", { timeout: 15000 }).then(() => true, () => false);
-      check("stepping into the workshop doorway opens the nearer view, the bench", through);
+      check("walking into the workshop doorway opens the nearer view, the bench", through);
+      if (through) {
+        await yp.click("#back");
+        const back = await until(yp, () => window.__yard && window.__yard.state().place === "yard" && !window.__yard.state().busy, null, 15000);
+        await sleep(1500);
+        const outside = await yp.evaluate(() => window.__yard.state());
+        check("and its way back puts him outside that door, in the yard", back && !outside.leaving && Math.hypot(outside.x - 925 * K, outside.y - 330 * K) < 60, `at ${outside.x.toFixed(0)}, ${outside.y.toFixed(0)}`);
+      }
     }
     await yc.close();
   }

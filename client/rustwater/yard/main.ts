@@ -7,37 +7,59 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { paintShader } from "../paint";
 import { buildBoy } from "../boy";
 
-// The yard at Rustwater, as the game is played: one painting seen from high above, and a small boy
-// who walks about in it. (Felix, 2026-11-29, with four painted scenes seen from above: "i want to
-// game play to look like this. and we can have minigames you jump into if yo uwant a more zoomed in
-// view".)
+// Rustwater as it is played: paintings seen from high above, and a small boy who walks about in
+// them. (Felix, 2026-11-29, with four painted scenes seen from above: "i want to game play to look
+// like this. and we can have minigames you jump into if yo uwant a more zoomed in view". And of a
+// version that followed the boy from behind: "i dont like this version. just make it orthogonal
+// view exacept whe we go into the mini games".)
 //
 // A place is a painting (art/paint/, painted by Grok from a description) and a few lines here that
-// say what the painting cannot: where the ground is, how big a person is at the top and at the
-// bottom of it, where the sun is, and which spots lead somewhere. The boy is the only thing drawn
-// by the machine; everything else that moves (cloud shadow, dust, the lamp in the doorway, the
-// wobble of every line) is there to keep a painting from being a still.
+// say what the painting cannot: where the ground is, where the sun is, and which spots lead
+// somewhere, to another place or into a nearer view. The boy is the only thing drawn by the
+// machine; everything else that moves (cloud shadow, dust, a lamp, the wobble of every line) is
+// there to keep a painting from being a still.
 //
-// All places are measured in the painting's own dots, from its top left corner, y downward.
+// All spots are measured in the painting's own dots, from its top left corner, y downward.
 
 const W = 1792, H = 1008;
-const K = W / 1400; // the places below were read off a copy 1400 dots wide
+const K = W / 1400; // the spots below were read off a copy 1400 dots wide
 type Dot = [number, number];
 const scaled = (pts: Dot[]): Dot[] => pts.map(([x, y]) => [x * K, y * K]);
+type Door = { at: Dot; reach: number; glow: [number, number, number]; place?: string; arrive?: Dot; page?: string };
+type Place = { picture: string; ground: Dot[][]; doors: Door[]; start: Dot; wander: Dot[]; lamp?: Dot; arrivals?: Record<string, Dot> };
 
-// where there is ground to stand on: the yard itself, and the ramp up the scrap hill
-const GROUND: Dot[][] = [
-  scaled([[395, 138], [480, 128], [560, 200], [640, 252], [700, 277], [800, 258], [880, 238], [935, 212], [985, 214], [1008, 244], [990, 292], [890, 300], [892, 384], [975, 408], [1045, 404], [1040, 445], [1062, 505], [1040, 572], [1062, 640], [1160, 700], [1150, 772], [980, 762], [900, 700], [880, 642], [760, 612], [600, 622], [540, 680], [470, 760], [330, 770], [300, 700], [330, 620], [400, 540], [470, 480], [530, 350], [470, 250], [400, 190]]),
-  scaled([[392, 548], [484, 478], [252, 282], [203, 303]]), // (its foot reaches well into the yard, so there is no gap to cross)
-];
-// spots that lead somewhere: step onto one and you are taken there
-const DOORS: { at: Dot; reach: number; to: string; glow: [number, number, number] }[] = [
-  { at: [955 * K, 224 * K], reach: 34 * K, to: "/rustwater/", glow: [1.0, 0.72, 0.3] }, // the workshop: the bench, close up
-  { at: [438 * K, 146 * K], reach: 34 * K, to: "/rustwater/woods/", glow: [0.75, 1.0, 0.7] }, // under the old highway: the road out
-];
-const START: Dot = [700 * K, 470 * K];
-const TILT = THREE.MathUtils.degToRad(50); // how steeply the painting looks down on the ground
-const TALL = 92; // how tall a boy is in the middle of the painting, in its dots
+const PLACES: Record<string, Place> = {
+  // the scrapyard, where the game begins
+  yard: {
+    picture: "/rustwater/yard/yard.jpg",
+    ground: [
+      scaled([[395, 138], [480, 128], [560, 200], [640, 252], [700, 277], [800, 258], [880, 238], [935, 212], [985, 214], [1008, 244], [990, 292], [890, 300], [892, 384], [975, 408], [1045, 404], [1040, 445], [1062, 505], [1040, 572], [1062, 640], [1160, 700], [1150, 772], [980, 762], [900, 700], [880, 642], [760, 612], [600, 622], [540, 680], [470, 760], [330, 770], [300, 700], [330, 620], [400, 540], [470, 480], [530, 350], [470, 250], [400, 190]]),
+      scaled([[392, 548], [484, 478], [252, 282], [203, 303]]), // the ramp up the scrap hill (its foot reaches well into the yard, so there is no gap to cross)
+    ],
+    doors: [
+      { at: [955 * K, 224 * K], reach: 34 * K, glow: [1.0, 0.72, 0.3], page: "/rustwater/" }, // the workshop: the bench, close up
+      { at: [438 * K, 146 * K], reach: 34 * K, glow: [0.75, 1.0, 0.7], place: "road", arrive: [668 * K, 690 * K] }, // under the old highway: the road out
+    ],
+    start: [700 * K, 470 * K],
+    wander: scaled([[820, 520], [560, 420], [700, 330], [940, 470], [620, 560]]),
+    lamp: [948 * K, 190 * K],
+    arrivals: { workshop: [925 * K, 330 * K] }, // where he stands on coming back out of the bench
+  },
+  // the old highway out of town, through the autumn wood
+  road: {
+    picture: "/rustwater/yard/road.jpg",
+    ground: [
+      scaled([[628, 0], [800, 0], [802, 110], [792, 210], [803, 310], [822, 385], [835, 440], [835, 500], [852, 600], [870, 700], [882, 787], [455, 787], [450, 690], [472, 585], [500, 480], [522, 400], [556, 300], [580, 180], [602, 80]]),
+      scaled([[815, 440], [900, 418], [1005, 430], [1045, 452], [1030, 492], [900, 500], [820, 505]]), // the slab over the stream
+      scaled([[1085, 278], [1125, 292], [1085, 318], [1055, 355], [1052, 395], [1085, 418], [1150, 445], [1215, 495], [1275, 530], [1335, 565], [1325, 600], [1255, 570], [1190, 535], [1130, 485], [1060, 455], [1022, 470], [1005, 430], [1008, 350], [1040, 305]]), // the footpath to the tree
+    ],
+    doors: [{ at: [668 * K, 758 * K], reach: 34 * K, glow: [1.0, 0.82, 0.5], place: "yard", arrive: [445 * K, 215 * K] }], // back down the road into town
+    start: [668 * K, 690 * K],
+    wander: scaled([[680, 500], [700, 300], [640, 620], [930, 462], [1080, 440]]),
+  },
+};
+const TILT = THREE.MathUtils.degToRad(50); // how steeply the paintings look down on the ground
+const TALL = 92; // how tall a boy is in the middle of a painting, in its dots
 const size = (y: number): number => 0.86 + 0.3 * (y / H); // nearer the bottom is nearer the eye
 const SUN = new THREE.Vector3(-0.55, 0.55, 0.63).normalize(); // upper left, as painted
 
@@ -63,14 +85,24 @@ composer.addPass(new OutputPass());
 // a thing at painting dot (x, y) is at (x, -y) here, with what is nearer the eye given a larger z
 const put = (o: THREE.Object3D, x: number, y: number, z: number): void => void o.position.set(x, -y, z);
 
-// ---- the painting ----
-const picture = new THREE.TextureLoader().load("/rustwater/yard/yard.jpg", () => document.body.classList.add("ready"));
-picture.colorSpace = THREE.SRGBColorSpace;
-picture.anisotropy = 4;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: picture }));
+// ---- the place he is in: its painting, its ground, its doors ----
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ color: 0xffffff }));
 put(ground, W / 2, H / 2, 0);
 scene.add(ground);
-
+const pictures = new Map<string, THREE.Texture>();
+const pictureOf = (name: string): Promise<THREE.Texture> =>
+  new Promise((done, failed) => {
+    const have = pictures.get(name);
+    if (have) return done(have);
+    new THREE.TextureLoader().load(PLACES[name].picture, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      pictures.set(name, t);
+      done(t);
+    }, undefined, failed);
+  });
+let place = "yard";
+let here = PLACES[place];
 // a soft round blot, for everything here that has no edge: shadow, lamplight, cloud
 const blot = (() => {
   const c = document.createElement("canvas");
@@ -94,11 +126,12 @@ const clouds = [0, 1, 2].map((k) => {
   scene.add(m);
   return { m, x: k * 900 - 400, y: 200 + k * 300, speed: 16 + k * 5 };
 });
-// ---- the lamp in the workshop, breathing ----
+// ---- a lamp in a doorway, breathing (a place that has one says where) ----
 const lamp = soft(0xffa040, 0.35, true);
 lamp.scale.set(230 * K, 150 * K, 1);
-put(lamp, 948 * K, 190 * K, 3);
 scene.add(lamp);
+// ---- the spots that lead somewhere: a ring on the ground, breathing ----
+let rings: THREE.Mesh[] = [];
 // ---- dust and seeds on the air ----
 const MOTES = 70;
 const motes = new Float32Array(MOTES * 3), drift = new Float32Array(MOTES);
@@ -109,14 +142,6 @@ for (let k = 0; k < MOTES; k++) {
 const air = new THREE.BufferGeometry();
 air.setAttribute("position", new THREE.BufferAttribute(motes, 3));
 scene.add(new THREE.Points(air, new THREE.PointsMaterial({ map: blot, color: 0xffe2a0, size: 7, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })));
-
-// ---- the spots that lead somewhere: a ring on the ground, breathing ----
-const rings = DOORS.map((d) => {
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(...d.glow), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
-  put(m, d.at[0], d.at[1], 2);
-  scene.add(m);
-  return m;
-});
 
 // ---- the boy: stood up on the painting and leaned back to the angle the painting looks down from ----
 const lean = new THREE.Group(); // tips him toward the eye
@@ -155,13 +180,12 @@ const within = (p: Dot, poly: Dot[]): boolean => {
   }
   return inside;
 };
-const standable = (x: number, y: number): boolean => GROUND.some((g) => within([x, y], g));
+const standable = (x: number, y: number): boolean => x >= 0 && y >= 0 && x <= W && y <= H && here.ground.some((g) => within([x, y], g));
 
-// ---- finding the way: the ground laid out as squares, and the shortest run of squares between two of them ----
+// ---- finding the way, for when he wanders by himself: the ground laid out as squares ----
 const CELL = 14;
 const COLS = Math.ceil(W / CELL), ROWS = Math.ceil(H / CELL);
 const open = new Uint8Array(COLS * ROWS);
-for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) open[r * COLS + c] = standable((c + 0.5) * CELL, (r + 0.5) * CELL) ? 1 : 0;
 const clear = (a: Dot, b: Dot): boolean => {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6);
   for (let k = 1; k < n; k++) if (!standable(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n)) return false;
@@ -213,17 +237,31 @@ const wayTo = (from: Dot, to: Dot): Dot[] => {
   return way;
 };
 
-// "?mask" draws the edge of the ground over the painting, for whoever is marking out a new place
-if (new URLSearchParams(location.search).has("mask")) {
-  for (const g of GROUND) {
-    const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(g.map(([x, y]) => new THREE.Vector3(x, -y, 40))), new THREE.LineBasicMaterial({ color: 0x40ffe0 }));
-    scene.add(edge);
-  }
-}
+
+// ---- going into a place: its painting comes up, its ground is laid out, its doors are lit ----
+const edges = new THREE.Group(); // "?mask" draws the edge of the ground, for whoever is marking out a new place
+scene.add(edges);
+const lay = (name: string): void => {
+  place = name;
+  here = PLACES[name];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) open[r * COLS + c] = standable((c + 0.5) * CELL, (r + 0.5) * CELL) ? 1 : 0;
+  for (const r of rings) scene.remove(r);
+  rings = here.doors.map((d) => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(...d.glow), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
+    put(m, d.at[0], d.at[1], 2);
+    scene.add(m);
+    return m;
+  });
+  lamp.visible = !!here.lamp;
+  if (here.lamp) put(lamp, here.lamp[0], here.lamp[1], 3);
+  edges.clear();
+  if (new URLSearchParams(location.search).has("mask")) for (const g of here.ground) edges.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(g.map(([x, y]) => new THREE.Vector3(x, -y, 40))), new THREE.LineBasicMaterial({ color: 0x40ffe0 })));
+  history.replaceState(null, "", name === "yard" ? location.pathname + location.search : `${location.pathname}${location.search}#${name}`);
+};
 
 // ---- the view: the painting fills the screen, a little closer than it need be, and follows him ----
 let show = 1; // screen dots for each dot of the painting
-const eye = { x: START[0], y: START[1] };
+const eye = { x: here.start[0], y: here.start[1] };
 const resize = (): void => {
   const ratio = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2);
   const w = Math.round(innerWidth * ratio), h = Math.round(innerHeight * ratio);
@@ -237,65 +275,113 @@ const resize = (): void => {
 };
 addEventListener("resize", resize);
 resize();
-const toPainting = (cx: number, cy: number): Dot => [eye.x + (cx - innerWidth / 2) / show, eye.y + (cy - innerHeight / 2) / show];
 
-// ---- his hands on it: tap or hold where he should go ----
-const at = { x: START[0], y: START[1] };
-let goal: Dot | null = null; // the next corner he is walking to
+// ---- his hands on it: the keyboard walks him (Felix, 2026-11-29: "love it. just make the movement
+// with the keyboard instead though"). Arrow keys or W A S D; up is up the picture. A tap no longer
+// sends him anywhere. A screen with no keyboard gets a thumb stick instead: hold anywhere and drag
+// the way he should go, which is the same push in a direction that a key is.
+const at = { x: here.start[0], y: here.start[1] };
+let goal: Dot | null = null; // the next corner he is walking to, while he wanders by himself
 let way: Dot[] = []; // and the corners after it
-let wish: Dot | null = null; // the spot he was sent to, which may not be ground
-let held = -1;
-let asked = 0;
 const send = (to: Dot): void => {
-  wish = to;
   way = wayTo([at.x, at.y], to);
   goal = way.shift() ?? null;
 };
 let touched = false;
-const aim = (e: PointerEvent): void => {
-  // a finger dragged about asks many times a second: the way is worked out afresh a few times a second at most
-  if (performance.now() - asked < 120 && e.type === "pointermove") return;
-  asked = performance.now();
-  send(toPainting(e.clientX, e.clientY));
-  if (!touched) {
-    touched = true;
-    document.body.classList.add("touched");
-  }
+const first = (): void => {
+  if (touched) return;
+  touched = true;
+  goal = null;
+  way = [];
+  document.body.classList.add("touched");
 };
-canvas.addEventListener("pointerdown", (e) => {
-  held = e.pointerId;
-  canvas.setPointerCapture(e.pointerId);
-  aim(e);
+const keys = new Set<string>();
+const WALK = ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"];
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (!WALK.includes(k)) return;
+  e.preventDefault(); // or the arrows scroll the page
+  keys.add(k);
+  first();
 });
-canvas.addEventListener("pointermove", (e) => {
-  if (e.pointerId === held) aim(e);
-});
-const letGo = (e: PointerEvent): void => {
-  if (e.pointerId === held) held = -1;
-};
-canvas.addEventListener("pointerup", letGo);
-canvas.addEventListener("pointercancel", letGo);
-// Safari keeps a touch for itself (scroll, swipe back) unless the page claims it, touch by touch
-canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
-canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+addEventListener("blur", () => keys.clear()); // a key held while the window is left would walk him for ever
+const stick = { id: -1, x: 0, y: 0, dx: 0, dy: 0 };
+if (coarse) {
+  canvas.addEventListener("pointerdown", (e) => {
+    if (stick.id !== -1) return;
+    Object.assign(stick, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+    canvas.setPointerCapture(e.pointerId);
+    first();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== stick.id) return;
+    const reach = Math.min(innerWidth, innerHeight) * 0.16;
+    stick.dx = THREE.MathUtils.clamp((e.clientX - stick.x) / reach, -1, 1);
+    stick.dy = THREE.MathUtils.clamp((e.clientY - stick.y) / reach, -1, 1);
+  });
+  const letGo = (e: PointerEvent): void => {
+    if (e.pointerId === stick.id) Object.assign(stick, { id: -1, dx: 0, dy: 0 });
+  };
+  canvas.addEventListener("pointerup", letGo);
+  canvas.addEventListener("pointercancel", letGo);
+  // Safari keeps a touch for itself (scroll, swipe back) unless the page claims it, touch by touch
+  canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+  canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+  document.getElementById("say")!.textContent = "Hold and drag to walk";
+}
 
 // ---- every frame ----
 const clock = new THREE.Clock();
 let facing = 0.6, stride = 0, pace = 0, walked = 0, leaving = "";
 let idle = 0; // until someone takes hold he wanders, so the painting is never still
-const WANDER: Dot[] = scaled([[820, 520], [560, 420], [700, 330], [940, 470], [620, 560]]);
+let busy = true; // between places, and until the first painting is up
+let onDoor: Door | null = null; // the spot he is standing on: it does not take him again until he has stepped off it
+const doorUnder = (): Door | null => here.doors.find((d) => Math.hypot(at.x - d.at[0], (at.y - d.at[1]) / Math.sin(TILT)) < d.reach * 0.8) ?? null;
+/** Into another place: the picture closes, the new painting comes up, and he is standing where that door lets out. */
+const go = async (name: string, arrive: Dot, first = false): Promise<void> => {
+  busy = true;
+  if (!first) document.body.classList.add("leaving");
+  const [picture] = await Promise.all([pictureOf(name), new Promise((r) => setTimeout(r, first ? 0 : 700))]);
+  lay(name);
+  const paper = ground.material as THREE.MeshBasicMaterial;
+  paper.map = picture;
+  paper.needsUpdate = true;
+  at.x = arrive[0];
+  at.y = arrive[1];
+  eye.x = at.x;
+  eye.y = at.y;
+  goal = null;
+  way = [];
+  pace = 0;
+  onDoor = doorUnder();
+  document.body.classList.remove("leaving");
+  document.body.classList.add("ready");
+  busy = false;
+};
 const frame = (): void => {
   const dt = Math.min(clock.getDelta(), 0.1);
   const t = clock.elapsedTime;
-  if (!touched && !goal) {
+  if (!touched && !goal && !busy) {
     idle -= dt;
     if (idle <= 0) {
-      send(WANDER[Math.floor(Math.random() * WANDER.length)]);
+      send(here.wander[Math.floor(Math.random() * here.wander.length)]);
       idle = 2.5;
     }
   }
   let want = 0;
-  if (goal && !leaving) {
+  // the push he is given: a key is a whole push, the stick as much as it is leaned
+  let mx = stick.dx, my = stick.dy;
+  if (keys.has("arrowleft") || keys.has("a")) mx -= 1;
+  if (keys.has("arrowright") || keys.has("d")) mx += 1;
+  if (keys.has("arrowup") || keys.has("w")) my -= 1;
+  if (keys.has("arrowdown") || keys.has("s")) my += 1;
+  const push = Math.min(1, Math.hypot(mx, my));
+  if (push > 0.1 && !leaving && !busy) {
+    want = push;
+    const turn = Math.atan2(mx, -my) - facing;
+    facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 12);
+  } else if (goal && !leaving) {
     // on the ground a step up the picture is a longer step than it looks: the painting looks down at a slant
     const gx = goal[0] - at.x, gy = (goal[1] - at.y) / Math.sin(TILT);
     const far = Math.hypot(gx, gy);
@@ -312,7 +398,7 @@ const frame = (): void => {
   if (standable(at.x + sx, at.y + sy)) (at.x += sx), (at.y += sy);
   else if (standable(at.x + sx, at.y)) at.x += sx;
   else if (standable(at.x, at.y + sy)) at.y += sy;
-  else if (pace > 20 && held === -1) (goal = null), (way = []);
+  else if (goal) (goal = null), (way = []);
   walked += Math.hypot(sx, sy);
   stride += (pace / (TALL * size(at.y))) * dt * 4.2;
   const swing = Math.sin(stride) * Math.min(1, pace / 150);
@@ -348,20 +434,26 @@ const frame = (): void => {
     if (motes[k * 3 + 1] > 0) motes[k * 3 + 1] = -H;
   }
   air.attributes.position.needsUpdate = true;
-  DOORS.forEach((d, k) => {
+  here.doors.forEach((d, k) => {
+    if (!rings[k]) return;
     const pulse = 1 + 0.08 * Math.sin(t * 2.4 + k);
     rings[k].scale.set(d.reach * pulse, d.reach * pulse * Math.sin(TILT), 1);
     (rings[k].material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 2.4 + k);
-    // stepping onto a spot he was sent to takes him there: the picture closes, and the nearer view opens
-    // (only if he was sent there: walking past a door on the way somewhere else does not pull him in)
-    const on = Math.hypot(at.x - d.at[0], (at.y - d.at[1]) / Math.sin(TILT)) < d.reach * 0.8;
-    const meant = wish !== null && Math.hypot(wish[0] - d.at[0], (wish[1] - d.at[1]) / Math.sin(TILT)) < d.reach * 1.6;
-    if (on && meant && touched && !leaving) {
-      leaving = d.to;
-      document.body.classList.add("leaving");
-      setTimeout(() => (location.href = d.to), 750);
-    }
   });
+  // Stepping onto a lit spot takes him through it: to another place, or into a nearer view. Only once
+  // someone is walking him (while he wanders by himself he passes them by), and only on stepping onto
+  // it: the spot he arrives on does not send him straight back.
+  const under = doorUnder();
+  if (!under) onDoor = null;
+  else if (under !== onDoor && touched && !busy && !leaving) {
+    onDoor = under;
+    if (under.place) void go(under.place, under.arrive ?? PLACES[under.place].start);
+    else if (under.page) {
+      leaving = under.page;
+      document.body.classList.add("leaving");
+      setTimeout(() => (location.href = leaving), 750);
+    }
+  }
   // the eye follows him, slowly, and never looks past the edge of the painting; it breathes a little
   const zoom = show * (1 + 0.012 * Math.sin(t * 0.35));
   const halfW = innerWidth / zoom / 2, halfH = innerHeight / zoom / 2;
@@ -380,11 +472,18 @@ const frame = (): void => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
+// He begins in the yard. A nearer view sends him back to the spot outside its door ("#workshop"), and a
+// page opened on a place's own name ("#road") begins there.
+{
+  const tag = location.hash.slice(1);
+  const back = PLACES.yard.arrivals?.[tag];
+  void go(PLACES[tag] ? tag : "yard", back ?? (PLACES[tag] ?? PLACES.yard).start, true);
+}
 // for the proof, and for whoever is looking over its shoulder
 (window as unknown as { __yard: unknown }).__yard = {
-  state: () => ({ x: at.x, y: at.y, walked, pace, touched, leaving }),
+  state: () => ({ place, x: at.x, y: at.y, walked, pace, touched, leaving, busy }),
   // where a spot in the painting is on the screen, so a test can tap it
   screen: (x: number, y: number) => ({ x: (x - eye.x) * show + innerWidth / 2, y: (y - eye.y) * show + innerHeight / 2 }),
-  doors: DOORS.map((d) => ({ x: d.at[0], y: d.at[1], to: d.to })),
+  doors: () => here.doors.map((d) => ({ x: d.at[0], y: d.at[1], to: d.place ?? d.page })),
   standable,
 };
