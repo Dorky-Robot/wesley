@@ -28,7 +28,11 @@ async function start(): Promise<void> {
     return o;
   };
   const small = find("GearSmall"), big = find("GearBig"), wrench = find("Wrench");
-  const lamp = gltf.scene.getObjectByName("LampLight")?.children[0] as THREE.PointLight | undefined;
+  // the lamp may be the thing of that name or hang under it, depending on how the scene was written out
+  let lamp: THREE.PointLight | undefined;
+  gltf.scene.getObjectByName("LampLight")?.traverse((o) => {
+    if ((o as THREE.PointLight).isPointLight) lamp = o as THREE.PointLight;
+  });
   const lampGlow = lamp?.intensity ?? 0;
   const wrenchHome = wrench.position.clone(), wrenchTurn = wrench.quaternion.clone();
   const mixer = new THREE.AnimationMixer(gltf.scene);
