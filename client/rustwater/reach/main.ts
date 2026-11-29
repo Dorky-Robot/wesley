@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildBoy } from "../boy";
 import { Drawn } from "../ink";
+import { Sumi } from "../sumi";
 
 // The Reach at its height, as a place to walk. (Felix, 2026-11-29, with the concept painting of it:
 // "lets try to construct this place as a 3d model. i like the spires and walkways and epic looking
@@ -195,11 +196,25 @@ if (turnOnly) {
   document.getElementById("say")!.textContent = coarse ? "Hold and drag to walk · hold Look to see the city" : "Arrow keys or W A S D to walk · hold Space to look";
 
   // drawn as an illustration, inked and painted; "?plain" shows the bare model, to compare
-  const drawn = new URLSearchParams(location.search).has("plain") ? null : new Drawn(renderer, scene, coarse);
+  const ask = new URLSearchParams(location.search);
+  // "?sumi": followed from behind and drawn as an ink painting on paper, a first test of the look of the game Sumiro
+  const sumi = ask.has("sumi") ? new Sumi(renderer, scene) : null;
+  const behind = new THREE.PerspectiveCamera(50, 16 / 9, 0.5, 9000);
+  let look = 0; // the way the eye behind him faces
+  if (sumi) {
+    renderer.toneMapping = THREE.NoToneMapping; // the painter chooses the colours
+    document.getElementById("look")!.hidden = true;
+    document.getElementById("say")!.textContent = coarse ? "Hold and drag to walk" : "Arrow keys or W A S D to walk";
+  }
+  const drawn = ask.has("plain") || sumi ? null : new Drawn(renderer, scene, coarse);
   const resize = (): void => {
     renderer.setSize(innerWidth, innerHeight, false);
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     drawn?.resize(size.x, size.y);
+    sumi?.resize(size.x, size.y);
+    behind.aspect = innerWidth / innerHeight;
+    behind.fov = behind.aspect < 1 ? 68 : 50;
+    behind.updateProjectionMatrix();
   };
   resizers.push(resize);
   resize();
@@ -216,7 +231,7 @@ if (turnOnly) {
       if (keys.has("arrowdown") || keys.has("s")) my += 1;
       const push = Math.min(1, Math.hypot(mx, my));
       if (push > 0.1) {
-        const turn = Math.atan2(mx, -my) - facing;
+        const turn = (sumi ? look : 0) + Math.atan2(mx, -my) - facing; // followed from behind, "up" is the way the eye faces
         facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 12);
       }
       pace += ((push > 0.1 ? push * 13 : 0) - pace) * Math.min(1, dt * 7); // he runs: the city is two kilometres across
@@ -250,6 +265,18 @@ if (turnOnly) {
       boy.rotation.y = -facing;
       shadow.position.set(at.x + 0.5, at.z + 0.06, -at.y + 0.3);
     }
+    if (sumi) {
+      // the eye follows a few steps behind and comes round slowly, and only as far as he walks away from it
+      let lag = facing - look;
+      lag = Math.atan2(Math.sin(lag), Math.cos(lag));
+      look += lag * Math.max(0, Math.cos(lag)) ** 2 * Math.min(1, dt * 1.2) * Math.min(1, pace / 4);
+      const fx = Math.sin(look), fz = -Math.cos(look);
+      behind.position.set(at.x - fx * 10, at.z + 5.4, -at.y - fz * 10);
+      behind.lookAt(at.x + fx * 14, at.z + 4.2, -at.y + fz * 14);
+      sumi.render(behind, clock.elapsedTime, look);
+      requestAnimationFrame(frame);
+      return;
+    }
     // the eye: above and to the south of him. Looking, it draws back and comes down, so the spires stand over him.
     wide += (((keys.has(" ") || looking) ? 1 : 0) - wide) * Math.min(1, dt * 2.2);
     const ease = wide * wide * (3 - 2 * wide);
@@ -278,7 +305,7 @@ if (turnOnly) {
   requestAnimationFrame(frame);
   // for the proof, and for whoever is looking over its shoulder
   (window as unknown as { __reach: unknown }).__reach = {
-    state: () => ({ pieces, draws, ready, x: at.x, y: at.y, z: at.z, walked, wide, drawn: !!drawn, onGround: plan ? groundAt(at.x, at.y) !== null : false }),
+    state: () => ({ pieces, draws, ready, x: at.x, y: at.y, z: at.z, walked, wide, drawn: !!drawn, sumi: !!sumi, onGround: plan ? groundAt(at.x, at.y) !== null : false }),
     put: (x: number, y: number) => {
       const g = groundAt(x, y);
       if (g !== null) Object.assign(at, { x, y, z: g });
