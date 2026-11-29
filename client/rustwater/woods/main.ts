@@ -582,10 +582,12 @@ const frame = (): void => {
   lit.value += (sunAt(at.x, at.z) - lit.value) * Math.min(1, dt * 8);
   shadow.position.set(at.x - SUN.x * 0.9, 0.03, at.z - SUN.z * 0.9);
   (shadow.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.4 * lit.value;
-  // the camera stays behind him and comes round slowly, like someone following a few steps back
+  // The camera stays behind him and comes round slowly, like someone following a few steps back, but
+  // only as far as he is walking away from it. Walking across the picture does not turn it: if it did,
+  // "right" would keep moving and he would walk in a circle (the proof caught exactly that).
   let lag = heading - look;
   lag = Math.atan2(Math.sin(lag), Math.cos(lag));
-  look += lag * Math.min(1, dt * 1.3);
+  look += lag * Math.max(0, Math.cos(lag)) ** 2 * Math.min(1, dt * 1.1) * Math.min(1, pace);
   const back = camera.aspect < 1 ? 6.4 : 5.0;
   camera.position.set(at.x - Math.sin(look) * back, 1.95, at.z + Math.cos(look) * back);
   camera.lookAt(at.x + Math.sin(look) * 3, 1.25, at.z - Math.cos(look) * 3);
