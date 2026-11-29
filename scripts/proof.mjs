@@ -349,6 +349,27 @@ try {
     await dc.close();
   }
 
+  // ---- the Reach at its height, built in Blender as a model: it loads, and can be turned in the hand ----
+  {
+    const rc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const rp = await rc.newPage();
+    const faults = [];
+    rp.on("pageerror", (e) => faults.push(String(e)));
+    rp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
+    await rp.goto(`${s.url}/rustwater/reach/`);
+    const up = await until(rp, () => window.__reach && window.__reach.state().ready, null, 30000);
+    const st = up ? await rp.evaluate(() => window.__reach.state()) : null;
+    if (up) {
+      await rp.mouse.move(500, 300);
+      await rp.mouse.down();
+      await rp.mouse.move(380, 280, { steps: 6 });
+      await rp.mouse.up();
+    }
+    const held = up ? await rp.evaluate(() => window.__reach.state()) : null;
+    check("the model of the Reach loads, turns by itself, and stops turning when someone takes hold of it", up && faults.length === 0 && st.meshes > 500 && st.turning && !held.turning, up ? `${st.meshes} pieces` : faults.join("; ").slice(0, 200));
+    await rc.close();
+  }
+
   // ---- the story has voices, made ahead of time ----
   const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
   const key = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0") + text.length.toString(16); };

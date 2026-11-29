@@ -160,6 +160,14 @@ same site; the rules above describe the game that is live, and stay in force for
   the file ahead of time and nothing is made up while he plays. `?restart`, `?step=N` and `?free`
   are for whoever is working on it; `node scripts/chapter-look.mjs <server> <folder>` opens every
   step and saves a picture.
+- **A big place can be built in Blender from numbers** (`art/reach.py`: the Reach at its height, made
+  when Felix said of its painting "lets try to construct this place as a 3d model ... lets see if we
+  can pull it off with blender"). A few kinds of building are made once and stood hundreds of times;
+  rock, walkways and floating beams are made from a plan of where the plateaus stand.
+  `sh art/render.sh still reach <1|2|3>` renders a view on mac2024 with the path tracer (about a
+  minute and a half), `sh art/render.sh model reach` writes the model to `public/rustwater/reach/`,
+  and `/rustwater/reach` turns it in a browser. Weathering made inside Blender's renderer does not
+  come across to the browser: there every surface is its plain colour.
 - **A place may also be drawn by the page, with no painting** (`client/rustwater/drawn/main.ts`,
   made when Felix asked "is there any way to not use generated images but render this
   programatically?"). Foliage is brush strokes, the light is painted once from above into one
