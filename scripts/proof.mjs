@@ -376,7 +376,7 @@ try {
       await rp.keyboard.up("ArrowUp");
     }
     const to = in_ ? await rp.evaluate(() => window.__reach.state()) : null;
-    check("he stands in the city and the keys walk him through it, on its ground", in_ && faults.length === 0 && from.onGround && to.onGround && to.y - from.y > 5, in_ ? `${(to.y - from.y).toFixed(0)} m north` : faults.join("; ").slice(0, 200));
+    check("he stands in the city, drawn in ink and paint, and the keys walk him through it on its ground", in_ && faults.length === 0 && from.drawn && from.onGround && to.onGround && to.y - from.y > 5, in_ ? `${(to.y - from.y).toFixed(0)} m north` : faults.join("; ").slice(0, 200));
     if (in_) {
       await rp.keyboard.down(" ");
       await sleep(2200);

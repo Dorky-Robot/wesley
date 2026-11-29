@@ -172,7 +172,10 @@ same site; the rules above describe the game that is live, and stay in force for
   over him; `?turn` is the model alone. Each kind of building is one shape drawn many times, which
   is what keeps 4,600 pieces at 60 frames a second. Weathering made inside Blender's renderer does
   not come across to the browser: there every surface is its plain colour.
-  `node scripts/reach-look.mjs <server> <folder>` saves pictures.
+  The walked city is drawn as an illustration (`client/rustwater/ink.ts`): a line of ink wherever
+  the distance to the eye breaks or bends, then the painter's pass; `?plain` shows the bare model.
+  Blender can ink its own pictures too: views 11, 12 and 13 are views 1, 2 and 3 with Freestyle
+  lines (about five minutes each). `node scripts/reach-look.mjs <server> <folder>` saves pictures.
 - **A place may also be drawn by the page, with no painting** (`client/rustwater/drawn/main.ts`,
   made when Felix asked "is there any way to not use generated images but render this
   programatically?"). Foliage is brush strokes, the light is painted once from above into one

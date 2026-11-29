@@ -24,6 +24,13 @@ try {
   await pg.screenshot({ path: `${out}/walk-3-look.png` });
   console.log("looking: frame", (await frameMs()).toFixed(1), "ms");
   await pg.keyboard.up(" ");
+  // the bare model, to set beside the drawn one
+  await pg.goto(base + "/rustwater/reach/?plain");
+  await pg.waitForFunction(() => window.__reach && window.__reach.state().ready, null, { timeout: 40000 });
+  await sleep(1200);
+  await pg.screenshot({ path: `${out}/walk-plain.png` });
+  await pg.goto(base + "/rustwater/reach/");
+  await pg.waitForFunction(() => window.__reach && window.__reach.state().ready, null, { timeout: 40000 });
   const s = await pg.evaluate(() => window.__reach.state());
   console.log(JSON.stringify({ ...s, x: Math.round(s.x), y: Math.round(s.y), z: +s.z.toFixed(1), walked: Math.round(s.walked) }), "errors", JSON.stringify(errs).slice(0, 400));
 } finally {
