@@ -57,7 +57,7 @@ export class LessonHost {
     this.t = 0;
     this.won = 0;
     $("lesson").hidden = false;
-    $("lesson-title").textContent = lesson.title;
+    $("lesson-title").textContent = `A page of the Atlas  ·  ${lesson.title}`;
     this.say();
     (window as unknown as { __lesson: unknown }).__lesson = { debug: () => ({ kind, step: this.step, turn: this.step >= lesson.lines.length, won: this.won > 0, hint: this.scene?.hint() ?? null }) };
   }

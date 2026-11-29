@@ -57,6 +57,8 @@ export class Game {
   private lessonSeen = "";
   private sharer = new Sharer();
   private followWho = "";
+  /** the cut scene running in the world itself, if one is */
+  private cine: { t: number; x: number; z: number; y: number; hex: number; waves: number; told: boolean; done: () => void } | null = null;
   private sleepers: { site: SitePlace; foes: Foe[] } | null = null;
   private level: Level | null = null;
   private keeper: EchoModel | null = null;
@@ -112,7 +114,8 @@ export class Game {
     };
     this.mini = new MiniHost(audio);
     this.lessons = new LessonHost(audio, story.keeper);
-    input.onKey = (k) => this.lessons.key(k) || this.mini.key(k, true) || hud.key(k);
+    input.onKey = (k) => this.cineKey(k) || this.lessons.key(k) || this.mini.key(k, true) || hud.key(k);
+    document.getElementById("cine-next")!.onclick = () => this.endCine();
   }
 
   start(): void {
@@ -286,6 +289,8 @@ export class Game {
         if (m.why === "fainted") this.hud.say("You fainted. The village fire brought you back.", false);
         return;
       case "hurt": {
+        // a cut scene gives way to a fight too, and what it was leading to comes straight up
+        if (this.cine) this.endCine(true);
         // A lesson gives way to a fight: it closes, the page it was holding comes up, and because he
         // did not get to finish it, it is told again the next time that kind of lock opens.
         if (this.lessons.active) {
@@ -359,6 +364,7 @@ export class Game {
         const nth = counts ? this.pagesHere() + (this.profile?.pages[m.key] ? 0 : 1) : 0;
         const written = nth && this.world ? beatFor(story, this.world.realm, nth) : null;
         const beat = written ? this.tell(written) : null;
+        let toldInScene = false;
         const show = () => {
           this.audio.play("page");
           const left = this.world ? this.world.pagesToLeave - Math.max(nth, this.pagesHere()) : 0;
@@ -366,20 +372,29 @@ export class Game {
           // one adventure: a lock a friend opened elsewhere on the level is his too, and he is told so
           const more = m.near ? mine : `A friend opened this one. It is yours too.${mine ? `  ${mine}` : ""}`;
           this.hud.pageCard(m.page as PageInfo, m.first, m.coins, more, beat ? { who: story.spark, text: beat } : null);
-          if (beat) this.audio.speak(beat);
+          // said once: if the cut scene told it, the card only shows it
+          if (beat && !toldInScene) this.audio.speak(beat);
         };
         // The first time a kind of lock opens, Bento says what the idea behind it is, and gives him a
         // turn of his own; the page comes after. Once for each kind: a lecture heard twice is a chore.
         const kind = site?.def.kind ?? "";
         const lesson = story.lessons?.[kind];
         const seen = `wesley.lesson.${this.profile?.id}.${kind}`;
-        const go = () => {
+        const teach = () => {
           // the lesson is for whoever was at the lock; a friend elsewhere can watch it over their shoulder
           if (!m.first || !m.near || !lesson || !LessonHost.has(kind) || localStorage.getItem(seen)) return show();
           localStorage.setItem(seen, "1");
           this.lessonSeen = seen;
           this.audio.hush();
           this.lessons.open(kind, lesson, show);
+        };
+        // Every lock he opens himself gets its cut scene first: the Hush lets go of the room, and the
+        // story moves on a beat (Felix, 2026-11-28: "epic cut scene with each mission to push the
+        // story line"). A lock a friend opened elsewhere, or one opened again, goes straight on.
+        const go = () => {
+          if (!m.first || !m.near || !site) return teach();
+          toldInScene = !!beat;
+          this.startCine(site, (m.page as PageInfo).title, counts ? `Page ${nth} of ${this.world!.sites.length}` : story.cine.open, beat ?? this.tell(story.cine.lifts), teach);
         };
         if (this.hud.talking) this.pendingPage = go;
         else go();
@@ -767,6 +782,41 @@ export class Game {
       }]);
     };
     show();
+  }
+
+  // ---- the cut scene when a lock opens ----
+
+  private startCine(site: SitePlace, title: string, kicker: string, line: string, done: () => void): void {
+    const $ = (id: string) => document.getElementById(id)!;
+    this.cine = { t: 0, x: site.def.x, z: site.def.z, y: site.def.y, hex: SUBJECT_HEX[site.def.subject], waves: 0, told: true, done };
+    $("cine-kicker").textContent = kicker;
+    $("cine-title").textContent = title;
+    $("cine-who").textContent = story.spark;
+    $("cine-text").textContent = line;
+    $("cine").hidden = false;
+    document.body.classList.add("cine");
+    this.audio.hush();
+    this.audio.play("page");
+    this.audio.speak(line);
+  }
+
+  /** `now`: end it even if it has only just begun (a fight has started) */
+  private endCine(now = false): void {
+    const c = this.cine;
+    // otherwise not before the bars have closed and the title has been read
+    if (!c || (!now && c.t < 1.1)) return;
+    this.cine = null;
+    document.getElementById("cine")!.hidden = true;
+    document.body.classList.remove("cine");
+    this.audio.hush();
+    c.done();
+  }
+
+  /** returns true when the key was the cut scene's */
+  private cineKey(k: string): boolean {
+    if (!this.cine) return false;
+    if (k === "Enter" || k === " " || k === "e" || k === "Escape") this.endCine();
+    return true;
   }
 
   /** A line of the story as this player hears it. */
@@ -1197,7 +1247,7 @@ export class Game {
       return;
     }
     const w = this.world;
-    this.control(dt, this.hud.busy || this.mini.active || this.lessons.active);
+    this.control(dt, this.hud.busy || this.mini.active || this.lessons.active || !!this.cine);
     this.context();
 
     const k = 1 - Math.exp(-dt * 12);
@@ -1316,6 +1366,25 @@ export class Game {
       cz = this.me.z + (foe.z - this.me.z) * 0.5;
       span = Math.max(24, Math.min(40, far * 1.25 + 12));
     }
+    const cine = this.cine;
+    if (cine) {
+      // The camera leaves him and rises over the room that has just been won back; rings of its color
+      // roll out from the lock, one after another, and the mist goes with them.
+      cine.t += real;
+      const k = Math.min(1, cine.t / 2.6);
+      const ease = k * k * (3 - 2 * k);
+      cx += (cine.x - cx) * ease;
+      cz += (cine.z - cz) * ease;
+      span = span + (46 - span) * ease;
+      if (cine.waves < 4 && cine.t > 0.35 + cine.waves * 0.75) {
+        this.fx.ring(cine.x, cine.y, cine.z, cine.hex, 12 + cine.waves * 9);
+        this.fx.burst(cine.x, cine.y + 2 + cine.waves, cine.z, cine.waves % 2 ? 0xffe08a : cine.hex, 26, 9);
+        if (cine.waves === 0) this.gfx.jolt(0.8);
+        cine.waves++;
+      }
+      // it waits for him to go on, but not for ever
+      if (cine.t > 45) this.endCine(true);
+    }
     this.gfx.look(cx, this.me.y + 1, cz, span * (tall ? 1.3 : 1), real);
     if (this.level) {
       const buf = this.gfx.renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -1355,7 +1424,9 @@ export class Game {
     for (const s of this.sites) {
       const d = Math.hypot(s.def.x - this.me.x, s.def.z - this.me.z);
       // a room he has put right stays bright; the one he is working in is lit enough to think by
-      if (s.collected) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 28, k: 1 });
+      // in its cut scene the clearing grows out from the lock; afterwards it is simply there
+      const grow = cine && s.def.x === cine.x && s.def.z === cine.z ? Math.min(1, cine.t / 3) : 1;
+      if (s.collected) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 28 * grow * (2 - grow), k: 1 });
       else if (d < 24) this.gfx.clearing({ x: s.def.x, z: s.def.z, r: 25, k: 0.95 });
     }
 
@@ -1415,6 +1486,8 @@ export class Game {
       talking: this.hud.talking,
       mini: this.mini.active,
       lesson: this.lessons.active,
+      cine: !!this.cine,
+      view: this.gfx.viewHeight,
       watching: this.hud.watch.who,
       pings: pingList(),
       garage: this.world ? { x: this.world.spawn.x + GARAGE.door.x, z: this.world.spawn.z + GARAGE.door.z } : null,

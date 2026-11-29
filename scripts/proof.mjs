@@ -84,7 +84,25 @@ const shoot = async (page) => { await page.keyboard.down("k"); await sleep(420);
  * Sit through Bento's lesson the way a child would: hear each line out, then do the turn at the end by
  * tapping the picture. Returns what was on the screen along the way, or null if no lesson came up.
  */
+/** The cut scene when a lock opens: let it play a moment, then go on, as he would. Does nothing if none is playing. */
+const passCine = async (page) => {
+  // (a film that has just run clean takes a few seconds to hand over, so this waits a while for it)
+  for (let i = 0; i < 80; i++) {
+    const at = await page.evaluate(() => ({ cine: window.__wesley.debug().cine, lesson: window.__wesley.debug().lesson, card: !document.getElementById("pagecard").hidden }));
+    if (at.lesson || at.card) return false;
+    if (at.cine) {
+      await sleep(1300);
+      await page.keyboard.press("Enter");
+      await until(page, () => !window.__wesley.debug().cine, null, 3000);
+      return true;
+    }
+    await sleep(100);
+  }
+  return false;
+};
+
 const passLesson = async (page) => {
+  await passCine(page);
   if (!(await until(page, () => window.__wesley.debug().lesson, null, 4000))) return null;
   const seen = { title: await page.textContent("#lesson-title"), first: await page.textContent("#lesson-text"), held: false, stamp: "" };
   for (let i = 0; i < 6; i++) {
@@ -108,6 +126,7 @@ const passLesson = async (page) => {
 const endLesson = async (page) => { await page.click("#lesson-next"); await sleep(200); };
 
 const dismissPage = async (page) => {
+  await passCine(page);
   const ok = await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   if (ok) { await sleep(250); await page.keyboard.press("Enter"); }
   return ok;
@@ -294,10 +313,23 @@ try {
   for (let i = end; i >= 0; i = prev.get(i)) path.unshift(i);
   if (mazeDoor) check("its far door is shut until the lock is worked", mazeDoor.shut === true);
   for (const i of path) await walk(page, ...tile(i), st.index);
-  // ---- Bento's lesson: the cut scene the first time a kind of lock opens ----
+  // ---- the cut scene: the Hush lets go of the room, and the story moves on a beat ----
+  {
+    check("opening a lock starts its cut scene: two bars close in and the page is named", await until(page, () => window.__wesley.debug().cine && !document.getElementById("cine").hidden, null, 5000) && (await page.textContent("#cine-title")) === "The Number Maze" && (await page.textContent("#cine-kicker")) === "Page 1 of 8");
+    check("Ember tells the next beat of the story over it", /^Ha! The door opened/.test(await page.textContent("#cine-text")) && (await page.textContent("#cine-who")) === "Ember");
+    const before = (await dbg(page)).view;
+    await sleep(2700);
+    const pulled = (await dbg(page)).view;
+    await shot(page, "4-cut-scene");
+    check("the camera rises over the room, and the game's buttons step aside", pulled > before + 8 && (await page.evaluate(() => getComputedStyle(document.getElementById("stats")).opacity)) === "0", `${before.toFixed(0)} to ${pulled.toFixed(0)} steps tall`);
+    await page.click("#cine-next");
+    check("it ends when he goes on, and the lesson follows", await until(page, () => !window.__wesley.debug().cine && window.__wesley.debug().lesson, null, 4000));
+  }
+
+  // ---- Bento's lesson: the page of the Atlas this kind of lock was hiding ----
   {
     const l = await passLesson(page);
-    check("the first time a kind of lock opens, Bento teaches the idea behind it", !!l && l.title === story.lessons.stones.title && l.first === story.lessons.stones.lines[0], l ? l.title : "no lesson came up");
+    check("the first time a kind of lock opens, Bento teaches the idea behind it", !!l && l.title.endsWith(story.lessons.stones.title) && l.first === story.lessons.stones.lines[0], l ? l.title : "no lesson came up");
     const voiced = await Promise.all([...story.lessons.stones.lines, story.lessons.stones.turn, story.lessons.stones.done].map((t) => fetch(`${s.url}/voice/${key(t)}.mp3`).then((r) => r.status === 200)));
     check("in his own voice, made ahead of time", voiced.every(Boolean));
     check("it ends with a turn of his own, and he goes on only by doing it", !!l && l.held && l.stamp === `Mastered: ${story.lessons.stones.skill}`, l ? `"${l.stamp}"` : "");
@@ -305,10 +337,15 @@ try {
     check("the page waits behind the lesson", await page.isHidden("#pagecard"));
     await endLesson(page);
   }
+  await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("the first page, wherever it is found, tells the story's first beat", /^Ember\s*Ha! The door opened/.test(await page.textContent("#pagecard-story")));
   check("and shows how what he just did is written down", /multiples of n|one value/.test(await page.textContent("#pagecard-formal")));
-  check("finding a way across the number maze earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[st.key]);
+  {
+    const gone = await dismissPage(page);
+    const d = await dbg(page);
+    check("finding a way across the number maze earns the page", gone && !!d.profile.pages[st.key], `card dismissed ${gone}; page kept ${!!d.profile.pages[st.key]}; cine ${d.cine}; lesson ${d.lesson}; card showing ${await page.isVisible("#pagecard")}`);
+  }
 
   // ---- the two trees: a page is a point of tech, a level a point of skill ----
   {
@@ -379,6 +416,7 @@ try {
     check("the race has its lesson: multiplying is adding in a hurry", l?.stamp === `Mastered: ${story.lessons.race.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
     await endLesson(page);
   }
+  await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("winning the Lantern Run earns the page, and the game steps back out", (await page.isHidden("#mini")) && (await page.textContent("#pagecard-title")) === "The Lantern Run");
   await dismissPage(page);
@@ -428,6 +466,7 @@ try {
     check("the bridge has its lesson: speed added up is distance", l?.stamp === `Mastered: ${story.lessons.flow.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
     await endLesson(page);
   }
+  await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("a plan of speeds that adds up carries the bridge across, and then he is shown the integral", /∫/.test(await page.textContent("#pagecard-formal")), `${plan.join(" + ")} = ${flow.gap}`);
   check("the rolling bridge earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[fl.key]);
@@ -485,6 +524,7 @@ try {
     check("the mirrors have their lesson: angle in is angle out", l?.stamp === `Mastered: ${story.lessons.mirrors.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
     await endLesson(page);
   }
+  await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("turning the mirrors to the right angles lights the crystal, and names the law", /angle in = angle out/.test(await page.textContent("#pagecard-formal")));
   check("the hall of light earns the page", await dismissPage(page) && !!(await dbg(page)).profile.pages[mr.key]);
@@ -508,6 +548,7 @@ try {
     await shootTotem(order[n]);
     await until(page, ([idx, want]) => { const v = window.__wesley.debug().sites[idx].view; return v.solved || v.state.next > want; }, [tg.index, n], 3000);
   }
+  await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 6000);
   check("the fifth page wakes a Warden at the stairs instead of opening them",
     /Warden has woken/.test(await page.textContent("#pagecard-more")) && /woke up by the stairs/.test(await page.textContent("#pagecard-story")));
@@ -554,6 +595,7 @@ try {
   check("the Echo tells who they are, then lays their memory out as four pictures and an empty strip of film", told.first === told.e.intro[0]);
   check("a film run out of order jumps at the first wrong picture, drops it back, and the Echo says why", told.hinted);
   check("the pictures go back on the film first to last", told.sorted);
+  await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("helping the Echo remember earns their keepsake", (await page.textContent("#pagecard-title")) === told.e.gift.name && (await dismissPage(page)), told.e.gift.name);
 
@@ -586,6 +628,7 @@ try {
     check("the paint bench has its lesson: three colors make the rest", l?.stamp === `Mastered: ${story.lessons.mixing.skill}`, l ? `"${l.stamp}"` : "no lesson came up");
     await endLesson(page);
   }
+  await passCine(page);
   await until(page, () => !document.getElementById("pagecard").hidden, null, 8000);
   check("mixing the right paints gives the statue its colors back", (await page.textContent("#pagecard-title")) === "The Gray Statue" && (await dismissPage(page)) && !!(await dbg(page)).profile.pages[mx.key]);
 
@@ -707,7 +750,7 @@ try {
     await until(page, () => !!document.querySelector('#atlas-lessons [data-lesson="flow"]'), null, 4000);
     await page.click('#atlas-lessons [data-lesson="flow"]');
     check("a lesson he has had can be played again from the Atlas", await until(page, () => window.__wesley.debug().lesson, null, 4000));
-    check("a friend on the level is shown, small and live, what he is doing", await until(max, () => !document.getElementById("show-pill").hidden && /Wesley is in Adding Up Speed/.test(document.getElementById("show-text").textContent) && document.getElementById("show-thumb").naturalWidth > 0, null, 6000));
+    check("a friend on the level is shown, small and live, what he is doing", await until(max, () => !document.getElementById("show-pill").hidden && document.getElementById("show-text").textContent.startsWith("Wesley is in Adding Up.") && document.getElementById("show-thumb").naturalWidth > 0, null, 6000));
     await max.tap("#show-pill");
     const large = await until(max, () => !document.getElementById("watch").hidden && document.getElementById("watch-frame").naturalWidth >= 300, null, 4000);
     check("a tap opens it large, with what Bento is saying under it", large && (await max.textContent("#watch-caption")) === story.lessons.flow.lines[0], await max.textContent("#watch-title"));

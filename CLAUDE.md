@@ -58,6 +58,14 @@ Read `docs/HANDOFF.md` before changing anything. The rules that are easy to brea
   heart) are bought with levels, so with fighting. Tech (lantern, car) is bought with pages,
   so with what he works out at a lock. Nothing is handed to him by a level except a heart
   every second one; he chooses the rest. The room decides what he may learn.
+- **Every lock he opens gets its cut scene, and the story moves on in it.** Felix: "epic cut
+  scene with each mission to push the story line and explain the concepts in more general
+  ways that fits the theme and story line". Two black bars close in, the game's own camera
+  rises over the room, rings of its color roll out as the Hush lets go, and Ember tells the
+  next beat (`startCine` in `client/game/game.ts`). Then, the first time for that kind of
+  lock, the page of the Atlas it was hiding: a lesson is a page Wren wrote, it says the idea
+  in general (what else in the world works this way) and why the Hush hid it. A new lesson
+  is written that way, not as a bare fact.
 - **The first time a kind of lock opens, Bento teaches what was behind it** (`client/lesson/`,
   the words in `content/story.json` under `lessons`). Felix: "a mini lecture, but deguised as
   a video game skills he needs to master to keep moving forward". Each line has a picture

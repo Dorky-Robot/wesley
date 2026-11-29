@@ -47,6 +47,27 @@ function backdrop(g: CanvasRenderingContext2D, w: number, h: number): void {
     g.lineTo(w, y);
   }
   g.stroke();
+  // It is a page of the Atlas: a border of old paper with a line of gold inside it, and a flourish in
+  // each corner, around the picture that has come alive in the middle.
+  const m = Math.max(8, Math.min(w, h) * 0.022);
+  g.strokeStyle = "#d9c9a3";
+  g.lineWidth = m;
+  g.strokeRect(m / 2, m / 2, w - m, h - m);
+  g.strokeStyle = "rgba(60,40,15,0.55)";
+  g.lineWidth = 1;
+  g.strokeRect(m, m, w - m * 2, h - m * 2);
+  g.strokeStyle = "#c9972f";
+  g.lineWidth = 2;
+  g.strokeRect(m * 1.7, m * 1.7, w - m * 3.4, h - m * 3.4);
+  g.fillStyle = "#c9972f";
+  for (const [cx, cy] of [[m * 1.7, m * 1.7], [w - m * 1.7, m * 1.7], [m * 1.7, h - m * 1.7], [w - m * 1.7, h - m * 1.7]] as const) {
+    g.beginPath();
+    g.moveTo(cx, cy - m * 0.9);
+    g.lineTo(cx + m * 0.9, cy);
+    g.lineTo(cx, cy + m * 0.9);
+    g.lineTo(cx - m * 0.9, cy);
+    g.fill();
+  }
 }
 
 function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, color = INK, align: CanvasTextAlign = "center"): void {
