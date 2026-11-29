@@ -3,6 +3,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { paintShader } from "../paint";
 
 // The road out of Rustwater, as an illustration that can be walked through.
@@ -14,12 +15,18 @@ import { paintShader } from "../paint";
 //
 //  1. Leaves, grass and litter are brush strokes: small flat cards that face the eye, each one dab of
 //     one colour. There is no leaf smaller than a stroke.
-//  2. Colour is chosen, not computed: a thing is its light colour or its shade colour, with a soft
-//     edge between, as paint is. Shade leans to plum, light to yellow and rust.
+//  2. Colour has a soft edge: a thing has a light colour and a shade colour and melts from one to the
+//     other, as paint does. Shade leans to plum, light to yellow and rust.
 //  3. Light is painted once, from above, into one picture of the ground (where the sun falls, the long
 //     shadow of every trunk). Everything asks that picture whether it stands in sun.
 //  4. Distance is haze. Things far off go pale and warm, which is what gives a painting its depth.
 //  5. The painter's pass (../paint.ts) goes over the finished frame.
+//
+// And nothing in it is straight or still. (Felix, on reading that list: "i can be computed, it just
+// feels softer and flowy, not straight and precise. we can you diffusion filters on the camera to do
+// this softeness from time to time".) Trunks bend and swell, shadows waver, wind passes through the
+// strokes in gusts, every line is bent a little by the last pass, and a diffusion filter comes up
+// over the picture when he looks toward the sun and when he stands still.
 //
 // The wood has no edge: trees, strokes and light all repeat every TILE metres around whoever is looking.
 
@@ -39,6 +46,9 @@ scene.background = HAZE.clone().convertSRGBToLinear();
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 400);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: coarse ? 2 : 4 }));
 composer.addPass(new RenderPass(scene, camera));
+// the diffusion filter's glow: whatever is bright spreads, smoothly, into what is beside it. Its strength is set every frame.
+const glow = new UnrealBloomPass(new THREE.Vector2(4, 4), 0, 0.9, 0.74);
+composer.addPass(glow);
 const paint = new ShaderPass(new THREE.ShaderMaterial(paintShader(coarse ? 2 : 3)));
 composer.addPass(paint);
 composer.addPass(new OutputPass());
@@ -107,10 +117,12 @@ lightCanvas.width = lightCanvas.height = LIGHT;
       fall.addColorStop(0.7, "rgba(0,0,0,0.65)");
       fall.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = fall;
+      // a shadow thrown across leaves is never a ruled line: it wavers the way its trunk does
+      const sway = (k: number): number => Math.sin(k * 5.1 + t.s * 30) * wide * 1.1 * k;
       g.beginPath();
       g.moveTo(0, -wide);
-      g.lineTo(long, -wide * 2.2);
-      g.lineTo(long, wide * 2.2);
+      for (let k = 1; k <= 10; k++) g.lineTo((long * k) / 10, -wide * (1 + 1.2 * (k / 10)) + sway(k / 10));
+      for (let k = 10; k >= 1; k--) g.lineTo((long * k) / 10, wide * (1 + 1.2 * (k / 10)) + sway(k / 10));
       g.lineTo(0, wide);
       g.fill();
       g.restore();
@@ -249,7 +261,7 @@ scene.add(ground);
 
 // ---- trunks: plum, streaked with violet, with one warm edge where the sun catches them ----
 {
-  const one = new THREE.CylinderGeometry(1, 1, 1, 8, 5, true).translate(0, 0.5, 0);
+  const one = new THREE.CylinderGeometry(1, 1, 1, 10, 14, true).translate(0, 0.5, 0);
   const g = new THREE.InstancedBufferGeometry();
   g.index = one.index;
   g.setAttribute("position", one.getAttribute("position"));
@@ -264,9 +276,11 @@ scene.add(ground);
       varying vec3 vWorld; varying vec3 vN; varying float vUp; varying float vSeed; varying float vFoot;
       void main() {
         vec3 p = position;
-        p.xz *= tree.z * (1.25 - 0.5 * position.y);
+        // no trunk is straight or even: it swells and narrows as it climbs, and leans two ways at once
+        p.xz *= tree.z * (1.3 - 0.55 * position.y) * (1.0 + 0.22 * sin(position.y * 9.0 + seed * 50.0));
         p.y *= tree.w;
-        p.x += sin(position.y * 2.6 + seed * 20.0) * 0.35 * position.y;   // no trunk is straight
+        p.x += (sin(position.y * 3.1 + seed * 20.0) * 0.55 + sin(position.y * 7.0 + seed * 7.0) * 0.12) * position.y;
+        p.z += sin(position.y * 2.3 + seed * 33.0) * 0.45 * position.y;
         vec2 foot = mod(tree.xy - eye.xz + TILE * 0.5, TILE) - TILE * 0.5 + eye.xz;
         p.xz *= smoothstep(TILE * 0.5, TILE * 0.5 - 8.0, length(foot - eye.xz));   // a trunk thins away before it steps round
         vWorld = vec3(foot.x + p.x, p.y, foot.y + p.z);
@@ -347,7 +361,8 @@ for (let k = 0; k < 260; k++) dabs.push({ x: between(-NEAR / 2, NEAR / 2), y: be
         float turn = shape.z;
         if (kind == 2.0) {                     // falling: down, and side to side, and over and over
           p.y = mod(at.y - time * (0.5 + r * 0.7), 13.0);
-          p.x += sin(time * 1.1 + r * 40.0) * 0.7;
+          p.x += sin(time * 1.1 + r * 40.0) * 0.9 + sin(time * 0.37 + r * 9.0) * 0.8;
+          p.z += cos(time * 0.9 + r * 23.0) * 0.7;
           turn += time * (1.0 + r * 2.0);
         }
         p.xz = mod(p.xz - eye.xz + period * 0.5, period) - period * 0.5 + eye.xz;
@@ -359,7 +374,10 @@ for (let k = 0; k < 260; k++) dabs.push({ x: between(-NEAR / 2, NEAR / 2), y: be
         if (kind == 0.0) q.y += 0.5;           // what stands on the ground stands on its foot
         q *= shape.xy * there;
         q = vec2(q.x * cos(turn) - q.y * sin(turn), q.x * sin(turn) + q.y * cos(turn));
-        float sway = sin(time * 1.5 + r * 30.0 + p.x * 0.4) * (kind == 0.0 ? 0.05 * q.y : 0.07);
+        // wind comes through in gusts, a wave that crosses the wood, and everything leans with it as it passes
+        float gust = 0.5 + 0.5 * sin(dot(p.xz, vec2(0.11, 0.07)) - time * 0.9);
+        gust *= gust;
+        float sway = (sin(time * 1.5 + r * 30.0 + p.x * 0.4) * 0.5 + gust * 1.6) * (kind == 0.0 ? 0.11 * q.y : 0.13);
         vWorld = p + side * (q.x + sway) + up * q.y;
         // sun: the ground is asked; a crown is brighter on the sun's side of its tree and higher up
         vLit = kind == 0.0 ? sunOn(p.xz) : (kind == 1.0 ? 0.30 + 0.5 * r + 0.035 * (at.y - 6.0) : 0.9);
@@ -500,8 +518,10 @@ const resize = (): void => {
   const w = Math.round(innerWidth * ratio), h = Math.round(innerHeight * ratio);
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
+  glow.resolution.set(w, h);
   (paint.uniforms.px.value as THREE.Vector2).set(1 / w, 1 / h);
   paint.uniforms.brush.value = Math.max(1, h / 900);
+  paint.uniforms.wobble.value = 2.2;
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 62 : 46; // held upright, a phone sees a tall thin slice: widen it
   camera.updateProjectionMatrix();
@@ -515,6 +535,8 @@ const at = new THREE.Vector3(0, 0, 0);
 let heading = 0; // the way he faces, 0 being up the road
 let look = 0; // the way the camera faces, which follows him slowly
 let stride = 0, pace = 0, walked = 0;
+let softness = 0.3; // how far the diffusion filter is up, 0 to 1
+let asked: number | null = null; // set from outside to hold it at one strength
 const frame = (): void => {
   const dt = Math.min(clock.getDelta(), 0.1);
   shared.time.value += dt;
@@ -570,10 +592,20 @@ const frame = (): void => {
   shared.eye.value.copy(camera.position);
   ground.position.set(camera.position.x, 0, camera.position.z);
   scene.getObjectByName("shafts")!.position.set(Math.round(at.x / 8) * 8, 0, Math.round(at.z / 8) * 8);
+  // the diffusion filter: up when he looks into the sun, up when he stands still, down when he is busy walking
+  const intoSun = Math.max(0, -Math.sin(look) * -SUN.x + -Math.cos(look) * SUN.z) ** 2;
+  const want = asked ?? THREE.MathUtils.clamp(0.12 + 0.38 * intoSun + 0.25 * (1 - Math.min(1, pace / 2)), 0, 1);
+  softness += (want - softness) * Math.min(1, dt * 0.8);
+  paint.uniforms.soft.value = softness;
+  glow.strength = softness * 0.17; // the picture is already bright: more than this and it whites out
+  paint.uniforms.time.value = shared.time.value;
   composer.render();
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
 document.body.classList.add("ready");
 // for the proof, and for whoever is looking over its shoulder
-(window as unknown as { __woods: unknown }).__woods = { state: () => ({ x: at.x, z: at.z, walked, pace, touched, strokes: dabs.length, trees: trees.length }) };
+(window as unknown as { __woods: unknown }).__woods = {
+  state: () => ({ x: at.x, z: at.z, walked, pace, touched, soft: softness, strokes: dabs.length, trees: trees.length }),
+  soften: (v: number | null) => (asked = v),
+};

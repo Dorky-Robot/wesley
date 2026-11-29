@@ -13,6 +13,15 @@ try {
   await pg.waitForFunction(() => window.__woods, null, { timeout: 20000 });
   await sleep(3000);
   await pg.screenshot({ path: `${out}/woods-1.png` });
+  // the diffusion filter, off and then full up, at the same spot
+  await pg.evaluate(() => window.__woods.soften(0));
+  await sleep(4500);
+  await pg.screenshot({ path: `${out}/woods-soft-0.png` });
+  await pg.evaluate(() => window.__woods.soften(1));
+  await sleep(4500);
+  await pg.screenshot({ path: `${out}/woods-soft-1.png` });
+  await pg.evaluate(() => window.__woods.soften(null));
+  const start = await pg.evaluate(() => window.__woods.state());
   // take hold and walk off to the right, among the trees
   await pg.mouse.move(640, 500);
   await pg.mouse.down();
@@ -25,6 +34,7 @@ try {
   await sleep(600);
   await pg.screenshot({ path: `${out}/woods-3.png` });
   const s = await pg.evaluate(() => window.__woods.state());
+  console.log("moved", (s.x - start.x).toFixed(1), "m to the right overall");
   const ms = await pg.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => (++n < 60 ? requestAnimationFrame(f) : res((performance.now() - t0) / 60)); requestAnimationFrame(f); }));
   console.log("walked", s.walked.toFixed(1), "m; strokes", s.strokes, "trees", s.trees, "; frame", ms.toFixed(1), "ms; errors", JSON.stringify(errs).slice(0, 600));
 } finally {
