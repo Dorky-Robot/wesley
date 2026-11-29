@@ -419,6 +419,16 @@ try {
     const looking = in_ ? await rp.evaluate(() => window.__reach.state()) : null;
     if (in_) await rp.keyboard.up(" ");
     check("holding Space draws the eye back so the spires stand over him", in_ && looking.wide > 0.8);
+    // the same city followed from behind and drawn as an ink painting on paper: a first test of another look
+    await rp.goto(`${s.url}/rustwater/reach/?sumi`);
+    const inked = await until(rp, () => window.__reach && window.__reach.state().ready && window.__reach.state().sumi, null, 40000);
+    if (inked) {
+      await rp.keyboard.down("ArrowUp");
+      await sleep(1200);
+      await rp.keyboard.up("ArrowUp");
+    }
+    const far = inked ? await rp.evaluate(() => window.__reach.state().walked) : 0;
+    check("the city can also be walked from behind him, drawn as an ink painting", inked && faults.length === 0 && far > 3, `${far.toFixed(0)} m walked`);
     await rc.close();
   }
 

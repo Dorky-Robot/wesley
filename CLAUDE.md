@@ -186,6 +186,13 @@ same site; the rules above describe the game that is live, and stay in force for
   the distance to the eye breaks or bends, then the painter's pass; `?plain` shows the bare model.
   Blender can ink its own pictures too: views 11, 12 and 13 are views 1, 2 and 3 with Freestyle
   lines (about five minutes each). `node scripts/reach-look.mjs <server> <folder>` saves pictures.
+- **The vibe Felix is after is the game Sumiro** (xikhar.github.io/sumiro; 2026-11-29: "this is the
+  vibe of game im looking for"): third-person, fully 3D, drawn as an ink painting on warm paper, with
+  painted mountains in mist. Its maker's method: one generated reference video for the look, assets
+  rebuilt from screenshots of it in Blender, the character made by an image-to-3D service (Tripo),
+  concept art for each level, all placed in three.js by agents. `client/rustwater/sumi.ts` is our
+  first test of the look (`/rustwater/reach/?sumi`): pen lines where facing or distance breaks,
+  three ink washes, mist, bare paper for sky. We have no image-to-3D tool; that is the gap.
 - **A place may also be drawn by the page, with no painting** (`client/rustwater/drawn/main.ts`,
   made when Felix asked "is there any way to not use generated images but render this
   programatically?"). Foliage is brush strokes, the light is painted once from above into one
