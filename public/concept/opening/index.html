@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rustwater: the opening, shot by shot</title>
+<style>
+  :root { --ink: #f3e9d2; --soft: #b9a98a; --gold: #ffb454; --teal: #57d6c4; }
+  body { margin: 0; background: #0b0d16; color: var(--ink); font: 18px/1.5 Georgia, "Iowan Old Style", serif; }
+  main { width: min(1240px, 100%); margin: 0 auto; padding: 28px 22px 60px; box-sizing: border-box; }
+  a { color: var(--gold); }
+  h1 { font-size: 56px; letter-spacing: 0.22em; margin: 20px 0 0; color: var(--gold); text-align: center; }
+  .sub { text-align: center; color: var(--soft); letter-spacing: 0.22em; text-transform: uppercase; font: 600 14px/1.4 ui-sans-serif, system-ui, sans-serif; margin: 6px 0 22px; }
+  .line { font-size: 22px; text-align: center; margin: 0 auto 26px; max-width: 860px; }
+  .strip { display: flex; gap: 3px; height: 14px; max-width: 860px; margin: 0 auto 8px; }
+  .strip i { border-radius: 3px; background: #5a5f78; }
+  .strip i.play { background: var(--teal); }
+  .key { text-align: center; color: var(--soft); font: 600 14px/1.5 ui-sans-serif, system-ui, sans-serif; margin: 0 0 30px; }
+  .key b { color: #9aa0bd; } .key b.p { color: var(--teal); }
+  .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 26px 22px; }
+  article { background: #121528; border: 1px solid #262b47; border-radius: 12px; overflow: hidden; }
+  article.play { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+  article img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; font: 700 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; }
+  .n { background: var(--gold); color: #1a1205; border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; letter-spacing: 0; }
+  .tag { color: #9aa0bd; } .play .tag { color: var(--teal); }
+  .t { margin-left: auto; color: var(--soft); letter-spacing: 0.06em; text-transform: none; font-weight: 600; }
+  h3 { margin: 8px 14px 4px; font-size: 22px; }
+  article p { margin: 0 14px 10px; font-size: 16.5px; }
+  article p:last-child { margin-bottom: 16px; color: #d9cdb2; }
+  article p b { display: block; font: 700 11px/1.6 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
+  h2 { font: 700 15px/1.3 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: var(--gold); margin: 46px 0 10px; }
+  ul { padding-left: 1.2em; max-width: 860px; } li { margin-bottom: 8px; }
+  .note { color: var(--soft); font-size: 16px; }
+  @media (max-width: 760px) { h1 { font-size: 30px; letter-spacing: 0.16em; } .line { font-size: 19px; } .board { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="sub"><a href="../">Rustwater</a> · the opening, shot by shot</p>
+  <h1>AND THEN THEY FORGOT</h1>
+  <p class="sub">Storyboard · first pass · nothing here is built</p>
+  <p class="line">1:38 of film, and then the gears are in his hands. From there he is never taken out of the game again: he turns, lifts, walks and drives his way to the title.</p>
+  <div class="strip"><i class="film" style="flex:8" title="1"></i><i class="film" style="flex:6" title="2"></i><i class="film" style="flex:5" title="3"></i><i class="film" style="flex:7" title="4"></i><i class="film" style="flex:9" title="5"></i><i class="film" style="flex:6" title="6"></i><i class="film" style="flex:12" title="7"></i><i class="film" style="flex:9" title="8"></i><i class="film" style="flex:11" title="9"></i><i class="film" style="flex:9" title="10"></i><i class="film" style="flex:8" title="11"></i><i class="film" style="flex:8" title="12"></i><i class="play" style="flex:14" title="13"></i><i class="film" style="flex:6" title="14"></i><i class="play" style="flex:14" title="15"></i><i class="play" style="flex:14" title="16"></i><i class="play" style="flex:14" title="17"></i></div>
+  <p class="key"><b>■</b> film &nbsp; <b class="p">■</b> he is playing</p>
+
+  <div class="board">
+    <article class="film">
+      <img loading="lazy" src="../14-the-arts-of-old.jpg" alt="">
+      <header><span class="n">1</span><span class="tag">Film</span><span class="t">0:00 · 8 s</span></header>
+      <h3>The Reach, long ago</h3>
+      <p><b>We see</b>The city at its height. The camera drifts down between stone beams floating into place.</p>
+      <p><b>We hear</b>Rain, far off, before any picture. Then a man&#x27;s voice, telling a story: &quot;Once, people could lift a stone just by knowing it.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o02-the-pebble.jpg" alt="">
+      <header><span class="n">2</span><span class="tag">Film</span><span class="t">0:08 · 6 s</span></header>
+      <h3>The pebble</h3>
+      <p><b>We see</b>Close. An old hand and a child&#x27;s hand. A pebble lifts off the child&#x27;s palm.</p>
+      <p><b>We hear</b>&quot;They learned it slowly. By doing. From someone who already could.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="../22-the-old-wars.jpg" alt="">
+      <header><span class="n">3</span><span class="tag">Film</span><span class="t">0:14 · 5 s</span></header>
+      <h3>The wars</h3>
+      <p><b>We see</b>The same towers under a red sky. Beams thrown, not built with. A mother behind a wall.</p>
+      <p><b>We hear</b>&quot;They were not always kind with it.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o04-solace-is-made.jpg" alt="">
+      <header><span class="n">4</span><span class="tag">Film</span><span class="t">0:19 · 7 s</span></header>
+      <h3>Solace is made</h3>
+      <p><b>We see</b>A ring of tired parents kindle a small soft light. Their children sleep behind them.</p>
+      <p><b>We hear</b>&quot;So some tired mothers and fathers made a helper. So that no child would ever have to struggle again.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o05-the-forgetting.jpg" alt="">
+      <header><span class="n">5</span><span class="tag">Film</span><span class="t">0:26 · 9 s</span></header>
+      <h3>The forgetting</h3>
+      <p><b>We see</b>One held shot while centuries pass: windows go dark, the floating beams settle to the ground, rust runs down the white walls with the rain.</p>
+      <p><b>We hear</b>A boy&#x27;s voice: &quot;And then?&quot; The man: &quot;And then they forgot.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o06-rustwater-rain.jpg" alt="">
+      <header><span class="n">6</span><span class="tag">Film</span><span class="t">0:35 · 6 s</span></header>
+      <h3>Rustwater</h3>
+      <p><b>We see</b>The rust running down the wall becomes rusty water dripping from a pipe into a tin cup. Pull back: a salvage town in the rain, where the old highway ends. Robots asleep in the wet.</p>
+      <p><b>We hear</b>Rain on tin. A drip. No music yet.</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o07-the-bedtime-story.jpg" alt="">
+      <header><span class="n">7</span><span class="tag">Film</span><span class="t">0:41 · 12 s</span></header>
+      <h3>The bedtime story</h3>
+      <p><b>We see</b>The workshop. The boy in his hammock, his uncle on a crate: it was his voice all along. Behind them the half-built car, and in its headlamp a spark nobody notices.</p>
+      <p><b>We hear</b>&quot;Is it true?&quot; &quot;I don&#x27;t know. What do you think?&quot; &quot;I think you made it up.&quot; &quot;Then tomorrow you can help me make the car up too.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o08-it-will-not-start.jpg" alt="">
+      <header><span class="n">8</span><span class="tag">Film</span><span class="t">0:53 · 9 s</span></header>
+      <h3>It will not start</h3>
+      <p><b>We see</b>Morning. Both of them under the hood. Chalk marks on the wall: forty-one days. The engine coughs and dies.</p>
+      <p><b>We hear</b>His uncle, rubbing his eyes: &quot;Again.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o09-he-asks.jpg" alt="">
+      <header><span class="n">9</span><span class="tag">Film</span><span class="t">1:02 · 11 s</span></header>
+      <h3>He asks</h3>
+      <p><b>We see</b>Night. His uncle alone at the engine. On the wall, the small lamp every house has. He looks at the sleeping boy, then at the lamp. Light pours over the engine and it is mended in a breath.</p>
+      <p><b>We hear</b>Solace, gently: &quot;You are tired. Shall I?&quot; A long pause. &quot;...Fix it.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o10-the-morning-after.jpg" alt="">
+      <header><span class="n">10</span><span class="tag">Film</span><span class="t">1:13 · 9 s</span></header>
+      <h3>The morning after</h3>
+      <p><b>We see</b>The engine purrs. His uncle sits in the doorway with his tea, calm, smiling, sitting exactly like the old robot beside him.</p>
+      <p><b>We hear</b>&quot;How did it do it?&quot; &quot;Does it matter? It runs.&quot;</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o11-he-will-not-ask.jpg" alt="">
+      <header><span class="n">11</span><span class="tag">Film</span><span class="t">1:22 · 8 s</span></header>
+      <h3>He will not ask</h3>
+      <p><b>We see</b>He tears the mended gear out of the engine and throws it into the yard. The lamp on the wall brightens. He throws a rag over it.</p>
+      <p><b>We hear</b>Solace: &quot;Would you like me to...&quot; The rag lands. Rain.</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="o12-two-gears.jpg" alt="">
+      <header><span class="n">12</span><span class="tag">Film</span><span class="t">1:30 · 8 s</span></header>
+      <h3>Two gears</h3>
+      <p><b>We see</b>Night. He sits down at the bench with two gears from the box. The camera comes over his shoulder and keeps coming until the bench is the whole screen. The black bars slide away. There is no cut.</p>
+      <p><b>We hear</b>Rain on the window. The lamp hisses. Nothing else.</p>
+    </article>
+    <article class="play">
+      <img loading="lazy" src="o13-the-bench.jpg" alt="">
+      <header><span class="n">13</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <h3>The gears are in your hands</h3>
+      <p><b>We see</b>The first thing the player does. Turn the small gear and the big one creeps. Each has one chalk mark. No numbers and no words: the marks meet again when the small one has gone round three times. A second pair from the box behaves differently. On the third pair he chalks where he thinks the big one will stop before he turns it. When he is right, he has understood it.</p>
+      <p><b>We hear</b>The gears ticking. Nobody tells him anything.</p>
+    </article>
+    <article class="film">
+      <img loading="lazy" src="../02-first-grasp.jpg" alt="">
+      <header><span class="n">14</span><span class="tag">Film</span><span class="t">1:38 · 6 s</span></header>
+      <h3>The wrench lifts</h3>
+      <p><b>We see</b>The wrench at the end of the bench trembles, and lifts. In the headlamp of the car the spark blazes up and has eyes.</p>
+      <p><b>We hear</b>Ember, her first words: &quot;Did YOU do that?!&quot; The first music of the film, small.</p>
+    </article>
+    <article class="play">
+      <img loading="lazy" src="o14-first-lift.jpg" alt="">
+      <header><span class="n">15</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <h3>The first lift</h3>
+      <p><b>We see</b>The player&#x27;s first power. Out in the rain, lift the gear from the puddle with the Hand: hold it steady or it drops. Carry it to the engine and seat it on the right shaft, so the wheels turn the way he now knows they must. The engine starts, and this time he knows why.</p>
+      <p><b>We hear</b>Ember, the whole way: wrong guesses, loud encouragement.</p>
+    </article>
+    <article class="play">
+      <img loading="lazy" src="../23-the-rotes.jpg" alt="">
+      <header><span class="n">16</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <h3>Waking Dent</h3>
+      <p><b>We see</b>The player&#x27;s first steps: walk out into the yard and wake the old hauling robot with a boot. It climbs into the back of the car by itself, complaining. Then a moment with no button: he lays the wrench in his sleeping uncle&#x27;s lap.</p>
+      <p><b>We hear</b>Dent: &quot;It is not morning.&quot; &quot;It has been morning for forty years.&quot;</p>
+    </article>
+    <article class="play">
+      <img loading="lazy" src="o15-the-road.jpg" alt="">
+      <header><span class="n">17</span><span class="tag">Play</span><span class="t">as long as he likes</span></header>
+      <h3>The road, and the title</h3>
+      <p><b>We see</b>The player drives out through the gate. As the car passes it the camera lifts over the dead highway and the seven lands, and the title comes up: RUSTWATER. The camera settles back behind the car. He is still driving. There was no loading screen and no menu, and the first Echo is on the road ahead.</p>
+      <p><b>We hear</b>The theme, in full, for the first time.</p>
+    </article>
+  </div>
+
+  <h2>Why it is built this way</h2>
+  <ul>
+    <li><b>The first thing he does is the thing the story is about.</b> Nobody tells him how gears work. He turns them until he sees it, and the film answers by lifting the wrench. His first power is something the player earned, not something the story handed over.</li>
+    <li><b>Four firsts, one at a time, each by doing:</b> turn (the gears), lift (the Hand), walk (to Dent), drive (out of the gate). No word of instruction is on screen for any of them.</li>
+    <li><b>One unbroken handover.</b> The camera comes over his shoulder and the black bars slide away. No menu, no loading screen and no "press start" comes between the film and the game, in either direction.</li>
+    <li><b>It is not good against bad from the first minute.</b> The wars are in the bedtime story. Solace is made by parents, out of love. His uncle asks it because he is tired and loves the boy. Solace only ever offers.</li>
+    <li><b>Everything in the ending is planted here:</b> the city he will end in, the pebble, "what do you think?", the spark in the headlamp, a robot sitting the way a Lulled man sits.</li>
+    <li><b>The second time he opens the game</b> it starts where he left off; the film can be watched again from the title.</li>
+  </ul>
+
+  <p class="note">Painted by Grok from written descriptions, 2026-11-29. These fix what each shot shows and says, not how the game is drawn: faces and the car differ from picture to picture because each was painted alone. The shot list is docs/OPENING.md in the repo.</p>
+</main>
+</body>
+</html>
