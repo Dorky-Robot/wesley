@@ -33,6 +33,8 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["still", "1
 MODE = args[0]
 OUT = args[-1]
 VIEW = int(args[1]) if MODE == "still" else 1
+INK = VIEW > 10   # views 11, 12 and 13 are views 1, 2 and 3 drawn over in ink
+VIEW = VIEW - 10 if INK else VIEW
 random.seed(14)
 
 
@@ -748,7 +750,19 @@ else:
         scene.render.engine = "BLENDER_EEVEE"
     tryset(scene.view_settings, view_transform="AgX", look="AgX - Medium High Contrast")
     tryset(scene.view_settings, exposure=-0.55)
+    if INK:
+        # the picture drawn over in ink: a line round every outline and along every sharp edge, as an
+        # illustrator would put one (Felix: "i really wnat it to look like an illustration")
+        scene.render.use_freestyle = True
+        scene.render.line_thickness = 1.25
+        layer = bpy.context.view_layer
+        layer.use_freestyle = True
+        fs = layer.freestyle_settings
+        tryset(fs, crease_angle=math.radians(115))
+        lines = fs.linesets.new("ink")
+        tryset(lines, select_silhouette=True, select_border=True, select_crease=True, select_contour=False, select_external_contour=True, select_material_boundary=True)
+        tryset(lines.linestyle, color=(0.17, 0.10, 0.07), thickness=1.25, alpha=0.9)
     scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = f"{OUT}/still-{VIEW:03d}.png"
+    scene.render.filepath = f"{OUT}/still-{VIEW + (10 if INK else 0):03d}.png"
     bpy.ops.render.render(write_still=True)
     print("engine", scene.render.engine)

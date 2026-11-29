@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildBoy } from "../boy";
+import { Drawn } from "../ink";
 
 // The Reach at its height, as a place to walk. (Felix, 2026-11-29, with the concept painting of it:
 // "lets try to construct this place as a 3d model. i like the spires and walkways and epic looking
@@ -193,7 +194,13 @@ if (turnOnly) {
   lookButton.addEventListener("pointercancel", hold(false));
   document.getElementById("say")!.textContent = coarse ? "Hold and drag to walk · hold Look to see the city" : "Arrow keys or W A S D to walk · hold Space to look";
 
-  const resize = (): void => renderer.setSize(innerWidth, innerHeight, false);
+  // drawn as an illustration, inked and painted; "?plain" shows the bare model, to compare
+  const drawn = new URLSearchParams(location.search).has("plain") ? null : new Drawn(renderer, scene, coarse);
+  const resize = (): void => {
+    renderer.setSize(innerWidth, innerHeight, false);
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    drawn?.resize(size.x, size.y);
+  };
   resizers.push(resize);
   resize();
 
@@ -258,7 +265,8 @@ if (turnOnly) {
     camera.updateProjectionMatrix();
     // seen from this far off everything would be lost in the haze: close by, the haze is thinned to what lies beyond him
     haze.density = THREE.MathUtils.lerp(0.000012, 0.00011, ease);
-    renderer.render(scene, camera);
+    if (drawn) drawn.render(camera, (2 * tall) / renderer.domElement.height, clock.elapsedTime);
+    else renderer.render(scene, camera);
     requestAnimationFrame(frame);
   };
   void Promise.all([loadCity(), fetch("/rustwater/reach/plan.json").then((r) => r.json() as Promise<Plan>)]).then(([, p]) => {
@@ -270,7 +278,7 @@ if (turnOnly) {
   requestAnimationFrame(frame);
   // for the proof, and for whoever is looking over its shoulder
   (window as unknown as { __reach: unknown }).__reach = {
-    state: () => ({ pieces, draws, ready, x: at.x, y: at.y, z: at.z, walked, wide, onGround: plan ? groundAt(at.x, at.y) !== null : false }),
+    state: () => ({ pieces, draws, ready, x: at.x, y: at.y, z: at.z, walked, wide, drawn: !!drawn, onGround: plan ? groundAt(at.x, at.y) !== null : false }),
     put: (x: number, y: number) => {
       const g = groundAt(x, y);
       if (g !== null) Object.assign(at, { x, y, z: g });
