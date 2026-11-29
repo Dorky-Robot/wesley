@@ -208,7 +208,7 @@ try {
     const faults = [];
     yp.on("pageerror", (e) => faults.push(String(e)));
     yp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
-    await yp.goto(`${s.url}/rustwater/yard/`);
+    await yp.goto(`${s.url}/rustwater/yard/?free`); // only the places, with no story on top
     const up = await until(yp, () => window.__yard && document.body.classList.contains("ready"), null, 20000);
     check("Rustwater's yard opens: one painting, and a boy standing in it", up && faults.length === 0, faults.join("; ").slice(0, 200));
     if (up) {
@@ -272,6 +272,54 @@ try {
       }
     }
     await yc.close();
+  }
+
+  // ---- Rustwater, chapter one: a film, things to do in the yard, and a fight charged in the Quiet ----
+  {
+    const cc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const cp = await cc.newPage();
+    const faults = [];
+    cp.on("pageerror", (e) => faults.push(String(e)));
+    cp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
+    await cp.goto(`${s.url}/rustwater/yard/?restart`);
+    const begun = await until(cp, () => !document.getElementById("film").hidden && /lift a stone/.test(document.getElementById("film-line").textContent), null, 20000);
+    check("chapter one opens on the bedtime story: a painting, and its first line under it", begun && faults.length === 0, faults.join("; ").slice(0, 200));
+    for (let k = 0; k < 14 && !(await cp.evaluate(() => document.getElementById("film").hidden)); k++) { await cp.keyboard.press("Space"); await sleep(120); }
+    const told = await until(cp, () => /Find three parts/.test(document.getElementById("goal").textContent) && !document.getElementById("talk").hidden, null, 8000);
+    const who = await cp.evaluate(() => document.getElementById("talk-who").textContent);
+    check("when the film ends he is in the yard, told what to look for by his uncle", told && who === "Uncle" && (await cp.evaluate(() => window.__story.step())) === 1);
+    // a part lies at the top of the scrap ramp: walk onto it and it is his
+    const K = 1792 / 1400;
+    const go = async (x, y, ms = 9000) => {
+      const want = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false };
+      for (const stop = Date.now() + ms; Date.now() < stop; ) {
+        const at = await cp.evaluate(() => window.__yard.state());
+        const now = { ArrowLeft: x - at.x < -14, ArrowRight: x - at.x > 14, ArrowUp: y - at.y < -14, ArrowDown: y - at.y > 14 };
+        for (const k of Object.keys(now)) if (now[k] !== want[k]) await (now[k] ? cp.keyboard.down(k) : cp.keyboard.up(k));
+        Object.assign(want, now);
+        if (!Object.values(now).some(Boolean)) break;
+        await sleep(60);
+      }
+      for (const k of Object.keys(want)) if (want[k]) await cp.keyboard.up(k);
+    };
+    await go(500 * K, 660 * K);
+    await go(500 * K, 700 * K, 3000);
+    check("walking onto a part he was sent for picks it up, and the count goes on", await until(cp, () => /1 of 3/.test(document.getElementById("goal").textContent), null, 5000));
+    // the fight: his turn, the world stops, and the bigger pile taken each time brings the Echo down
+    await cp.goto(`${s.url}/rustwater/yard/?step=8`);
+    const up = await until(cp, () => window.__fight && !document.getElementById("fight").hidden, null, 20000);
+    let quiets = 0, most = 0;
+    for (let k = 0; up && k < 500; k++) {
+      const f = await cp.evaluate(() => { const f = window.__fight.state(); if (f.phase === "quiet") window.__fight.take(window.__fight.bigger()); return { ...f, gone: document.getElementById("fight").hidden, hand: !document.getElementById("fight-hand").hidden }; });
+      if (f.gone) break;
+      if (f.hand) { await cp.keyboard.press("Space"); quiets++; }
+      most = Math.max(most, f.got);
+      await sleep(240);
+    }
+    const won = await until(cp, () => document.getElementById("fight").hidden && window.__story.step() === 9, null, 8000);
+    check("the first Echo is beaten in the Quiet: his turn stops the world, and the bigger pile taken over and over is what he throws", up && won && most >= 5 && faults.length === 0, `${quiets} turns, ${most} stones at best in one`);
+    check("and the chapter ends on its last film", await until(cp, () => !document.getElementById("film").hidden, null, 6000));
+    await cc.close();
   }
 
   // ---- the same road with no painting in it, drawn by the page: kept beside the painted one to compare ----
