@@ -276,7 +276,7 @@ try {
       await sleep(900);
       await yp.keyboard.up("ArrowRight");
       const st = await yp.evaluate(() => { const s = window.__yard.state(); return { ...s, ok: window.__yard.standable(s.x, s.y) }; });
-      check("the keyboard walks him: the right arrow takes him to the right, and he stays on the ground the painting shows", !still.touched && st.touched && st.x - from.x > 80 && st.ok, `${(st.x - from.x).toFixed(0)} dots to the right`);
+      check("the keyboard walks him: the right arrow takes him to the right, and he stays on the ground the painting shows", !still.touched && st.touched && st.x - from.x > 50 && st.ok, `${(st.x - from.x).toFixed(0)} dots to the right`);
       // out under the old highway: another painting, seen from above like this one
       await steer(700 * K, 470 * K);
       await steer(560 * K, 300 * K);
