@@ -13,6 +13,9 @@
     body.leaving #veil { opacity: 1; transition-duration: .7s; }
     #say { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2; padding: 9px 18px; border-radius: 20px; background: rgba(30, 18, 12, .6); color: #fbeccb; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; transition: opacity 1s; pointer-events: none; }
     body.touched #say { opacity: 0; }
+    /* the way to what he is to do next, when it is off the screen */
+    #arrow { position: fixed; z-index: 2; width: 0; height: 0; border-left: 17px solid transparent; border-right: 17px solid transparent; border-bottom: 30px solid #ffe08a; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .7)); pointer-events: none; animation: nudge 1s ease-in-out infinite; }
+    @keyframes nudge { 50% { opacity: .55; } }
     /* what he is to do, and what is said to him */
     #goal { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2; padding: 10px 18px; border-radius: 22px; background: rgba(30, 18, 12, .66); color: #ffe7b0; font: 700 15px/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: .04em; max-width: 86vw; text-align: center; pointer-events: none; }
     #talk { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2; width: min(620px, 88vw); padding: 14px 20px 16px; border-radius: 16px; background: rgba(24, 14, 10, .82); color: #fbeccb; font: 20px/1.4 Georgia, serif; pointer-events: none; box-sizing: border-box; }
@@ -56,6 +59,7 @@
 <body>
   <canvas id="view"></canvas>
   <div id="say" hidden>Arrow keys or W A S D to walk</div>
+  <div id="arrow" hidden></div>
   <div id="goal" hidden></div>
   <div id="talk" hidden><b id="talk-who"></b><span id="talk-line"></span></div>
   <div id="fight" hidden>

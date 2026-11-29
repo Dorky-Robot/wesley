@@ -28,6 +28,7 @@ export type World = {
   freeze: (b: boolean) => void;
   ride: (a: Actor | null) => void;
   carry: (b: boolean) => void;
+  point: (to: [number, number] | null) => void;
   near: (x: number, y: number, r: number) => boolean;
   standable: (x: number, y: number) => boolean;
 };
@@ -147,7 +148,13 @@ export async function chapterOne(w: World): Promise<void> {
       void say("Uncle", "Morning! The car needs three parts. They are somewhere in this yard. Go and find them!", 5200);
       let found = 0;
       goal("Find three parts for the car · 0 of 3");
+      const nearestPart = (): void => {
+        // the arrow points at whichever part is nearest: he may fetch them in any order
+        const left = parts.filter((p) => p.on).sort((a, b) => Math.hypot(a.x - w.at.x, a.y - w.at.y) - Math.hypot(b.x - w.at.x, b.y - w.at.y));
+        w.point(left[0] ? [left[0].x, left[0].y] : null);
+      };
       await until(() => {
+        nearestPart();
         for (const p of parts) {
           if (p.on && w.near(p.x, p.y, 52)) {
             p.on = false;
@@ -158,7 +165,9 @@ export async function chapterOne(w: World): Promise<void> {
         }
         return found === 3;
       });
+      w.point([uncle.x, uncle.y + 52]);
       await until(() => w.near(uncle.x, uncle.y + 40, 110));
+      w.point(null);
       goal(null);
       await say("Uncle", "All three! Good eye. Let's see if she runs.");
     },
@@ -176,25 +185,30 @@ export async function chapterOne(w: World): Promise<void> {
     () => film(THE_LIFT),
     // 5. the yard again: his first power, the car, Dent, and the road
     async () => {
-      await inPlace("yard", [925 * K, 330 * K]);
+      await inPlace("yard", [942 * K, 268 * K]);
       uncle.shown = dent.shown = true;
       Object.assign(uncle, { x: 836 * K, y: 252 * K, facing: Math.PI * 1.2 }); // sitting by the door, like the robots
       const gear = w.glint("yard", 690 * K, 540 * K, 0x7fffe6);
       goal("Fetch the gear he threw into the yard");
+      w.point([gear.x, gear.y]);
       await until(() => w.near(gear.x, gear.y, 52));
       gear.on = false;
       w.carry(true);
       void say("Ember", "You're HOLDING it! With nothing! Bring it here, bring it here!", 4200);
       goal("Carry it to the car");
       const car = w.glint("yard", 880 * K, 384 * K);
+      w.point([car.x, car.y]);
       await until(() => w.near(car.x, car.y, 56));
       car.on = false;
       w.carry(false);
+      w.point(null);
       goal(null);
       await say("Wesley", "It goes here. I know why it goes here.");
       await say("Ember", "She's running! Ha! SHE'S RUNNING!");
-      goal("Wake Dent, the old hauling robot");
+      goal("Wake Dent, the orange hauling robot");
+      w.point([dent.x, dent.y + 40]);
       await until(() => w.near(dent.x, dent.y, 96));
+      w.point(null);
       goal(null);
       await say("Wesley", "Dent. Wake up.");
       wake();
@@ -203,7 +217,9 @@ export async function chapterOne(w: World): Promise<void> {
       await say("Dent", "...Then I am late.");
       following = true;
       goal("Take the old road out of town");
+      w.point([438 * K, 150 * K]);
       await until(() => w.near(438 * K, 150 * K, 46));
+      w.point(null);
       goal(null);
     },
     // 6. the title
@@ -219,7 +235,9 @@ export async function chapterOne(w: World): Promise<void> {
       w.ride(buggy);
       void say("Ember", "The road! I love the road. I think. I've never seen one.", 4600);
       goal("Drive up the old road");
+      w.point([echo.x, echo.y + 150]);
       await until(() => w.near(echo.x, echo.y, 190));
+      w.point(null);
       goal(null);
       w.freeze(true);
       await say("Dent", "Something is standing in the road.", 2600);
