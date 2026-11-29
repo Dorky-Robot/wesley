@@ -201,6 +201,29 @@ try {
     await rw.close();
   }
 
+  // ---- Rustwater's painted road: an illustration that is walked through, drawn by this page alone ----
+  {
+    const wc = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const wp = await wc.newPage();
+    const faults = [];
+    wp.on("pageerror", (e) => faults.push(String(e)));
+    wp.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
+    await wp.goto(`${s.url}/rustwater/woods/`);
+    const up = await until(wp, () => window.__woods && window.__woods.state().walked > 1, null, 20000);
+    check("Rustwater's painted road draws, and he walks up it by himself until someone takes hold", up && faults.length === 0, faults.join("; ").slice(0, 200));
+    if (up) {
+      const before = await wp.evaluate(() => window.__woods.state());
+      await wp.mouse.move(512, 420);
+      await wp.mouse.down();
+      await wp.mouse.move(640, 420, { steps: 5 });
+      await sleep(2500);
+      await wp.mouse.up();
+      const after = await wp.evaluate(() => window.__woods.state());
+      check("a finger held and dragged to the right walks him off to the right", after.touched && after.x - before.x > 2, `${(after.x - before.x).toFixed(1)} m to the right`);
+    }
+    await wc.close();
+  }
+
   // ---- the story has voices, made ahead of time ----
   const story = JSON.parse((await import("node:fs")).readFileSync("content/story.json", "utf8"));
   const key = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0") + text.length.toString(16); };
