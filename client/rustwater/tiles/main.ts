@@ -307,6 +307,7 @@ document.getElementById("look")!.addEventListener("pointerup", () => {
 
 // ---- edge detection: when the boy reaches a tile boundary, offer the challenge ----
 let lastTile = key(0, 0);
+let lastEnsured = key(0, 0);
 const checkEdge = (): void => {
   const bx = boyGroup.position.x, bz = boyGroup.position.z;
   const ci = Math.round(bx / TILE), cj = Math.round(bz / TILE);
@@ -391,9 +392,10 @@ const loop = (now: number): void => {
   checkEdge();
   updateLights();
 
-  // ensure tiles around the boy
+  // ensure tiles around the boy (only when his tile changes)
   const ci = Math.round(boyGroup.position.x / TILE), cj = Math.round(boyGroup.position.z / TILE);
-  ensureAround(ci, cj);
+  const tk = key(ci, cj);
+  if (tk !== lastEnsured) { lastEnsured = tk; ensureAround(ci, cj); }
 
   renderer.render(scene, camera);
 };
