@@ -179,8 +179,11 @@ export function buildTile(seed: number, i: number, j: number): Built {
 
   const group = new THREE.Group();
   const land = new THREE.Mesh(mergeGeometries(solid), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
-  const lit = new THREE.Mesh(mergeGeometries(glow), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  group.add(land, lit);
+  group.add(land);
+  if (glow.length) {
+    const lit = new THREE.Mesh(mergeGeometries(glow), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    group.add(lit);
+  }
   group.position.set(i * TILE, 0, j * TILE);
   for (const g of [...solid, ...glow]) g.dispose();
   return { group, kind, lights: lights.map((l) => ({ ...l, x: l.x + i * TILE, z: l.z + j * TILE })), blocks: blocks.map((b) => ({ ...b, x: b.x + i * TILE, z: b.z + j * TILE })) };
