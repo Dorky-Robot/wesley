@@ -187,7 +187,7 @@ const onGround = (x: number, z: number): boolean => {
   return Math.abs(lx) <= TILE / 2 && Math.abs(lz) <= TILE / 2;
 };
 
-// ---- the challenge: pick the bigger pile (the Quiet) ----
+// ---- challenges: four visual games, one per tile (seeded so the same tile always gets the same kind) ----
 const taskEl = document.getElementById("task")!;
 const taskSay = document.getElementById("task-say")!;
 const pileLeft = document.getElementById("pile-left") as HTMLCanvasElement;
@@ -195,14 +195,26 @@ const pileRight = document.getElementById("pile-right") as HTMLCanvasElement;
 const trayEl = document.getElementById("tray")!;
 const taskLeave = document.getElementById("task-leave")!;
 
-type Challenge = { i: number; j: number; left: number; right: number; score: number; need: number; done: boolean };
+type ChallengeKind = "pile" | "tower" | "stones" | "trail";
+const CHALLENGE_KINDS: ChallengeKind[] = ["pile", "tower", "stones", "trail"];
+const CHALLENGE_PROMPTS: Record<ChallengeKind, string> = {
+  pile: "Pick the bigger pile",
+  tower: "Pick the taller tower",
+  stones: "Pick the heavier side",
+  trail: "Pick the longer trail",
+};
+const challengeKind = (i: number, j: number): ChallengeKind => {
+  const s = (SEED ^ Math.imul(i * 374761393 + j * 668265263, 1274126177)) >>> 0;
+  return CHALLENGE_KINDS[s % CHALLENGE_KINDS.length]!;
+};
+
+type Challenge = { i: number; j: number; kind: ChallengeKind; left: number; right: number; score: number; need: number; done: boolean };
 let challenge: Challenge | null = null;
 
 const drawPile = (cvs: HTMLCanvasElement, n: number): void => {
   const ctx = cvs.getContext("2d")!;
   const w = cvs.width, h = cvs.height;
   ctx.clearRect(0, 0, w, h);
-  // draw n dots in a pleasing cluster
   let s = (Math.random() * 999 + 1) | 0;
   const rnd = (): number => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) >>> 0), (s >>> 8) / 16777216);
   const r = Math.min(w, h) * 0.12;
@@ -215,19 +227,103 @@ const drawPile = (cvs: HTMLCanvasElement, n: number): void => {
     ctx.fill();
   }
 };
+const drawTower = (cvs: HTMLCanvasElement, n: number): void => {
+  const ctx = cvs.getContext("2d")!;
+  const w = cvs.width, h = cvs.height;
+  ctx.clearRect(0, 0, w, h);
+  let s = (Math.random() * 999 + 1) | 0;
+  const rnd = (): number => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) >>> 0), (s >>> 8) / 16777216);
+  const blockH = Math.min((h * 0.75) / n, h * 0.11);
+  const baseY = h * 0.88;
+  for (let k = 0; k < n; k++) {
+    const bw = w * (0.3 + rnd() * 0.35);
+    const x = (w - bw) / 2;
+    const y = baseY - (k + 1) * blockH;
+    ctx.fillStyle = `hsl(${30 + rnd() * 50}, ${50 + rnd() * 20}%, ${40 + rnd() * 25}%)`;
+    ctx.beginPath();
+    ctx.roundRect(x, y, bw, blockH - 3, 4);
+    ctx.fill();
+  }
+};
+const drawStones = (cvs: HTMLCanvasElement, n: number): void => {
+  const ctx = cvs.getContext("2d")!;
+  const w = cvs.width, h = cvs.height;
+  ctx.clearRect(0, 0, w, h);
+  let s = (Math.random() * 999 + 1) | 0;
+  const rnd = (): number => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) >>> 0), (s >>> 8) / 16777216);
+  for (let k = 0; k < n; k++) {
+    const r = Math.min(w, h) * (0.06 + rnd() * 0.1);
+    const a = rnd() * Math.PI * 2, d = rnd() * (w / 2 - r * 2);
+    const x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `hsl(${200 + rnd() * 40}, ${35 + rnd() * 20}%, ${50 + rnd() * 20}%)`;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.15)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+};
+const drawTrail = (cvs: HTMLCanvasElement, n: number): void => {
+  const ctx = cvs.getContext("2d")!;
+  const w = cvs.width, h = cvs.height;
+  ctx.clearRect(0, 0, w, h);
+  let s = (Math.random() * 999 + 1) | 0;
+  const rnd = (): number => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) >>> 0), (s >>> 8) / 16777216);
+  const r = Math.min(w, h) * 0.045;
+  const step = r * 3.2;
+  let x = w / 2, y = h * 0.82;
+  const pts: [number, number][] = [[x, y]];
+  for (let k = 0; k < n; k++) {
+    const angle = -Math.PI / 2 + (rnd() - 0.5) * Math.PI;
+    x = Math.max(r * 3, Math.min(w - r * 3, x + Math.cos(angle) * step));
+    y = Math.max(r * 3, Math.min(h - r * 3, y + Math.sin(angle) * step));
+    pts.push([x, y]);
+  }
+  ctx.strokeStyle = `hsl(${260 + rnd() * 50}, 50%, 55%)`;
+  ctx.lineWidth = r * 0.8;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(pts[0]![0], pts[0]![1]);
+  for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k]![0], pts[k]![1]);
+  ctx.stroke();
+  for (const [px, py] of pts) {
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = `hsl(${260 + rnd() * 50}, 55%, 65%)`;
+    ctx.fill();
+  }
+};
+const DRAW: Record<ChallengeKind, (cvs: HTMLCanvasElement, n: number) => void> = { pile: drawPile, tower: drawTower, stones: drawStones, trail: drawTrail };
+const RANGES: Record<ChallengeKind, [number, number]> = { pile: [2, 9], tower: [3, 10], stones: [3, 8], trail: [4, 12] };
+
 const beginChallenge = (i: number, j: number): void => {
-  const need = 3; // get three right
-  const left = 1 + Math.floor(Math.random() * 9);
-  let right = 1 + Math.floor(Math.random() * 9);
-  while (right === left) right = 1 + Math.floor(Math.random() * 9);
-  challenge = { i, j, left, right, score: 0, need, done: false };
+  const need = 3;
+  const kind = challengeKind(i, j);
+  const [lo, hi] = RANGES[kind];
+  const left = lo + Math.floor(Math.random() * (hi - lo + 1));
+  let right = lo + Math.floor(Math.random() * (hi - lo + 1));
+  while (right === left) right = lo + Math.floor(Math.random() * (hi - lo + 1));
+  challenge = { i, j, kind, left, right, score: 0, need, done: false };
   trayEl.textContent = "";
-  taskSay.textContent = "Pick the bigger pile";
-  drawPile(pileLeft, left);
-  drawPile(pileRight, right);
+  taskSay.textContent = CHALLENGE_PROMPTS[kind];
+  DRAW[kind](pileLeft, left);
+  DRAW[kind](pileRight, right);
   taskEl.hidden = false;
   pileLeft.classList.remove("yes", "no");
   pileRight.classList.remove("yes", "no");
+};
+const nextRound = (): void => {
+  if (!challenge) return;
+  pileLeft.classList.remove("yes");
+  pileRight.classList.remove("yes");
+  const [lo, hi] = RANGES[challenge.kind];
+  challenge.left = lo + Math.floor(Math.random() * (hi - lo + 1));
+  challenge.right = lo + Math.floor(Math.random() * (hi - lo + 1));
+  while (challenge.right === challenge.left) challenge.right = lo + Math.floor(Math.random() * (hi - lo + 1));
+  DRAW[challenge.kind](pileLeft, challenge.left);
+  DRAW[challenge.kind](pileRight, challenge.right);
 };
 const pick = (which: "left" | "right"): void => {
   if (!challenge || challenge.done) return;
@@ -245,17 +341,7 @@ const pick = (which: "left" | "right"): void => {
       setTimeout(() => { taskEl.hidden = true; challenge = null; }, 600);
       return;
     }
-    // next round
-    setTimeout(() => {
-      if (!challenge) return;
-      pileLeft.classList.remove("yes");
-      pileRight.classList.remove("yes");
-      challenge.left = 1 + Math.floor(Math.random() * 9);
-      challenge.right = 1 + Math.floor(Math.random() * 9);
-      while (challenge.right === challenge.left) challenge.right = 1 + Math.floor(Math.random() * 9);
-      drawPile(pileLeft, challenge.left);
-      drawPile(pileRight, challenge.right);
-    }, 500);
+    setTimeout(nextRound, 500);
   } else {
     btn.classList.add("no");
     setTimeout(() => btn.classList.remove("no"), 400);
