@@ -13,6 +13,40 @@ const STORE = "rustwater.tiles";
 const GHOST_Y = -14;       // where an unsolved tile waits, below the world
 const RISE_SPEED = 0.012;  // how fast a tile rises into place (0 → 1 per frame, eased)
 
+// ---- occlusion fade: things between the camera and the boy go see-through ----
+const boyNdc = new THREE.Vector3();
+const boyNdcUniform = { value: boyNdc };
+
+const patchOcclusion = (mat: THREE.Material): void => {
+  if (mat instanceof THREE.MeshStandardMaterial) mat.alphaHash = true;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uBoyNdc = boyNdcUniform;
+    shader.vertexShader = shader.vertexShader.replace(
+      "void main() {",
+      "varying vec3 vOccNdc;\nvoid main() {",
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      "#include <project_vertex>\nvOccNdc = gl_Position.xyz / gl_Position.w;",
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "void main() {",
+      "uniform vec3 uBoyNdc;\nvarying vec3 vOccNdc;\nvoid main() {",
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <alphahash_fragment>",
+      `{
+        float _sd = length(vOccNdc.xy - uBoyNdc.xy);
+        float _inFront = step(vOccNdc.z, uBoyNdc.z - 0.001);
+        float _near = 1.0 - smoothstep(0.03, 0.11, _sd);
+        diffuseColor.a *= 1.0 - _inFront * _near * 0.92;
+      }
+      #include <alphahash_fragment>`,
+    );
+  };
+  mat.needsUpdate = true;
+};
+
 // ---- state ----
 type Cell = { i: number; j: number; built: Built; solved: boolean; rising: number };
 const cells = new Map<string, Cell>();
@@ -134,6 +168,7 @@ const ensure = (i: number, j: number): Cell => {
   }
   // shadows only on solved tiles
   built.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = solved; o.receiveShadow = solved; } });
+  if (solved) built.group.traverse((o) => { if (o instanceof THREE.Mesh) patchOcclusion(o.material as THREE.Material); });
   scene.add(built.group);
   c = { i, j, built, solved, rising: solved ? 1 : 0 };
   cells.set(k, c);
@@ -356,7 +391,6 @@ const solveTile = (i: number, j: number): void => {
   if (c.solved) return;
   c.solved = true;
   c.rising = 0;
-  // make it opaque
   c.built.group.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.Material;
@@ -366,6 +400,7 @@ const solveTile = (i: number, j: number): void => {
       }
       o.castShadow = true;
       o.receiveShadow = true;
+      patchOcclusion(m);
     }
   });
   save();
@@ -477,6 +512,9 @@ const loop = (now: number): void => {
 
   checkEdge();
   updateLights();
+
+  // update the boy's screen-space position so occluding geometry fades
+  boyNdc.set(boyGroup.position.x, 1.0, boyGroup.position.z).project(camera);
 
   // ensure tiles around the boy (only when his tile changes)
   const ci = Math.round(boyGroup.position.x / TILE), cj = Math.round(boyGroup.position.z / TILE);
