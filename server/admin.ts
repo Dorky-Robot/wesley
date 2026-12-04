@@ -11,6 +11,7 @@ import { cleanName } from "../shared/protocol";
 //   wesley-admin admin "Dad" off         and stop letting him
 //   wesley-admin rename "Dad" "Uncle Felix"   call someone by another name (while they are not playing:
 //                                        a game in progress keeps its own copy; in the game, rename works at once)
+//   wesley-admin set-login "Dad" dad@example.com 1234   set email and PIN so they can sign in without a link
 
 const store = new Store(resolve(process.env.WESLEY_DATA ?? ".data"));
 const base = (process.env.WESLEY_URL ?? "https://wesley.felixflor.es").replace(/\/$/, "");
@@ -23,7 +24,8 @@ if (cmd === "invite" && arg) {
 } else if (cmd === "list") {
   for (const i of store.invites()) {
     const p = store.profile(i.player);
-    console.log(`${i.revoked ? "off" : "on "}  ${(i.name + (i.admin ? " (admin)" : "")).padEnd(16)} ${i.made.slice(0, 10)}  pages ${p ? Object.keys(p.pages).length : 0}  link ${i.token.slice(0, 6)}…`);
+    const login = i.email ? `  email ${i.email}` : "";
+    console.log(`${i.revoked ? "off" : "on "}  ${(i.name + (i.admin ? " (admin)" : "")).padEnd(16)} ${i.made.slice(0, 10)}  pages ${p ? Object.keys(p.pages).length : 0}  link ${i.token.slice(0, 6)}…${login}`);
   }
 } else if (cmd === "revoke" && arg) {
   const hit = store.revoke(arg);
@@ -44,6 +46,16 @@ if (cmd === "invite" && arg) {
     if (p) store.saveProfile({ ...p, name: cleanName(rest[1]), updated: Date.now() });
   }
   console.log(hit.length ? `${rest[0]} is now ${cleanName(rest[1])}` : "no link by that name");
+} else if (cmd === "set-login" && rest.length >= 3) {
+  const name = rest[0]!;
+  const email = rest[1]!;
+  const pin = rest.slice(2).join(" ");
+  if (!email.includes("@")) { console.log("that does not look like an email"); process.exitCode = 2; }
+  else if (pin.length < 4) { console.log("the PIN must be at least 4 characters"); process.exitCode = 2; }
+  else {
+    const hit = store.setLogin(name, email, pin);
+    console.log(hit.length ? `${hit.map((i) => i.name).join(", ")}: can now sign in with ${email}` : "no link by that name");
+  }
 } else if (cmd === "progress" && arg) {
   const inv = store.invites().find((i) => i.name.toLowerCase() === arg.toLowerCase());
   const p = inv && store.profile(inv.player);
@@ -53,6 +65,6 @@ if (cmd === "invite" && arg) {
     for (const [skill, r] of Object.entries(p.mastery).sort()) console.log(`  ${skill.padEnd(20)} right ${r.right}  wrong ${r.wrong}  streak ${r.streak}`);
   }
 } else {
-  console.log('usage: wesley-admin invite "<name>" | list | revoke "<name or link start>" | delete "<name>" | admin "<name>" [off] | rename "<name>" "<new name>" | progress "<name>"');
+  console.log('usage: wesley-admin invite "<name>" | list | revoke "<name or link start>" | delete "<name>" | admin "<name>" [off] | rename "<name>" "<new name>" | set-login "<name>" <email> <pin> | progress "<name>"');
   process.exitCode = 2;
 }
