@@ -83,6 +83,9 @@ function throttled(who: string): boolean {
   return ++t.n > 12;
 }
 
+// a PIN is short, so wrong ones are counted per email, whatever address they come from
+const misses = new Map<string, { n: number; until: number }>();
+
 function send(res: ServerResponse, status: number, body: string, type = "text/plain; charset=utf-8", extra: Record<string, string> = {}): void {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", ...SECURITY, ...extra });
   res.end(body);
@@ -223,12 +226,20 @@ const server = createServer(async (req, res) => {
       const body = (await readJson(req, 2000).catch(() => null)) as { email?: unknown; pin?: unknown; remember?: unknown } | null;
       const email = typeof body?.email === "string" ? body.email.trim() : "";
       const pin = typeof body?.pin === "string" ? body.pin.trim() : "";
-      if (!email || !pin) return send(res, 400, JSON.stringify({ error: "Type your email and PIN." }), "application/json");
+      if (!email || !pin || email.length > 200 || pin.length > 40) return send(res, 400, JSON.stringify({ error: "Type your email and PIN." }), "application/json");
+      const key = email.toLowerCase();
+      const now = Date.now();
+      const f = misses.get(key);
+      if (f && f.until > now && f.n >= 5) return send(res, 429, JSON.stringify({ error: "Too many wrong PINs. Wait 15 minutes." }), "application/json");
       const inv = store.loginByEmail(email, pin);
       if (!inv) {
-        console.log(`login: refused ${email} from ${source(req)}`);
+        const next = f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + 15 * 60_000 };
+        misses.set(key, next);
+        if (misses.size > 5000) for (const [k, v] of misses) if (v.until < now) misses.delete(k);
+        console.log(`login: refused ${email} from ${source(req)} (${next.n} wrong)`);
         return send(res, 401, JSON.stringify({ error: "That email and PIN don't match anyone here." }), "application/json");
       }
+      misses.delete(key);
       const secret = store.signIn(inv);
       console.log(`login: ${inv.name} signed in by email`);
       const secure = req.headers["x-forwarded-proto"] === "https" || req.headers["cf-visitor"] ? " Secure;" : "";

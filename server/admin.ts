@@ -11,7 +11,7 @@ import { cleanName } from "../shared/protocol";
 //   wesley-admin admin "Dad" off         and stop letting him
 //   wesley-admin rename "Dad" "Uncle Felix"   call someone by another name (while they are not playing:
 //                                        a game in progress keeps its own copy; in the game, rename works at once)
-//   wesley-admin set-login "Dad" dad@example.com 1234   set email and PIN so they can sign in without a link
+//   wesley-admin set-login "Dad" dad@example.com 482916  set email and PIN so they can sign in without a link
 
 const store = new Store(resolve(process.env.WESLEY_DATA ?? ".data"));
 const base = (process.env.WESLEY_URL ?? "https://wesley.felixflor.es").replace(/\/$/, "");
@@ -51,7 +51,7 @@ if (cmd === "invite" && arg) {
   const email = rest[1]!;
   const pin = rest.slice(2).join(" ");
   if (!email.includes("@")) { console.log("that does not look like an email"); process.exitCode = 2; }
-  else if (pin.length < 4) { console.log("the PIN must be at least 4 characters"); process.exitCode = 2; }
+  else if (pin.length < 6) { console.log("the PIN must be at least 6 characters"); process.exitCode = 2; }
   else {
     const hit = store.setLogin(name, email, pin);
     console.log(hit.length ? `${hit.map((i) => i.name).join(", ")}: can now sign in with ${email}` : "no link by that name");

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Profile, cleanName, newProfile } from "../shared/protocol";
@@ -19,12 +19,15 @@ export interface Invite {
   admin?: boolean;
   email?: string;
   pinHash?: string;
+  pinSalt?: string;
 }
 
 /** how many links may be live at once: a family and its friends, not a crowd */
 export const MAX_INVITES = 40;
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+// a PIN has few possibilities, so a plain hash on a copied disk gives it away in a second
+const slow = (pin: string, salt: string) => scryptSync(pin, salt, 32).toString("hex");
 const id = (bytes: number) => randomBytes(bytes).toString("base64url");
 
 export class Store {
@@ -144,15 +147,20 @@ export class Store {
     const hit = this.invites().filter(
       (i) => !i.revoked && (i.name.toLowerCase() === lower || (nameOrToken.length >= 6 && i.token.startsWith(nameOrToken))),
     );
-    for (const inv of hit) this.write("invites", inv.token, { ...inv, email: email.toLowerCase(), pinHash: sha(pin) });
+    for (const inv of hit) {
+      const pinSalt = id(16);
+      this.write("invites", inv.token, { ...inv, email: email.toLowerCase(), pinSalt, pinHash: slow(pin, pinSalt) });
+    }
     return hit;
   }
 
   loginByEmail(email: string, pin: string): Invite | null {
     const lower = email.toLowerCase();
     const inv = this.invites().find((i) => !i.revoked && i.email === lower);
-    if (!inv || !inv.pinHash) return null;
-    return inv.pinHash === sha(pin) ? inv : null;
+    if (!inv?.pinHash || !inv.pinSalt) return null;
+    const want = Buffer.from(inv.pinHash, "hex");
+    const got = Buffer.from(slow(pin, inv.pinSalt), "hex");
+    return want.length === got.length && timingSafeEqual(want, got) ? inv : null;
   }
 
   // ---- sessions: the cookie holds a secret, the disk only its hash ----
