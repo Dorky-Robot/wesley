@@ -17,6 +17,8 @@ export interface Invite {
    * the profile: a profile comes back from the browser, and nobody may make themself a grown-up.
    */
   admin?: boolean;
+  email?: string;
+  pinHash?: string;
 }
 
 /** how many links may be live at once: a family and its friends, not a crowd */
@@ -135,6 +137,22 @@ export class Store {
     );
     for (const inv of hit) this.write("invites", inv.token, { ...inv, revoked: true });
     return hit;
+  }
+
+  setLogin(nameOrToken: string, email: string, pin: string): Invite[] {
+    const lower = nameOrToken.toLowerCase();
+    const hit = this.invites().filter(
+      (i) => !i.revoked && (i.name.toLowerCase() === lower || (nameOrToken.length >= 6 && i.token.startsWith(nameOrToken))),
+    );
+    for (const inv of hit) this.write("invites", inv.token, { ...inv, email: email.toLowerCase(), pinHash: sha(pin) });
+    return hit;
+  }
+
+  loginByEmail(email: string, pin: string): Invite | null {
+    const lower = email.toLowerCase();
+    const inv = this.invites().find((i) => !i.revoked && i.email === lower);
+    if (!inv || !inv.pinHash) return null;
+    return inv.pinHash === sha(pin) ? inv : null;
   }
 
   // ---- sessions: the cookie holds a secret, the disk only its hash ----
