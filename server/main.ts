@@ -217,6 +217,31 @@ const server = createServer(async (req, res) => {
       return send(res, 200, JSON.stringify({ profile, seed: SEED, version: VERSION, admin: !!store.inviteFor(cookieOf(req))?.admin }), "application/json");
     }
 
+    if (path === "/api/login" && req.method === "POST") {
+      if (!ownOrigin(req)) return send(res, 403, JSON.stringify({ error: "wrong origin" }), "application/json");
+      if (throttled(source(req))) return send(res, 429, JSON.stringify({ error: "Too many tries. Wait a minute." }), "application/json");
+      const body = (await readJson(req, 2000).catch(() => null)) as { email?: unknown; pin?: unknown; remember?: unknown } | null;
+      const email = typeof body?.email === "string" ? body.email.trim() : "";
+      const pin = typeof body?.pin === "string" ? body.pin.trim() : "";
+      if (!email || !pin) return send(res, 400, JSON.stringify({ error: "Type your email and PIN." }), "application/json");
+      const inv = store.loginByEmail(email, pin);
+      if (!inv) {
+        console.log(`login: refused ${email} from ${source(req)}`);
+        return send(res, 401, JSON.stringify({ error: "That email and PIN don't match anyone here." }), "application/json");
+      }
+      const secret = store.signIn(inv);
+      console.log(`login: ${inv.name} signed in by email`);
+      const secure = req.headers["x-forwarded-proto"] === "https" || req.headers["cf-visitor"] ? " Secure;" : "";
+      const maxAge = body?.remember ? " Max-Age=31536000;" : "";
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Set-Cookie": `${COOKIE}=${secret}; Path=/; HttpOnly;${secure} SameSite=Lax;${maxAge}`,
+        "Cache-Control": "no-store",
+        ...SECURITY,
+      });
+      return void res.end(JSON.stringify({ ok: true, name: inv.name }));
+    }
+
     // A grown-up with admin rights invites people from inside the game: the link is shown as a code to
     // scan (Felix, 2026-11-28). Only a link marked admin on this box may ask, and only from our own page.
     if (path === "/api/invites" || path.startsWith("/api/invites/")) {
