@@ -45,6 +45,52 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 type Me = { profile: Profile; seed: number; admin?: boolean };
 const CLOSED_DOOR = "This is a private world. To come in you need an invite link from Wesley's family. Open your link on this device and you are in.";
 
+function showLogin(): void {
+  const cover = document.getElementById("cover")!;
+  cover.classList.remove("gone");
+  const title = cover.querySelector(".title")!;
+  title.innerHTML = `
+    <h1>The Lost Atlas</h1>
+    <form id="login-form" autocomplete="on">
+      <input id="login-email" type="email" placeholder="Email" autocomplete="email" enterkeyhint="next" required>
+      <input id="login-pin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password" maxlength="20" enterkeyhint="go" required>
+      <label id="login-remember-label"><input id="login-remember" type="checkbox" checked> Remember me</label>
+      <button class="primary" type="submit">Sign in</button>
+      <p id="login-error" hidden></p>
+      <p class="login-hint">Ask Wesley's family for your email and PIN.</p>
+    </form>`;
+  const form = document.getElementById("login-form") as HTMLFormElement;
+  const err = document.getElementById("login-error")!;
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const email = (document.getElementById("login-email") as HTMLInputElement).value.trim();
+    const pin = (document.getElementById("login-pin") as HTMLInputElement).value.trim();
+    const remember = (document.getElementById("login-remember") as HTMLInputElement).checked;
+    if (!email || !pin) return;
+    const btn = form.querySelector("button")!;
+    btn.disabled = true;
+    btn.textContent = "Signing in…";
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, pin, remember }),
+      });
+      const body = await res.json() as { ok?: boolean; error?: string };
+      if (body.ok) return void location.reload();
+      err.textContent = body.error ?? "Something went wrong.";
+      err.hidden = false;
+    } catch {
+      err.textContent = "Cannot reach the server right now.";
+      err.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Sign in";
+    }
+  });
+}
+
 async function whoAmI(): Promise<{ me: Me | null; reached: boolean; refused: boolean }> {
   try {
     const res = await fetch("/api/me", { cache: "no-store", credentials: "same-origin" });
@@ -93,7 +139,7 @@ async function boot(): Promise<void> {
   const { me, reached, refused } = await whoAmI();
   if (refused) {
     forgetProfile();
-    hud.cover(CLOSED_DOOR);
+    showLogin();
     return;
   }
   let who = me;
