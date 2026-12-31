@@ -13,10 +13,10 @@
 #
 # Pinned: change NODE_VERSION and NODE_SHA256 together, from https://nodejs.org/dist/<v>/SHASUMS256.txt.
 set -euo pipefail
-NODE_VERSION=v26.12.1
+NODE_VERSION=v26.15.1
 case "$(uname -m)" in
-  arm64)  ARCH=arm64; NODE_SHA256=1901d539912c02afa10d1cc126943a8855a7eedebe830119463470db5e6c59e8 ;;
-  x86_64) ARCH=x64;   NODE_SHA256=b85c2ea4420ad0bc4abf2dc6cf1f55130ed681f1cabf60cf3f526e4c9e2712ff ;;
+  arm64)  ARCH=arm64; NODE_SHA256=61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515 ;;
+  x86_64) ARCH=x64;   NODE_SHA256=e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32 ;;
   *) echo "program.sh: no pinned build for $(uname -m)" >&2; exit 1 ;;
 esac
 NAME=wesley
